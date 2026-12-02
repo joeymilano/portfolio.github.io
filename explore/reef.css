@@ -1,0 +1,73 @@
+#content-panel[data-panel=aquarium]{inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;overflow:hidden;background:#104656;color:#fffaf0;backdrop-filter:none;--edge:clamp(18px,3vw,52px)}
+#content-panel[data-panel=aquarium]::backdrop{background:#082730;backdrop-filter:none}
+#content-panel[data-panel=aquarium] .panel-top{position:absolute;z-index:6;top:max(18px,env(safe-area-inset-top));right:var(--edge);margin:0}
+#content-panel[data-panel=aquarium] .panel-top :is(.eyebrow,.panel-classic){display:none}
+#content-panel[data-panel=aquarium] #panel-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.reef-host,.reef-water,.reef-water canvas{position:absolute;inset:0;width:100%;height:100%}
+.reef-host{overflow:hidden;isolation:isolate}
+.reef-water{touch-action:none;cursor:grab;outline-offset:-5px}
+.reef-water:active{cursor:grabbing}
+.reef-host::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,#061d295c,transparent 21%,transparent 87%,#061d2926)}
+.reef-host button{font:inherit;cursor:pointer;color:inherit}
+.reef-tools{position:absolute;z-index:2;display:flex;gap:6px;right:calc(var(--edge) + 52px);top:max(18px,env(safe-area-inset-top))}
+#content-panel[data-panel=aquarium] #panel-close,.reef-tools button,.reef-route button{display:grid;place-items:center;width:44px;height:44px;padding:0;background:#04293370;backdrop-filter:blur(7px);border:1px solid #ecfff947;color:#fffaf0;border-radius:50%}
+#content-panel[data-panel=aquarium] #panel-close{font-size:26px}
+.reef-host button:hover,#content-panel[data-panel=aquarium] #panel-close:hover{background-color:#365c64aa}
+.reef-host button:focus-visible,.reef-water:focus-visible{outline:2px solid #fff4bd;outline-offset:-2px}
+.reef-host svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.reef-route{position:absolute;z-index:2;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:17px}
+.reef-route h2{margin:0;white-space:nowrap;font:400 clamp(20px,2.4vw,35px)/1.2 Georgia,'Songti SC',serif;letter-spacing:-.025em;text-shadow:0 2px 10px #062833}
+.reef-route button{width:40px;height:40px;background:#05283254}
+.reef-help,.reef-load{position:absolute;z-index:3;padding:12px 15px;border-radius:8px;background:#072732dc;color:#faf6eb;font-size:13px;line-height:1.5}
+.reef-help{top:max(72px,calc(env(safe-area-inset-top) + 55px));right:var(--edge);max-width:calc(100% - 36px)}
+.reef-load{top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
+.reef-load button{background:none;border:1px solid #fff8;border-radius:6px;margin-left:8px;padding:5px}
+.reef-guide[hidden],.reef-host [hidden]{display:none}
+.reef-guide{position:absolute;z-index:4;right:var(--edge);top:max(74px,calc(env(safe-area-inset-top) + 56px));width:min(326px,calc(100% - 36px));max-height:calc(100% - 104px);display:flex;flex-direction:column;overflow:auto;background:#072c36ed;color:#f6f6e8;border:1px solid #b9d8d246;border-radius:12px;backdrop-filter:blur(12px)}
+.reef-guide-head,.reef-plate{padding:15px 18px}
+.reef-guide-head{display:flex;align-items:center;justify-content:space-between;padding-block:5px;font-size:13px;border-bottom:1px solid #d4fff929}
+.reef-guide-close{width:38px;height:38px;border:0;background:transparent;font-size:22px!important}
+.reef-index{display:grid;grid-template-columns:1fr 1fr;overflow:auto;padding:8px}
+.reef-index button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:77px;background:none;border:0;color:inherit;font-size:12px;border-radius:8px}
+.reef-index img{height:40px;max-width:100px;object-fit:contain}
+.inspecting .reef-guide{top:auto;bottom:var(--edge);width:min(280px,calc(100% - 36px))}
+.inspecting .reef-guide-close{position:absolute;top:2px;right:3px}
+.reef-plate h3{font:400 24px/1.16 Georgia,'Songti SC',serif;margin:0 28px 4px 0}
+.reef-plate em{font:italic 14px/1.4 Georgia,serif;color:#c3d8d3}
+.reef-plate details{margin-top:8px;font-size:12px;color:#d4e6df}
+.reef-plate summary{cursor:pointer}
+#content-panel .reef-plate p{margin:8px 0 0;color:#e2ede7;font-size:13px;line-height:1.55}
+@media(max-width:700px){.reef-route{bottom:max(18px,env(safe-area-inset-bottom))}.inspecting .reef-guide{bottom:max(16px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%)}.inspecting .reef-route{visibility:hidden}.reef-guide{max-height:calc(100% - 90px)}}
+.reef-help div{display:flex;gap:15px;align-items:center;margin-top:8px}
+.reef-help a,.reef-help button{color:#f4f6e7;font-size:12px}
+.reef-help button{padding:4px 8px;border:1px solid #b6dfd75e;border-radius:5px;background:transparent}
+.reef-music[aria-pressed=true] .reef-mute-mark{display:none}
+#content-panel[data-panel=aquarium]{--right:max(var(--edge),calc(env(safe-area-inset-right) + 8px));--left:max(var(--edge),calc(env(safe-area-inset-left) + 8px));--top:max(14px,calc(env(safe-area-inset-top) + 6px));--bottom:max(14px,calc(env(safe-area-inset-bottom) + 6px))}
+#content-panel[data-panel=aquarium] .panel-top{right:var(--right);top:var(--top)}
+.reef-tools{right:calc(var(--right) + 50px);top:var(--top)}
+.reef-route{bottom:var(--bottom);gap:12px}
+.reef-route button,.reef-guide-close{width:44px;height:44px}
+.reef-route .reef-encounter{display:flex;align-items:center;gap:9px;width:auto;max-width:100%;height:auto;min-height:44px;background:#082e3838;border:0;border-radius:22px;padding:4px 12px;backdrop-filter:blur(3px);font:inherit;text-shadow:inherit}
+.reef-encounter svg{width:17px;height:17px;opacity:.74}
+.reef-encounter[aria-pressed=true]{box-shadow:inset 0 0 0 1px #d8efe387}
+.reef-help,.reef-guide{right:var(--right);top:calc(var(--top) + 50px);max-width:calc(100% - var(--right) - var(--left));max-height:calc(100% - var(--top) - var(--bottom) - 54px);overscroll-behavior:contain}
+.reef-help{overflow:auto}
+.reef-help div{gap:8px}
+.reef-help :is(button,a){min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.reef-help :is(.reef-near,.reef-far){padding:0}
+.reef-plate summary{min-height:44px;align-content:center}
+@media (max-width:700px){.reef-route{gap:5px}.reef-route h2{font-size:clamp(17px,5vw,24px)}.inspecting .reef-guide{bottom:var(--bottom)}}
+@media (max-height:520px) and (orientation:landscape){
+ .reef-guide,.inspecting .reef-guide{width:min(32vw,280px);right:var(--right);left:auto;transform:none;top:calc(var(--top) + 48px);bottom:auto;max-height:calc(100% - var(--top) - var(--bottom) - 50px)}
+ .reef-route{bottom:var(--bottom)}.inspecting .reef-route{visibility:hidden}
+}
+:is(.reef-entering,.reef-still) .reef-water{background:var(--reef-view) center/cover no-repeat;cursor:default}
+@media (orientation:portrait){:is(.reef-entering,.reef-still) .reef-water{background-image:var(--reef-portrait)}}
+.reef-entering .reef-water canvas{visibility:hidden}
+.reef-entering .reef-load{background:#072732b8}
+.reef-still .reef-water canvas,.reef-still .reef-feed,.reef-still .reef-near,.reef-still .reef-far,.reef-still .reef-encounter svg{display:none}
+.reef-still .reef-load{top:auto;bottom:calc(var(--bottom) + 55px);transform:translateX(-50%);font-size:12px;padding:3px 9px}
+.reef-still .reef-load button{min-height:44px;border:0;text-decoration:underline}
+.reef-still .reef-encounter{cursor:default}
+.reef-still-fish{display:block;width:auto;height:72px;max-width:85%;object-fit:contain;margin:0 auto 6px}
+.hotspots [data-object=aquarium]{touch-action:none}

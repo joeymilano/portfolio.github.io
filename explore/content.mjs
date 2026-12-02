@@ -62,3 +62,6 @@ Object.assign(copy.en,{gameCapture:'Capture'});
 Object.assign(copy.zh,{gameCapture:'拍摄'});
 Object.assign(copy.en,{gameTitle:'PIXEL FRAMING'});
 Object.assign(copy.zh,{gameTitle:'像素取景'});
+
+Object.assign(copy.en,{aquarium:'Aquarium',reefLoading:'Entering the reef…',reefRetry:'Reload the reef'});
+Object.assign(copy.zh,{aquarium:'鱼缸',reefLoading:'正在潜入海底…',reefRetry:'重新载入海底世界'});

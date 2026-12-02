@@ -13,11 +13,11 @@ export function loopBounds(samples,rate,quiet=1.2e-3){
  return {start:start/rate,end:end/rate};
 }
 // Target gain for the current page state; kept pure so the rules are testable.
-export function soundLevel({on,hidden,selected}){return on&&!hidden&&selected!=='music'?level:0}
+export function soundLevel({on,hidden,selected}){return on&&!hidden&&selected!=='music'&&selected!=='aquarium'?level:0}
 
 export function initAmbient(){
  const button=document.querySelector('#sound');if(!button)return;
- let on=false,selected=null,context=null,gain=null,loading=null;
+ let on=false,selected=new URLSearchParams(location.search).get('item'),context=null,gain=null,loading=null;
  try{on=resolveSound(localStorage.getItem('studio-sound'))}catch{}
  function label(){
   const zh=document.documentElement.lang==='zh',text=on?(zh?'关闭环境声':'Mute room sound'):(zh?'打开环境声':'Play room sound');

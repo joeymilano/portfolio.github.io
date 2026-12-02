@@ -13,6 +13,7 @@ test('room sound is silent when muted, hidden, or while the music shelf plays',(
  assert.equal(soundLevel({on:false,hidden:false,selected:null}),0);
  assert.equal(soundLevel({on:true,hidden:true,selected:null}),0);
  assert.equal(soundLevel({on:true,hidden:false,selected:'music'}),0);
+ assert.equal(soundLevel({on:true,hidden:false,selected:'aquarium'}),0);
 });
 
 test('the loop skips codec silence at both edges but keeps quiet audible passages',()=>{

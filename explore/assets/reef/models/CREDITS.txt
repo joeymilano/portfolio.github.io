@@ -1,0 +1,48 @@
+REEF ATLAS — MODEL CREDITS
+
+Smithsonian Institution, National Museum of Natural History, Department of Invertebrate Zoology; Smithsonian Digitization Program Office and The Hydrous. Public domain / Smithsonian Open Access. Five specimen scans were reoriented, simplified, compressed and tinted as living colonies in this imaginary reef.
+Isopora palifera, USNM 44648 — https://3d.si.edu/object/3d/acropora-palifera-forma-beta:0d426cfe-ae64-493e-9f75-3b1d52017e93
+Acropora cytherea, USNM 229 — https://3d.si.edu/object/3d/madrepora-cytherea:ad22ed7a-d030-4162-8880-e9cd65232514
+Diploria labyrinthiformis, USNM 74947 — https://3d.si.edu/object/3d/diploria-labyrinthiformis:87738412-3acd-45d1-bff4-3ab67093470e
+Acropora cervicornis, USNM 1171477 — https://3d.si.edu/object/3d/acropora-cervicornis:31d1de41-2c76-46bd-8484-afb32e969431
+Distichopora violacea, USNM 76340 — https://3d.si.edu/object/3d/distichopora-violacea:14ebe2e4-c7e3-4faa-aafe-d4f29e06c5de
+Collection: https://3d.si.edu/corals
+
+Shark — Babylon.js Assets contributors. Creative Commons Attribution 4.0.
+https://github.com/BabylonJS/Assets/blob/master/meshes/shark.glb
+https://creativecommons.org/licenses/by/4.0/
+Adaptation: retained the swimming clip, converted the material and repacked the model and textures for web delivery.
+
+SunknShip and rocks — WebGL Samples Aquarium, Greggman and Human Engines.
+https://github.com/WebGLSamples/WebGLSamples.github.io/tree/master/aquarium/assets
+Converted to glTF with diffuse and normal maps. Copyright 2009, Google Inc. Full BSD 3-Clause notice in WEBGL-SAMPLES-LICENSE.txt.
+
+Coastal Cliff 02 and Coast Sand 03 — Poly Haven, CC0.
+https://polyhaven.com/a/coastal_cliff_02
+https://polyhaven.com/a/coast_sand_03
+Mesh detail and maps optimized for the web, sand albedo graded for the lagoon.
+
+Twelve tropical fish models created for Reef Atlas with volumetric body geometry, paired fins, eye surfaces and original AI-assisted natural-history colour plates. Sea fans, anemones, plating corals, moon jellies and schooling silversides built for the scene.
+
+Boulder 01 — Poly Haven, CC0. Mesh and texture resolution optimized.
+https://polyhaven.com/a/boulder_01
+
+'Decoherence' by Scott Buckley – released under CC-BY 4.0. www.scottbuckley.com.au
+Official recording: https://www.scottbuckley.com.au/library/decoherence/
+License: https://creativecommons.org/licenses/by/4.0/
+Full mix transcoded to stereo AAC for web playback.
+
+Fluted giant clam — Smithsonian Institution, National Museum of Natural History, USNM 877203, Smithsonian Open Access. A single specimen valve was simplified, mirrored at the hinge and paired with an original animated mantle.
+https://3d.si.edu/object/3d/tridacna-flodacna-squamosa:701a39f3-c97a-4951-9de4-1125229eb703
+
+Eagle_Ray_fbx — SAVIA_Colombia / ingdearco, Colombian Ministry of Environment. CC BY 4.0.
+https://sketchfab.com/3d-models/eagle-ray-fbx-4059955831124746b0dd578c534e61ef
+Web model distributed by PlayOwl: https://www.playowl.com/discover/animals/spotted-eagle-ray
+Adaptation: compressed desktop and mobile textures, normalized the model, added wing and tail movement.
+https://creativecommons.org/licenses/by/4.0/
+
+Echinopora lamellosa underwater colony and Gardineroseris planulata underwater colony — TheRLab. CC BY 4.0.
+https://sketchfab.com/3d-models/echinopora-lamellosa-underwater-colony-017cd4a911154518b693666bb485a2fa
+https://sketchfab.com/3d-models/gardineroseris-planulata-underwater-colony-2fa2dcffadf94afd8b7e6f141ddecda0
+Source GLBs distributed in Objaverse 1.0. Cropped the colonies from their survey plots, reoriented and simplified their meshes, compressed their photographic textures and integrated them into the reef lighting.
+https://creativecommons.org/licenses/by/4.0/

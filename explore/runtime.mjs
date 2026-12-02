@@ -1,3 +1,4 @@
+import {createReefTank} from './reef-tank.mjs?v=20261201-tide3';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20260929-p2fix1';
 import {shouldRender,isIdle,qualityProfile,advanceQuality} from './performance.mjs?v=20260929-perf1';
@@ -9,6 +10,7 @@ import {applyMonitorImage} from './screen-material.mjs?v=20260929-p2fix1';
 import * as THREE from 'three';
 import {moveView,viewOffset,wheelTurn} from './camera-control.mjs?v=20260927-wheel1';
 let view={x:0,y:0},savedView=null,hovered=null,deskObjects=null,workEye=null;
+let reefTank=null;
 let workMix=0,workGoal=0;
 window.addEventListener('studio:work-transition',e=>{workGoal=e.detail?.phase==='enter'?1:0;markInput(true)});
 function resetView(){view={x:0,y:0};cameraPose();}
@@ -62,7 +64,7 @@ function cameraPose(){
 }
 function resize(){if(!renderer)return;const w=root.clientWidth,h=root.clientHeight;camera.aspect=w/h;camera.fov=w<700?47:43;camera.updateProjectionMatrix();applyQuality();renderer.setSize(w,h,false);cameraPose();markInput(true);}
 function frame(ms=0){
- raf=0;if(disposed||contextLost||document.hidden)return;
+ raf=0;if(disposed||contextLost||document.hidden||selected==='aquarium')return;
  const transitioning=!!(Math.abs(workMix-workGoal)>.005||lensMovement>.005||record&&Math.abs(record.position.y-(recordBaseY+(selected==='music'?.12:0)))>.005||tonearm&&Math.abs(tonearm.rotation.y-(selected==='music'?.58:0))>.005||book&&Math.abs(book.position.z-(bookRest.z+(selected==='books'?.22:0)))>.005);
  let idle=isIdle({now:ms,lastInput,cameraDistance:camera.position.distanceTo(desired),lookDistance:look.distanceTo(desiredLook),transitioning,lightMix:lighting?.mix??1});
  if(!forcedQuality&&quality.level>0&&idle&&ms-lastProbe>=45000){lastProbe=ms;probeUntil=ms+6500;}if(ms<probeUntil)idle=false;
@@ -70,6 +72,7 @@ function frame(ms=0){
  if(!shouldRender(ms,lastRender,idle,forceFrame)){raf=requestAnimationFrame(frame);return;}forceFrame=false;lastRender=ms;
  const dt=Math.min((ms-last)/1000||.016,.05);last=ms;lighting?.update(document.documentElement.dataset.lightMode==='day',dt,reduced.matches);skyline?.update(lighting?.mix??1,ms/1000,reduced.matches);const damping=reduced.matches?1:1-Math.exp(-dt*5);if(Math.abs(workMix-workGoal)>.001){workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*4.6));cameraPose()}camera.position.lerp(desired,damping);look.lerp(desiredLook,damping);camera.lookAt(look);frameSelection(damping);
  if(tonearm){const armOpen=selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
+ reefTank?.update(reduced.matches?0:ms/1000);
  neckNightMix.value=1-(lighting?.mix??0);
  if(avatar){const t=clock.getElapsedTime();avatar.scale.y=reduced.matches?1:1+Math.sin(t*1.4)*.001;const pose=avatarMotion.update(t,damping,reduced.matches||!!selected);for(const hand of typingMeshes){hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left]=pose.left;hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right]=pose.right;root.dataset.typingLeft=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left].toFixed(3);root.dataset.typingRight=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right].toFixed(3);}}
  renderer.render(scene,camera);if(!root.dataset.firstFrameMs)root.dataset.firstFrameMs=Math.round(performance.now());
@@ -86,13 +89,25 @@ function frameSelection(damping){
 function resume(){if(!raf&&!disposed&&!contextLost&&sceneReady){last=performance.now();lastInput=last;lastRender=-Infinity;sampleStart=0;sampleFrames=0;idleMode=false;forceFrame=true;raf=requestAnimationFrame(frame)}}
 function stop(){cancelAnimationFrame(raf);raf=0;}
 function dispose(){disposed=true;stop();scene?.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});renderer?.dispose();}
-window.addEventListener('studio:select',e=>{const next=e.detail?.id||null;if(next&&!selected)savedView={...view};if(!next&&savedView){view=savedView;savedView=null;}selected=next;cameraPose();markInput(true)});
+window.addEventListener('studio:select',e=>{const next=e.detail?.id||null;if(next&&!selected)savedView={...view};if(!next&&savedView){view=savedView;savedView=null;}selected=next;if(next==='aquarium'){stop();return}cameraPose();markInput(true);resume()});
 window.addEventListener('studio:lighting',()=>{markInput(true);if(renderer)renderer.shadowMap.needsUpdate=true;});
 window.addEventListener('studio:hover',e=>{hovered=e.detail?.id||null});
 for(const type of ['pointerover','focusin'])document.querySelector('.hotspots').addEventListener(type,e=>{const button=e.target.closest('[data-object]');if(button)hovered=button.dataset.object;});
 for(const type of ['pointerout','focusout'])document.querySelector('.hotspots').addEventListener(type,e=>{if(!e.relatedTarget?.closest?.('[data-object]'))hovered=null;});
 reduced.addEventListener('change',cameraPose);
 document.addEventListener('visibilitychange',()=>document.hidden?stop():resume());window.addEventListener('pagehide',stop);window.addEventListener('pageshow',resume);window.addEventListener('resize',resize);
+// A direct dive opens before the room is needed. Avoid allocating two
+// WebGL contexts and competing for the same mobile connection on entry.
+if(new URL(location.href).searchParams.get('item')==='aquarium'){
+ selected='aquarium';
+ await new Promise(resolve=>{
+  const onExit=e=>{
+   if(e.detail?.id==='aquarium')return;
+   window.removeEventListener('studio:select',onExit);resolve();
+  };
+  window.addEventListener('studio:select',onExit);
+ });
+}
 try{
  const mobileHardware=root.clientWidth<700;
  // High-DPR mobile screens are self-antialiasing; MSAA there only costs fill rate.
@@ -111,12 +126,53 @@ try{
   if(!turn)return;
   e.preventDefault();showMovingLabels();view=moveView(view,turn,0);cameraPose();
  },{passive:false});
- canvas.addEventListener('pointerdown',e=>{if(selected||e.button!==0||down)return;down={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');});
+ const aquariumButton=hotspots.querySelector('[data-object=aquarium]');
+ let suppressTankClick=false;
+ aquariumButton.addEventListener('click',e=>{
+  if(suppressTankClick&&e.detail){e.preventDefault();e.stopPropagation();}
+  suppressTankClick=false;
+ });
+ const rayHit=e=>{
+  const r=root.getBoundingClientRect();
+  pointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+  ray.setFromCamera(pointer,camera);return ray.intersectObjects(scene.children,true)[0];
+ };
+ const release=()=>{
+  if(down?.surface.hasPointerCapture(down.id))down.surface.releasePointerCapture(down.id);
+  down=null;canvas.classList.remove('dragging');
+ };
+ for(const surface of [canvas,aquariumButton]){
+  surface.addEventListener('pointerdown',e=>{
+   if(selected||e.button!==0||down)return;
+   suppressTankClick=false;
+   down={surface,id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};
+   surface.setPointerCapture(e.pointerId);canvas.classList.add('dragging');
+  });
+  surface.addEventListener('pointermove',e=>{
+   if(!down){
+    if(surface!==canvas||selected||e.pointerType==='touch'||performance.now()-lastHover<45)return;
+    lastHover=performance.now();hovered=rayHit(e)?.object.userData.item||null;canvas.style.cursor=hovered?'pointer':'';return;
+   }
+   if(e.pointerId!==down.id)return;
+   if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8)down.moved=true;
+   if(down.moved){
+    showMovingLabels();view=moveView(view,-(e.clientX-down.lastX)/root.clientWidth*3,-(e.clientY-down.lastY)/root.clientHeight*3);
+    cameraPose();
+   }
+   down.lastX=e.clientX;down.lastY=e.clientY;
+  });
+  surface.addEventListener('pointerup',e=>{
+   if(!down||e.pointerId!==down.id)return;
+   const moved=down.moved;suppressTankClick=surface===aquariumButton&&moved;release();
+   if(moved||selected||surface===aquariumButton)return;
+   const hit=rayHit(e);if(!hit)return;
+   const n=hit.object.name.toLowerCase();
+   const id=hit.object.userData.item||(n.includes('monitor')?'work':n.includes('book')?'books':n.includes('record')?'music':n.includes('avatar')?'about':n.includes('artwork')?'photography':null);
+   if(id)emit('studio:pick',{id});
+  });
+  for(const type of ['pointercancel','lostpointercapture'])surface.addEventListener(type,e=>{if(down?.id===e.pointerId)release();});
+ }
  canvas.addEventListener('pointerleave',()=>{hovered=null;canvas.style.cursor='';});
- canvas.addEventListener('pointermove',e=>{if(!down){if(selected||e.pointerType==='touch'||performance.now()-lastHover<45)return;lastHover=performance.now();const r=root.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(scene.children,true)[0];hovered=hit?.object.userData.item||null;canvas.style.cursor=hovered?'pointer':'';return;}if(e.pointerId!==down.id)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8)down.moved=true;if(down.moved){showMovingLabels();view=moveView(view,-(e.clientX-down.lastX)/root.clientWidth*3,-(e.clientY-down.lastY)/root.clientHeight*3);cameraPose();}down.lastX=e.clientX;down.lastY=e.clientY;});
- const release=()=>{if(down&&canvas.hasPointerCapture(down.id))canvas.releasePointerCapture(down.id);down=null;canvas.classList.remove('dragging');};
- canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',()=>{down=null;canvas.classList.remove('dragging');});
- canvas.addEventListener('pointerup',e=>{if(!down||e.pointerId!==down.id)return;const moved=down.moved;release();if(moved||selected)return;const r=root.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(scene.children,true)[0];if(!hit)return;const n=hit.object.name.toLowerCase();const id=hit.object.userData.item|| (n.includes('monitor')?'work':n.includes('book')?'books':n.includes('record')?'music':n.includes('avatar')?'about':n.includes('artwork')?'photography':null);if(id)emit('studio:pick',{id});});
  canvas.addEventListener('keydown',e=>{if(selected)return;const step={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.18],ArrowDown:[0,.18]}[e.key];if(step){e.preventDefault();view=moveView(view,...step);cameraPose();}else if(e.key==='Home'){e.preventDefault();resetView();}});
  const manager=new THREE.LoadingManager();
  const weights={room:33,'lightmap-night':2,'lightmap-day':2,avatar:38,turntable:10,screen:4,art0:3,art1:3,cover:1,sleeve:1,game:2,gameScreen:1};
@@ -159,6 +215,7 @@ try{
  // The fluted glazing was modelled opaque; let the skyline read through it with only a smoked tint on the ribs.
  room.scene.traverse(o=>{if(o.material?.name==='Blue smoked fluted glazing')Object.assign(o.material,{transparent:true,opacity:.08,depthWrite:false,side:THREE.FrontSide})});
  book=room.scene.getObjectByName('book_01');if(book){bookRest=book.position.clone();bookRestRotation=book.rotation.y;const center=new THREE.Box3().setFromObject(book).getCenter(new THREE.Vector3());anchors.books=center.toArray();}
+ reefTank=createReefTank(scene);anchors.aquarium=reefTank.anchor;
  deskObjects=createDeskObjects(scene,room.scene,await coverFile);Object.assign(anchors,deskObjects.anchors);
  const screenMesh=room.scene.getObjectByName('monitor_screen');if(screenMesh){anchors.finfold=new THREE.Box3().setFromObject(screenMesh).getCenter(new THREE.Vector3()).toArray();screenMesh.updateWorldMatrix(true,false);const normal=screenMesh.geometry?.getAttribute('normal'),facing=normal?new THREE.Vector3(normal.getX(0),normal.getY(0),normal.getZ(0)):new THREE.Vector3(0,0,1);facing.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(screenMesh.matrixWorld)).normalize();workEye=new THREE.Vector3(...anchors.finfold).addScaledVector(facing,1.02).add(new THREE.Vector3(0,.04,0));}
 
