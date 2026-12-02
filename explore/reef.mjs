@@ -1,6 +1,6 @@
 import {soundtrack} from './reef-sound.mjs?v=20261201-dive2';
 import {sites,species} from './reef-life.mjs?v=20261201-reef1';
-import {createDive} from './reef-dive.mjs?v=20261202-fauna';
+import {createDive} from './reef-dive.mjs?v=20261202-reef2';
 
 const icons={
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/><path class="reef-mute-mark" d="m3 3 18 18"/>',
@@ -37,7 +37,7 @@ export function mountReef(host,language){
   }
   function showSite(i){site=i;
     for(const [variable,suffix] of [['--reef-view',''],['--reef-portrait','-portrait']]){
-      water.style.setProperty(variable,'url("/explore/assets/reef/view-'+sites[i].key+suffix+'-1.webp")');
+      water.style.setProperty(variable,'url("/explore/assets/reef/view-'+sites[i].key+suffix+'-2.webp")');
     }
     observe.querySelector('span').textContent=sites[i][language];syncObserve();}
   function toggleEncounter(){closeGuide(false);dive?.encounter();}

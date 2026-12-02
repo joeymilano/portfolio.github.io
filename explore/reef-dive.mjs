@@ -1,9 +1,11 @@
-import {makeSchools,makeJellies} from './reef-schools.mjs?v=20261201-tide3';
+import {mapReef,animalHull,placeHull,separateSchool} from './reef-navigation.mjs?v=20261202-reef2';
+import {worldGeometry} from './reef-geometry.mjs?v=20261202-reef2';
+import {makeSchools,makeJellies} from './reef-schools.mjs?v=20261202-reef2';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.mjs?v=20260927-2';
 import {sites,species} from './reef-life.mjs?v=20261201-reef1';
-import {makeHabitat,waterLight,centres,seabed} from './reef-habitat.mjs?v=20261202-fauna';
+import {makeHabitat,waterLight,centres,seabed} from './reef-habitat.mjs?v=20261202-reef2';
 import {makeClam,makeEagleRay} from './reef-encounters.mjs?v=20261202-fauna';
 import {makeOcean,reefReflections} from './reef-ocean.mjs?v=20261201-tide3';
 
@@ -14,20 +16,6 @@ const lagoonFog=new T.Color(0x207f93),cavernFog=new T.Color(0x10406b);
 const shallows=new T.Color(0xffefcf),deepSun=new T.Color(0x91cae8);
 const warmSky=new T.Color(0xddfff5),deepSky=new T.Color(0x73a8d0);
 
-// Quantized glTF vertices are unpacked before applying scan orientation and physical scale.
-function worldGeometry(mesh,rotation){
-  const g=mesh.geometry.clone();
-  for(const name of ['position','normal']){
-    const a=g.getAttribute(name);if(!a)continue;
-    const f=new Float32Array(a.count*3);
-    for(let i=0;i<a.count;i++){f[i*3]=a.getX(i);f[i*3+1]=a.getY(i);f[i*3+2]=a.getZ(i);}
-    g.setAttribute(name,new T.BufferAttribute(f,3));
-  }
-  if(!g.hasAttribute('normal'))g.computeVertexNormals();
-  g.applyMatrix4(mesh.matrixWorld);
-  if(rotation)g.applyQuaternion(new T.Quaternion(...rotation));
-  return g;
-}
 function prop(mesh,rotation,rock=false){
   const geometry=worldGeometry(mesh,rotation);geometry.computeBoundingBox();
   const box=geometry.boundingBox,size=box.getSize(v()),c=box.getCenter(v());
@@ -59,7 +47,8 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
   const schools=makeSchools(scene,mobile);const encounters=[];let watching=false,pickedFish=null;
   const ocean=makeOcean(scene,clock),ray=new T.Raycaster(),pointer=new T.Vector2();
   const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),sources=[],owned=new Set();
-  const flock=[],heroes=new Map(),swimmers=new Map(),targets=[],zoneGroups=[];
+  const residents=sites.map(()=>[]),floors=[],hulls=[animalHull('shark'),animalHull('ray'),[]];
+  const heroes=new Map(),swimmers=new Map(),targets=[],zoneGroups=[];
   let shadowWait=0,age=0,frame=0,last=0,disposed=false,site=0,focus=null,shark=null,mixer=null,foodTime=0,ready=false;
   let yaw=.04,pitch=.095,radius=portrait?10.5:9.6,siteX=0,fpsTime=0,fpsFrames=0,fastWindows=0;
   const look=v(),eye=v(),target=v(),wanted=v(),food=v(),home=v(),facing=v(),offset=v();
@@ -119,11 +108,20 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
     // Keep the glTF quantization transform on its node, below the placement transform.
     const wreck=new T.Group();wreck.add(ship);
     zoneGroups.push(...makeHabitat(scene,{props,corals,ship:wreck,sand:sand.slice(0,2)},clock,mobile));
+    zoneGroups.forEach((group,i)=>floors.push(mapReef(group,centres[i],seabed)));
     let valve;clam.scene.traverse(o=>{if(o.isMesh)valve=o;});
     const shell=prop(valve);waterLight(shell.material,clock);
     const rayMeshes=[];
     eagle.scene.traverse(o=>{if(o.isMesh)rayMeshes.push(new T.Mesh(worldGeometry(o),o.material.clone()));});
     encounters.push(makeClam(zoneGroups[0],shell,sand[2]),makeEagleRay(zoneGroups[1],rayMeshes),makeJellies(zoneGroups[2]));
+    // Jelly bodies pulsate independently; keep their local bounds and transform
+    // them with the same pose used to draw the colony.
+    for(const jelly of encounters[2].root.children){
+      const local=new T.Box3();
+      for(const part of jelly.children){part.geometry.computeBoundingBox();local.union(part.geometry.boundingBox);}
+      hulls[2].push({actor:jelly,local,world:new T.Box3()});
+    }
+    const clamHull={world:new T.Box3().setFromObject(encounters[0].root).expandByScalar(.18)};
     sites.forEach((s,j)=>s.residents.forEach((key,k)=>{
       const template=fishLib.scene.getObjectByName(key),geometry=worldGeometry(template);
       const lowGeometry=worldGeometry(fishLib.scene.getObjectByName(key+'_distant'));
@@ -134,7 +132,11 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
         body.userData.species=key;body.castShadow=n===0;body.receiveShadow=true;zoneGroups[j].add(body);
         const fish={body,key,zone:j,k,n,seed:k*1.68+n*.69+j*.35,scale:species[key][5]*(n===0?1.35:.53+(n%3)*.1)};
         body.scale.setScalar(fish.scale);body.position.copy(swimPath(fish,0,v()));
-        flock.push(fish);swimmers.set(body,fish);targets.push(body);if(!n)heroes.set(key,fish);
+        if(!body.geometry.boundingSphere)body.geometry.computeBoundingSphere();
+        const sphere=body.geometry.boundingSphere;
+        fish.radius=(sphere.center.length()+sphere.radius+.12)*fish.scale+.04;
+        fish.previous=v();fish.seat=-1;
+        residents[j].push(fish);swimmers.set(body,fish);targets.push(body);if(!n)heroes.set(key,fish);
       }
     }));
     // The skinned swimmer retains its bind hierarchy and authored swimming clip.
@@ -147,14 +149,16 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
     pivot.rotation.y=Math.PI*.5;
     rig.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true;}});
     mixer=new T.AnimationMixer(rig);mixer.clipAction(guardian.animations[0]).play();
+    hulls[0].push(clamHull);
     ready=true;callbacks.ready();resize();update(0);
   }
   function swimPath(f,t,out){
     const {k,n,seed,zone}=f,phase=t*(.15+species[f.key][6]*.065)+seed;
-    const bx=[-2.35,1.45,3.0,-.25][k],by=[2.1,3.45,2.0,1.5][k],bz=[2.5,.2,-2.2,2.0][k];
-    return out.set(centres[zone]+bx+Math.sin(phase)*1.46+(n?Math.cos(seed*2.2)*1.08:0),
-      by+.28*Math.sin(phase*1.3)+(n?.36*Math.cos(seed*3):0),
-      bz+Math.cos(phase)*1.17-(n?1.35+n*.47:0));
+    const bx=[-2.25,1.25,2.85,-.12][k],by=[1.93,3.28,2.37,1.39][k],bz=[2.38,.10,-1.52,1.15][k];
+    const z=bz+Math.cos(phase)*1.03-(n?.94+n*.52:0);
+    return out.set(centres[zone]+bx+Math.sin(phase)*1.41+(n?Math.cos(seed*2.2)*1.68:0),
+      by+.24*Math.sin(phase*1.3)+(n?.49*Math.cos(seed*3):0),
+      zone===0?z:2.10+z*.33);
   }
   function selectSite(i){shadowWait=0;site=i;focus=null;watching=false;callbacks.watching(false);foodTime=0;yaw=.04;pitch=.095;radius=portrait?10.5:9.6;callbacks.site(i);}
   function rotate(dx,dy){yaw-=dx*.006;pitch=limit(pitch+dy*.004,-.25,1.07);}
@@ -186,7 +190,10 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
     if(!ready)return;
     if(Number.isFinite(x)){normalise(x,y);ray.ray.at(limit(radius*.72,2.5,7),food);}
     else food.copy(look).lerp(camera.position,.28);
-    food.y=limit(food.y,1.0,5.2);foodTime=5.6;
+    food.x=limit(food.x,centres[site]-2.8,centres[site]+2.8);food.z=limit(food.z,site===0?-.65:1.65,3.7);
+    food.y=Math.max(limit(food.y,1.45,5.1),floors[site](food.x,food.z,.55,food.y)+.85);
+    const nearby=[...residents[site]].sort((a,b)=>a.body.position.distanceToSquared(food)-b.body.position.distanceToSquared(food));
+    nearby.forEach((f,i)=>{f.seat=i<5?i:-1;});foodTime=5.6;
   }
   function update(dt){
     const freeze=reduced.matches;age+=freeze?0:dt;clock.value=age;
@@ -195,21 +202,51 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
     zoneGroups.forEach((g,i)=>g.visible=Math.abs(centres[i]-siteX)<26||i===site);
     if(ready){
       foodTime=Math.max(0,foodTime-dt);
-      for(const f of flock){
-        if(!zoneGroups[f.zone].visible)continue;
-        const b=f.body;swimPath(f,age,home);swimPath(f,age+.06,facing).sub(home);
-        if(foodTime&&f.zone===site){wanted.copy(food).add(offset.set(Math.cos(f.seed+age*.5)*.55,.18*Math.sin(age+f.seed),Math.sin(f.seed+age*.5)*.5));home.lerp(wanted,Math.min(1,foodTime));facing.copy(home).sub(b.position);}
-        b.position.lerp(home,freeze||!dt?1:1-Math.exp(-dt*(foodTime?1.6:5)));
-        if(facing.lengthSq()>.00001){const angle=Math.atan2(-facing.z,facing.x);b.rotation.y+=Math.atan2(Math.sin(angle-b.rotation.y),Math.cos(angle-b.rotation.y))*(freeze||!dt?1:Math.min(1,dt*3));}
-        b.rotation.z=.068*Math.sin(age*.8+f.seed);
-      }
+      encounters.forEach((e,i)=>{if(zoneGroups[i].visible)e.update(age,dt,freeze);});
       const a=age*.095+(mobile?-.38:.24);
       shark.position.set(Math.sin(a)*5.6,4.95+.35*Math.sin(a*2),-4.8+Math.cos(a)*2.85);
-      shark.visible=siteX<24;shark.rotation.set(.032*Math.sin(a),Math.atan2(Math.sin(a)*2.85,Math.cos(a)*5.6),-.035);mixer.update(freeze?0:dt*.80);
+      shark.visible=zoneGroups[0].visible;
+      shark.rotation.set(.032*Math.sin(a),Math.atan2(Math.sin(a)*2.85,Math.cos(a)*5.6),-.035);
+      mixer.update(freeze?0:dt*.80);
+      for(let zone=0;zone<sites.length;zone++){
+        if(!zoneGroups[zone].visible)continue;
+        const school=residents[zone],floor=floors[zone],hull=hulls[zone];
+        if(zone===0)placeHull(shark,hull,floor);
+        if(zone===1)encounters[1].point.y+=placeHull(encounters[1].root,hull,floor);
+        if(zone===2){
+          encounters[2].root.updateMatrixWorld(true);
+          for(const h of hull)h.world.copy(h.local).applyMatrix4(h.actor.matrixWorld);
+        }
+        for(const f of school){
+          const p=f.body.position;f.previous.copy(p);swimPath(f,age,home);
+          if(foodTime&&zone===site&&f.seat>=0){
+            const seat=f.seat,angle=seat*2.39996+age*.28;
+            const spread=.93+f.radius+seat*.095;
+            wanted.set(food.x+spread*Math.cos(angle),food.y+.38*Math.sin(angle+seat),food.z+spread*Math.sin(angle));
+            const follow=limit((5.6-foodTime-seat*.16)*1.45,0,1)*Math.min(1,foodTime);
+            home.lerp(wanted,follow);
+          }
+          home.y=Math.max(home.y,floor(home.x,home.z,f.radius,home.y)+f.radius);
+          if(!dt)p.copy(home);
+          else if(!freeze||foodTime){
+            offset.subVectors(home,p);const distance=offset.length();
+            if(distance>.00001)p.addScaledVector(offset,Math.min(1-Math.exp(-dt*3.7),dt*(1.45+species[f.key][6])/distance));
+          }
+        }
+        separateSchool(school,floor,hull);
+        for(const f of school){
+          const b=f.body;facing.subVectors(b.position,f.previous);
+          if(!dt)swimPath(f,age+.06,facing).sub(swimPath(f,age,home));
+          if(facing.x*facing.x+facing.z*facing.z>.0000001){
+            const angle=Math.atan2(-facing.z,facing.x);
+            b.rotation.y+=Math.atan2(Math.sin(angle-b.rotation.y),Math.cos(angle-b.rotation.y))*(freeze||!dt?1:Math.min(1,dt*3.4));
+          }
+          b.rotation.z=.058*Math.sin(age*.8+f.seed);
+        }
+      }
       pellets.visible=foodTime>0;
       if(foodTime){food.y=Math.max(.75,food.y-dt*.055);for(let i=0;i<pellets.count;i++){pose.position.copy(food).add(offset.set(Math.sin(i*2.7)*.22,Math.cos(i*2.6)*.19,Math.cos(i*1.2)*.16));pose.updateMatrix();pellets.setMatrixAt(i,pose.matrix);}pellets.instanceMatrix.needsUpdate=true;}
     }
-    if(ready)encounters.forEach((e,i)=>{if(zoneGroups[i].visible)e.update(age,dt,freeze);});
     if(watching)target.copy(encounters[site].point);
     else if(focus)target.copy(focus.body.position);
     else target.set(siteX,site===2?2.9:2.7,0);
@@ -224,7 +261,7 @@ export function createDive(canvas,callbacks,parentSignal,initialSite=0){
     scene.fog.color.copy(lagoonFog).lerp(cavernFog,limit(depth*.46,0,1));scene.fog.density=.049+depth*.008;
     sun.color.copy(shallows).lerp(deepSun,dim);sun.intensity=3.23-depth*.59-dim*.66;
     sky.color.copy(warmSky).lerp(deepSky,dim);sky.intensity=1.35-depth*.17;
-    schools(age,site,siteX);
+    if(ready)schools(age,site,centres[site],floors[site],hulls[site],residents[site]);
     shadowWait-=dt;
     if(shadowWait<=0||!dt){
       renderer.shadowMap.needsUpdate=true;shadowWait=mobile?1/12:1/24;

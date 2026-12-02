@@ -1,4 +1,4 @@
-import {initLightMode} from './light-mode.mjs?v=20261201-tide3';
+import {initLightMode} from './light-mode.mjs?v=20261202-reef2';
 import {initAmbient} from './ambient.mjs?v=20261201-dive2';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
@@ -46,7 +46,7 @@ async function appendAquarium(){
  host.append(el('p',t('reefLoading'),'reef-loading'));
  content.append(host);
  try {
-  const {mountReef}=await import('./reef.mjs?v=20261202-fauna');
+  const {mountReef}=await import('./reef.mjs?v=20261202-reef2');
   if(host.isConnected&&selected==='aquarium')disposeGame=mountReef(host,language);
  } catch {
   if(!host.isConnected)return;

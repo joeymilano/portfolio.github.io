@@ -1,8 +1,9 @@
 import * as T from 'three';
+import {worldGeometry} from './reef-geometry.mjs?v=20261202-reef2';
 
 // The gap between the floating shelves and the window is 1.07 m wide.
 // The full tank footprint rests on its own cabinet against the rear wall.
-export function createReefTank(scene) {
+export function createReefTank(scene,library,initialDay) {
   const tank=new T.Group();
   tank.name='reef_display';tank.position.set(.078,-.004,-2.07);scene.add(tank);
   const mat=(color,roughness=.6,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -15,7 +16,7 @@ export function createReefTank(scene) {
     grain.data[i+2]=49+tone*.64;grain.data[i+3]=255;
   }
   ctx.putImageData(grain,0,0);const veneer=new T.CanvasTexture(wood);veneer.colorSpace=T.SRGBColorSpace;
-  const oak=mat(0xaf9a84),walnut=mat(0x988070),trim=mat(0x222b2c,.39,.48),sand=mat(0x98886f);
+  const oak=mat(0xaf9a84),walnut=mat(0x988070),trim=mat(0x222b2c,.39,.48);
   oak.map=walnut.map=veneer;
   const glass=new T.MeshPhysicalMaterial({color:0x96d5d2,roughness:.08,metalness:.13,transparent:true,opacity:.13,depthWrite:false});
   const seam=new T.MeshBasicMaterial({color:0x90c2ba,transparent:true,opacity:.46});
@@ -32,12 +33,59 @@ export function createReefTank(scene) {
   box('cabinet top',.97,.026,.54,0,1.103,0,oak);
   box('leveling mat',.934,.013,.496,0,1.1225,0,trim);
   const base=1.129,w=.932,h=.51,d=.494;
-  box('substrate',w-.02,.046,d-.018,0,base+.023,0,sand);
-  const backing=new T.MeshBasicMaterial({color:0x39727c});
-  const tex=new T.TextureLoader().load('/explore/assets/reef/tank.webp',()=>{
-    tex.colorSpace=T.SRGBColorSpace;backing.map=tex;backing.color.set(0x77b1b3);backing.needsUpdate=true;
+  const daylight={value:initialDay},waterTime={value:0};
+  // The back pane is frosted glass. The light gradients stay behind the real reef.
+  const backing=new T.ShaderMaterial({
+    uniforms:{day:daylight,t:waterTime},
+    vertexShader:`varying vec2 pane; void main(){pane=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 pane;uniform float day,t;
+    void main(){
+      float h=smoothstep(0.,1.,pane.y);
+      vec3 deep=mix(vec3(.009,.020,.074),vec3(.012,.100,.126),day);
+      vec3 top=mix(vec3(.027,.105,.24),vec3(.085,.42,.45),day);
+      float beam=pane.x+.29*(1.-pane.y)+.012*sin(t*.24+pane.y*4.);
+      float shafts=pow(.5+.5*cos(beam*27.+sin(beam*34.)),6.)*.065;
+      vec3 light=mix(deep,top,h)+vec3(.54,.90,1.)*shafts*(.24+.76*day)*h;
+      gl_FragColor=vec4(light,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
   });
-  box('back pane',w,h,.008,0,base+h/2,-d/2,backing);
+  box('frosted back pane',w,h,.008,0,base+h/2,-d/2,backing);
+  // A local fill models the narrow hood light without adding a room-wide light.
+  function submerged(material,swims=false){
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.tankDay=daylight;shader.uniforms.tankTime=waterTime;
+      shader.vertexShader='varying vec3 tankPoint;uniform float tankTime;\n'+shader.vertexShader;
+      if(swims)shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float tail=1.-smoothstep(-.50,.18,position.x);
+        transformed.z+=.085*tail*tail*sin(tankTime*4.5+position.x*7.+modelMatrix[3].y*28.);`);
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        tankPoint=(modelMatrix*vec4(transformed,1.)).xyz;`);
+      shader.fragmentShader='varying vec3 tankPoint;uniform float tankDay,tankTime;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 n=inverseTransformDirection(normal,viewMatrix);
+        float lit=max(0.,dot(n,normalize(vec3(-.38,.84,.55))));
+        vec2 p=tankPoint.xz*36.+tankPoint.y*9.;
+        float water=sin(p.x+.58*cos(p.y+tankTime*.41))+cos(p.y*.86+.72*sin(p.x*.91-tankTime*.32));
+        float caustic=pow(max(0.,1.-abs(water)*2.4),3.)*lit;
+        vec3 lamp=mix(vec3(.19,.39,.85),vec3(.93,1.04,.96),tankDay);
+        outgoingLight=outgoingLight*mix(.12,.40,tankDay)+diffuseColor.rgb*lamp*(.47+.68*lit+.45*caustic);
+        #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey=()=>swims?'tank-swimmer-2':'tank-reef-2';
+    return material;
+  }
+  const sandMap=document.createElement('canvas');sandMap.width=sandMap.height=192;
+  const sandCtx=sandMap.getContext('2d'),grains=sandCtx.createImageData(192,192);
+  let seed=3381;
+  for(let y=0;y<192;y++)for(let x=0;x<192;x++){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    const value=176+34*(seed/4294967296)+9*Math.cos(y*.29+1.6*Math.sin(x*.034));
+    const i=4*(y*192+x);grains.data.set([value,value*.94,value*.78,255],i);
+  }
+  sandCtx.putImageData(grains,0,0);const substrate=new T.CanvasTexture(sandMap);substrate.colorSpace=T.SRGBColorSpace;
+  box('coral sand',w-.012,.031,d-.012,0,base+.016,0,submerged(new T.MeshStandardMaterial({map:substrate,roughness:.95})));
   for(const side of [-1,1]){
     box('side pane',.006,h,d,side*w/2,base+h/2,0,glass);
     box('polished edge',.005,h,.005,side*w/2,base+h/2,d/2,seam);
@@ -46,30 +94,55 @@ export function createReefTank(scene) {
   box('waterline',w-.012,.003,d-.012,0,base+h-.023,0,glass);
   box('front pane',w,h,.005,0,base+h/2,d/2,glass);
   box('light housing',.80,.022,.069,0,base+h+.091,0,trim);
-  box('light strip',.78,.004,.054,0,base+h+.079,0,new T.MeshBasicMaterial({color:0xc7fff5}));
-  const stone=new T.IcosahedronGeometry(1,1),rock=mat(0x374d46);
-  for(let i=0;i<14;i++){
-    const side=i%2?-1:1,f=(i%7)/7;
-    const m=mesh('reef rock',stone,rock,side*(.19+f*.22),base+.048,.04+Math.cos(i*1.7)*.098);
-    m.scale.set(.096,.055+.074*Math.sin(f*Math.PI),.067);m.rotation.set(i*.7,i*.95,side*.23);
+  const led=new T.MeshBasicMaterial();
+  box('light strip',.78,.004,.054,0,base+h+.079,0,led);
+  const fish=[];
+  if(library){
+    library.updateMatrixWorld(true);
+    const shapes=new Map();
+    function specimen(key,rotation){
+      if(shapes.has(key))return shapes.get(key);
+      const original=library.getObjectByName(key),g=worldGeometry(original,rotation);
+      g.computeBoundingBox();const bounds=g.boundingBox,size=bounds.getSize(new T.Vector3());
+      const center=bounds.getCenter(new T.Vector3()),scale=1/Math.max(size.x,size.z);
+      g.translate(-center.x,-bounds.min.y,-center.z);g.scale(scale,scale,scale);
+      const shape={g,material:original.material};shapes.set(key,shape);return shape;
+    }
+    // Two reef islands leave a winding sand channel and open water at the front.
+    const colonies=[
+      ['boulder_01',-.281,.022,-.041,.33,.92,0x939284],
+      ['boulder_01',.275,.020,-.093,.31,-.72,0x9d9887],
+      ['boulder_01',-.127,.024,.048,.12,-1.9,0xafaa95],
+      ['staghorn',-.32,.121,-.10,.243,.68,0xaf8caf],
+      ['staghorn',.32,.107,-.13,.177,-1.20,0xc69a77],
+      ['plate',.186,.101,-.038,.182,.9,0xc4a68e],
+      ['brain',-.233,.067,.076,.097,.38,0xadc89a],
+      ['plate',-.35,.077,.062,.133,-1.41,0xaa99ad],
+      ['brain',.352,.043,.042,.121,-.84,0xa1b58e]
+    ];
+    for(const [key,x,y,z,size,angle,tint] of colonies){
+      const {g,material}=specimen(key,key==='brain'?[-.7071068,0,0,.7071068]:null);
+      const paint=material.clone();paint.color.multiply(new T.Color(tint));paint.roughness=.85;
+      const m=mesh(key,g,submerged(paint),x,base+y,z);m.scale.setScalar(size);m.rotation.y=angle;
+    }
+    for(const [key,length] of [['clown',.163],['tang',.209],['copper',.181]]){
+      const original=library.getObjectByName(key),paint=original.material.clone();
+      paint.roughness=.47;paint.metalness=.03;
+      const m=mesh(key,worldGeometry(original),submerged(paint,true),0,0,0);
+      m.scale.setScalar(length);fish.push(m);
+    }
   }
-  const stem=new T.CylinderGeometry(.008,.014,1,6),coral=mat(0x9b5b44);
-  for(let i=0;i<22;i++){
-    const s=i%2?-1:1,height=.05+.082*(.5+.5*Math.cos(i*3.7));
-    const m=mesh('branch coral',stem,coral,s*(.25+.085*Math.sin(i*1.4)),base+.11+height*.48,-.01+.06*Math.cos(i));
-    m.scale.y=height;m.rotation.z=Math.sin(i*2.1)*.64;
-  }
-  const fish=[],body=new T.SphereGeometry(1,16,10),tail=new T.ConeGeometry(1,1,3);
-  for(const [i,color] of [0xff943d,0x365eb9,0xfad354,0xfea469].entries()){
-    const group=new T.Group(),paint=mat(color,.45),b=new T.Mesh(body,paint),fin=new T.Mesh(tail,paint);
-    b.scale.set(.044,.022,.013);fin.rotation.z=Math.PI/2;fin.position.x=-.047;fin.scale.set(.018,.025,.006);
-    b.userData.item=fin.userData.item='aquarium';group.add(b,fin);tank.add(group);fish.push(group);
-  }
-  return {anchor:tank.localToWorld(new T.Vector3(0,base+h*.53,d*.5)).toArray(),update(time){
+  const moon=new T.Color(0x739bfa),sun=new T.Color(0xffedd2);
+  const lanes=[[-.142,.146,.158,.184,.010,.028,.48,.35],[.014,.398,-.016,.293,.015,.050,.32,2.42],[.16,.278,.114,.177,.010,.038,.38,2.60]];
+  function update(time,day){
+    daylight.value=day;waterTime.value=time;
+    led.color.copy(moon).lerp(sun,day);glass.opacity=.045+.026*(1-day);
     fish.forEach((f,i)=>{
-      const phase=time*.43+i*2.2;
-      f.position.set(.29*Math.sin(phase),base+.24+.088*Math.cos(phase*1.7+i),.05+.079*Math.cos(phase));
-      f.rotation.y=Math.atan2(.079*Math.sin(phase),.29*Math.cos(phase));
+      const [cx,cy,cz,rx,ry,rz,speed,phase]=lanes[i],t=time*speed+phase;
+      f.position.set(cx+rx*Math.sin(t),base+cy+ry*Math.cos(t*1.27),cz+rz*Math.cos(t));
+      f.rotation.set(0,Math.atan2(rz*Math.sin(t),rx*Math.cos(t)),.055*Math.cos(t));
     });
-  }};
+  }
+  update(0,initialDay);
+  return {anchor:tank.localToWorld(new T.Vector3(0,base+h*.53,d*.5)).toArray(),update};
 }

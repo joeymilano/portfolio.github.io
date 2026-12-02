@@ -209,15 +209,17 @@ export function makeHabitat(scene,assets,clock,mobile){
   const ship=assets.ship;ship.scale.setScalar(.65);ship.rotation.set(.075,1.02,-.16);ship.position.set(35.5,-.75,-8.7);
   ship.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.material.color.multiplyScalar(.75);waterLight(o.material,clock);}});groups[1].add(ship);makeAnchor(groups[1],clock);
   // Curved limestone buttresses meet above the blue cavern, leaving a clear central opening.
+  const archStone={...crag,distant:null};
   for(let i=0;i<19;i++){
     const a=i/18*Math.PI,x=70+Math.cos(a)*8.1,y=Math.sin(a)*8.4,z=-6+Math.sin(a*3)*1.25;
-    place(2,crag,x,y-1.5,z,5.8,3.6+rand(),5.5,rand()*Math.PI,0x728990,a*.7);
+    place(2,archStone,x,y-1.5,z,5.8,3.6+rand(),5.5,rand()*Math.PI,0x728990,a*.7);
   }
   for(const [source,lists] of batches)lists.forEach((items,zone)=>{
     if(!items.length)return;
     const m=new T.InstancedMesh(source.geometry,source.material,items.length);
+    if(source===archStone)m.userData.overhang=true;
     items.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color);});
-    m.computeBoundingSphere();m.receiveShadow=true;m.castShadow=[rock,rockB,crag,cliff,branch,table,brain].includes(source);
+    m.computeBoundingSphere();m.receiveShadow=true;m.castShadow=[rock,rockB,crag,archStone,cliff,branch,table,brain].includes(source);
     groups[zone].add(m);
   });
   return groups;

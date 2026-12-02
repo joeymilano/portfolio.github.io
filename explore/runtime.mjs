@@ -1,4 +1,4 @@
-import {createReefTank} from './reef-tank.mjs?v=20261201-tide3';
+import {createReefTank} from './reef-tank.mjs?v=20261202-reef2';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20260929-p2fix1';
 import {shouldRender,isIdle,qualityProfile,advanceQuality} from './performance.mjs?v=20260929-perf1';
@@ -72,7 +72,7 @@ function frame(ms=0){
  if(!shouldRender(ms,lastRender,idle,forceFrame)){raf=requestAnimationFrame(frame);return;}forceFrame=false;lastRender=ms;
  const dt=Math.min((ms-last)/1000||.016,.05);last=ms;lighting?.update(document.documentElement.dataset.lightMode==='day',dt,reduced.matches);skyline?.update(lighting?.mix??1,ms/1000,reduced.matches);const damping=reduced.matches?1:1-Math.exp(-dt*5);if(Math.abs(workMix-workGoal)>.001){workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*4.6));cameraPose()}camera.position.lerp(desired,damping);look.lerp(desiredLook,damping);camera.lookAt(look);frameSelection(damping);
  if(tonearm){const armOpen=selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
- reefTank?.update(reduced.matches?0:ms/1000);
+ reefTank?.update(reduced.matches?0:ms/1000,lighting.mix);
  neckNightMix.value=1-(lighting?.mix??0);
  if(avatar){const t=clock.getElapsedTime();avatar.scale.y=reduced.matches?1:1+Math.sin(t*1.4)*.001;const pose=avatarMotion.update(t,damping,reduced.matches||!!selected);for(const hand of typingMeshes){hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left]=pose.left;hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right]=pose.right;root.dataset.typingLeft=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left].toFixed(3);root.dataset.typingRight=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right].toFixed(3);}}
  renderer.render(scene,camera);if(!root.dataset.firstFrameMs)root.dataset.firstFrameMs=Math.round(performance.now());
@@ -175,7 +175,7 @@ try{
  canvas.addEventListener('pointerleave',()=>{hovered=null;canvas.style.cursor='';});
  canvas.addEventListener('keydown',e=>{if(selected)return;const step={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.18],ArrowDown:[0,.18]}[e.key];if(step){e.preventDefault();view=moveView(view,...step);cameraPose();}else if(e.key==='Home'){e.preventDefault();resetView();}});
  const manager=new THREE.LoadingManager();
- const weights={room:33,'lightmap-night':2,'lightmap-day':2,avatar:38,turntable:10,screen:4,art0:3,art1:3,cover:1,sleeve:1,game:2,gameScreen:1};
+ const weights={room:32,reef:1,'lightmap-night':2,'lightmap-day':2,avatar:38,turntable:10,screen:4,art0:3,art1:3,cover:1,sleeve:1,game:2,gameScreen:1};
  const progress={};let degraded=false;
  function report(key,value){progress[key]=Math.max(progress[key]||0,value);emit('studio:progress',{percent:Object.entries(weights).reduce((sum,[k,w])=>sum+w*(progress[k]||0),0)});}
  const bytes=key=>event=>{if(event.lengthComputable&&event.total)report(key,Math.min(.9,event.loaded/event.total*.9));};
@@ -186,6 +186,7 @@ try{
  // The avatar is the heaviest asset, so it queues behind the room instead of
  // competing for bandwidth with the scene the visitor is waiting to see.
  const roomFile=tracked('room',loader.loadAsync('/explore/assets/room-lit-packed-ktx2.glb?v=20260929-ktx1',bytes('room')));
+ const tankFile=tracked('reef',loader.loadAsync('/explore/assets/reef/models/studio-reef.glb',bytes('reef')));
  // Without both lightmaps the room simply keeps the realtime rig.
  const lightmapPaths=lightmapUrls(mobileHardware),lightmapFiles=Promise.all(['night','day'].map(mode=>tracked('lightmap-'+mode,textures.loadAsync(lightmapPaths[mode]))));
  const turntableFile=tracked('turntable',loader.loadAsync('/explore/assets/turntable-packed-ktx2.glb?v=20260929-ktx1',bytes('turntable')));
@@ -215,7 +216,7 @@ try{
  // The fluted glazing was modelled opaque; let the skyline read through it with only a smoked tint on the ribs.
  room.scene.traverse(o=>{if(o.material?.name==='Blue smoked fluted glazing')Object.assign(o.material,{transparent:true,opacity:.08,depthWrite:false,side:THREE.FrontSide})});
  book=room.scene.getObjectByName('book_01');if(book){bookRest=book.position.clone();bookRestRotation=book.rotation.y;const center=new THREE.Box3().setFromObject(book).getCenter(new THREE.Vector3());anchors.books=center.toArray();}
- reefTank=createReefTank(scene);anchors.aquarium=reefTank.anchor;
+ reefTank=createReefTank(scene,(await tankFile)?.scene,lighting.mix);anchors.aquarium=reefTank.anchor;
  deskObjects=createDeskObjects(scene,room.scene,await coverFile);Object.assign(anchors,deskObjects.anchors);
  const screenMesh=room.scene.getObjectByName('monitor_screen');if(screenMesh){anchors.finfold=new THREE.Box3().setFromObject(screenMesh).getCenter(new THREE.Vector3()).toArray();screenMesh.updateWorldMatrix(true,false);const normal=screenMesh.geometry?.getAttribute('normal'),facing=normal?new THREE.Vector3(normal.getX(0),normal.getY(0),normal.getZ(0)):new THREE.Vector3(0,0,1);facing.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(screenMesh.matrixWorld)).normalize();workEye=new THREE.Vector3(...anchors.finfold).addScaledVector(facing,1.02).add(new THREE.Vector3(0,.04,0));}
 

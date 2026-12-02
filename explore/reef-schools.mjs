@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {openHeight} from './reef-navigation.mjs?v=20261202-reef2';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function makeSchools(scene,mobile){
@@ -17,22 +18,45 @@ export function makeSchools(scene,mobile){
   }
   const fish=mergeGeometries(parts);parts.forEach(p=>p.dispose());
   const silver=new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.32});
-  const count=mobile?175:350;
-  const shoal=new T.InstancedMesh(fish,silver,count);shoal.frustumCulled=false;scene.add(shoal);
   let seed=597;const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const swimmers=Array.from({length:count},()=>({u:rnd(),a:rnd()*tau,r:Math.sqrt(rnd()),size:.49+rnd()*.77}));
-  // The shoal forms a ribbon with a thick core tapering to both ends.
-  function update(time,site,center){
-    shoal.visible=site!==2;if(!shoal.visible)return;
-    for(let i=0;i<count;i++){
-      const f=swimmers[i],u=f.u,phase=time*.19+u*5.4;
-      const swell=.22+Math.sin(u*Math.PI)**.67;
-      const theta=f.a+time*.098;
-      const x=center+(u-.5)*20+1.8*Math.cos(time*.11)+.62*Math.sin(theta)*f.r;
-      const y=3.55+Math.sin(phase)*.76+Math.cos(theta)*f.r*swell*.90;
-      const z=-8.8+Math.cos(phase*.8)*2.7+Math.sin(theta)*f.r*swell*1.32;
-      o.position.set(x,y+(site===1?.65:0),z);
-      o.rotation.set(.12*Math.cos(theta),.35*Math.sin(phase*.8)+.11*Math.sin(time*2.6+f.a),.18*Math.cos(phase));
+  // Stagger the depth lanes like a school seen side-on. Neighbours reserve
+  // separate footprints, so banking up over the shark cannot bunch them up.
+  const swimmers=[],lanes=mobile?5:10;
+  for(let lane=0;lane<lanes;lane++){
+    const across=(lane+.5)/lanes*2-1,stagger=rnd()*.54;
+    const extent=3+14*Math.sqrt(1-across*across);
+    for(let col=-Math.floor(extent);col<=extent;col++){
+      if(rnd()<.06)continue;
+      swimmers.push({x:col*.66+stagger+(rnd()-.5)*.055,z:across*4.65+(rnd()-.5)*.068,
+        y:(rnd()-.5)*1.6*(1-.48*across*across),phase:rnd()*tau,size:.56+rnd()*.34});
+    }
+  }
+  const shoal=new T.InstancedMesh(fish,silver,swimmers.length);shoal.frustumCulled=false;scene.add(shoal);
+  const bowLane=swimmers.findIndex(f=>f.z>=-.12);
+  function update(time,site,center,floor,hull,residents){
+    shoal.visible=site!==2&&!!floor;if(!shoal.visible)return;
+    const first=site===1?bowLane:0;shoal.count=swimmers.length-first;
+    for(let i=0;i<shoal.count;i++){
+      const f=swimmers[first+i],phase=time*.21+f.x*.18;
+      const x=center+f.x+1.45*Math.sin(time*.12),theta=time*.65+f.phase;
+      const z=(site===1?-.25:-8.3)+1.26*Math.cos(phase*.78)+f.z+.025*Math.cos(theta);
+      let y=(site===1?4.35:3.75)+.73*Math.sin(phase)+f.y+.16*Math.sin(theta);
+      for(const {world:{min,max}} of hull){
+        const dx=Math.max(min.x-x,x-max.x,0),dz=Math.max(min.z-z,z-max.z,0);
+        const distance=Math.hypot(dx,dz);
+        if(distance<3.4)y=Math.max(y,max.y+.44-1.5*Math.max(0,distance-.34));
+      }
+      for(const f of residents){
+        const p=f.body.position,r=f.radius+.36,dist=Math.hypot(p.x-x,p.z-z);
+        if(dist<r+1.6)y=Math.max(y,p.y+r-1.7*Math.max(0,dist-r));
+      }
+      y=openHeight(x,z,y,.31,floor,hull,residents,residents.length);
+      if(!Number.isFinite(y)){
+        // This entire column lies inside scenery, beyond its visible surface.
+        o.position.set(x,-3,z);o.scale.setScalar(0);o.updateMatrix();shoal.setMatrixAt(i,o.matrix);continue;
+      }
+      o.position.set(x,y,z);
+      o.rotation.set(.09*Math.sin(theta),.29*Math.sin(phase*.78)+.08*Math.sin(time*2.6+f.phase),.15*Math.cos(phase));
       o.scale.setScalar(f.size);o.updateMatrix();shoal.setMatrixAt(i,o.matrix);
     }
     shoal.instanceMatrix.needsUpdate=true;
