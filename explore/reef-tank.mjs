@@ -53,13 +53,17 @@ export function createReefTank(scene,library,initialDay) {
   });
   box('frosted back pane',w,h,.008,0,base+h/2,-d/2,backing);
   // A local fill models the narrow hood light without adding a room-wide light.
-  function submerged(material,swims=false){
+  function submerged(material,gait=null){
     material.onBeforeCompile=shader=>{
       shader.uniforms.tankDay=daylight;shader.uniforms.tankTime=waterTime;
       shader.vertexShader='varying vec3 tankPoint;uniform float tankTime;\n'+shader.vertexShader;
-      if(swims)shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      if(gait){
+        shader.uniforms.tankGait=gait;
+        shader.vertexShader='uniform vec2 tankGait;\n'+shader.vertexShader;
+        shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         float tail=1.-smoothstep(-.50,.18,position.x);
-        transformed.z+=.085*tail*tail*sin(tankTime*4.5+position.x*7.+modelMatrix[3].y*28.);`);
+        transformed.z+=.085*tail*tail*tankGait.y*sin(tankGait.x+position.x*7.);`);
+      }
       shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
         tankPoint=(modelMatrix*vec4(transformed,1.)).xyz;`);
       shader.fragmentShader='varying vec3 tankPoint;uniform float tankDay,tankTime;\n'+shader.fragmentShader;
@@ -73,7 +77,7 @@ export function createReefTank(scene,library,initialDay) {
         outgoingLight=outgoingLight*mix(.12,.40,tankDay)+diffuseColor.rgb*lamp*(.47+.68*lit+.45*caustic);
         #include <opaque_fragment>`);
     };
-    material.customProgramCacheKey=()=>swims?'tank-swimmer-2':'tank-reef-2';
+    material.customProgramCacheKey=()=>gait?'tank-swimmer-3':'tank-reef-2';
     return material;
   }
   const sandMap=document.createElement('canvas');sandMap.width=sandMap.height=192;
@@ -128,19 +132,26 @@ export function createReefTank(scene,library,initialDay) {
     for(const [key,length] of [['clown',.163],['tang',.209],['copper',.181]]){
       const original=library.getObjectByName(key),paint=original.material.clone();
       paint.roughness=.47;paint.metalness=.03;
-      const m=mesh(key,worldGeometry(original),submerged(paint,true),0,0,0);
+      const gait={value:new T.Vector2(fish.length*1.74,.6)};
+      const m=mesh(key,worldGeometry(original),submerged(paint,gait),0,0,0);m.userData.gait=gait;
       m.scale.setScalar(length);fish.push(m);
     }
   }
   const moon=new T.Color(0x739bfa),sun=new T.Color(0xffedd2);
   const lanes=[[-.142,.146,.158,.184,.010,.028,.48,.35],[.014,.398,-.016,.293,.015,.050,.32,2.42],[.16,.278,.114,.177,.010,.038,.38,2.60]];
-  function update(time,day){
-    daylight.value=day;waterTime.value=time;
+  function update(dt,day){
+    daylight.value=day;waterTime.value+=dt;
+    const time=waterTime.value;
     led.color.copy(moon).lerp(sun,day);glass.opacity=.045+.026*(1-day);
     fish.forEach((f,i)=>{
-      const [cx,cy,cz,rx,ry,rz,speed,phase]=lanes[i],t=time*speed+phase;
+      const [cx,cy,cz,rx,ry,rz,speed,phase]=lanes[i];
+      const drift=time*speed+phase+.14*Math.sin(time*.37+phase);
+      const t=drift+.25*Math.sin(2*drift),rate=(speed+.0518*Math.cos(time*.37+phase))*(1+.50*Math.cos(2*drift));
+      const dx=rx*Math.cos(t),dy=-1.27*ry*Math.sin(t*1.27),dz=-rz*Math.sin(t);
+      const effort=Math.min(1.4,Math.hypot(dx,dy,dz)*rate*8);
+      f.userData.gait.value.x+=dt*(2.7+3.6*effort);f.userData.gait.value.y=.31+.55*effort;
       f.position.set(cx+rx*Math.sin(t),base+cy+ry*Math.cos(t*1.27),cz+rz*Math.cos(t));
-      f.rotation.set(0,Math.atan2(rz*Math.sin(t),rx*Math.cos(t)),.055*Math.cos(t));
+      f.rotation.set(.045*Math.sin(t),Math.atan2(-dz,dx),Math.atan2(dy,Math.hypot(dx,dz)),'YXZ');
     });
   }
   update(0,initialDay);

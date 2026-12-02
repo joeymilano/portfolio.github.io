@@ -1,6 +1,6 @@
 import {soundtrack} from './reef-sound.mjs?v=20261201-dive2';
 import {sites,species} from './reef-life.mjs?v=20261201-reef1';
-import {createDive} from './reef-dive.mjs?v=20261202-reef2';
+import {createDive} from './reef-dive.mjs?v=20261202-swim';
 
 const icons={
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/><path class="reef-mute-mark" d="m3 3 18 18"/>',

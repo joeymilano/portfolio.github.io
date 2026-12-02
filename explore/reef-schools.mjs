@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {openHeight} from './reef-navigation.mjs?v=20261202-reef2';
+import {cruiseProfile,guardianAngle,guardianPose} from './reef-navigation.mjs?v=20261202-swim';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export function makeSchools(scene,mobile){
+export function makeSchools(mobile,clock){
   const o=new T.Object3D(),parts=[],tau=Math.PI*2;
   const body=new T.SphereGeometry(1,10,7);body.scale(.20,.046,.029);
   const color=new Float32Array(body.attributes.position.count*3);
@@ -18,6 +18,15 @@ export function makeSchools(scene,mobile){
   }
   const fish=mergeGeometries(parts);parts.forEach(p=>p.dispose());
   const silver=new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.32});
+  silver.onBeforeCompile=shader=>{
+    shader.uniforms.schoolTime=clock;
+    shader.vertexShader='uniform float schoolTime;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float tail=1.-smoothstep(-.265,.02,position.x);
+      float phase=schoolTime*7.6+instanceMatrix[3].z*1.71+instanceMatrix[3].x*.72;
+      transformed.z+=.034*tail*tail*sin(phase+position.x*13.);`);
+  };
+  silver.customProgramCacheKey=()=>'silverside-swim';
   let seed=597;const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   // Stagger the depth lanes like a school seen side-on. Neighbours reserve
   // separate footprints, so banking up over the shark cannot bunch them up.
@@ -31,37 +40,62 @@ export function makeSchools(scene,mobile){
         y:(rnd()-.5)*1.6*(1-.48*across*across),phase:rnd()*tau,size:.56+rnd()*.34});
     }
   }
-  const shoal=new T.InstancedMesh(fish,silver,swimmers.length);shoal.frustumCulled=false;scene.add(shoal);
-  const bowLane=swimmers.findIndex(f=>f.z>=-.12);
-  function update(time,site,center,floor,hull,residents){
-    shoal.visible=site!==2&&!!floor;if(!shoal.visible)return;
-    const first=site===1?bowLane:0;shoal.count=swimmers.length-first;
-    for(let i=0;i<shoal.count;i++){
-      const f=swimmers[first+i],phase=time*.21+f.x*.18;
-      const x=center+f.x+1.45*Math.sin(time*.12),theta=time*.65+f.phase;
-      const z=(site===1?-.25:-8.3)+1.26*Math.cos(phase*.78)+f.z+.025*Math.cos(theta);
-      let y=(site===1?4.35:3.75)+.73*Math.sin(phase)+f.y+.16*Math.sin(theta);
-      for(const {world:{min,max}} of hull){
-        const dx=Math.max(min.x-x,x-max.x,0),dz=Math.max(min.z-z,z-max.z,0);
-        const distance=Math.hypot(dx,dz);
-        if(distance<3.4)y=Math.max(y,max.y+.44-1.5*Math.max(0,distance-.34));
-      }
-      for(const f of residents){
-        const p=f.body.position,r=f.radius+.36,dist=Math.hypot(p.x-x,p.z-z);
-        if(dist<r+1.6)y=Math.max(y,p.y+r-1.7*Math.max(0,dist-r));
-      }
-      y=openHeight(x,z,y,.31,floor,hull,residents,residents.length);
-      if(!Number.isFinite(y)){
-        // This entire column lies inside scenery, beyond its visible surface.
-        o.position.set(x,-3,z);o.scale.setScalar(0);o.updateMatrix();shoal.setMatrixAt(i,o.matrix);continue;
-      }
-      o.position.set(x,y,z);
-      o.rotation.set(.09*Math.sin(theta),.29*Math.sin(phase*.78)+.08*Math.sin(time*2.6+f.phase),.15*Math.cos(phase));
-      o.scale.setScalar(f.size);o.updateMatrix();shoal.setMatrixAt(i,o.matrix);
-    }
-    shoal.instanceMatrix.needsUpdate=true;
+  // Every seat moves forward around a common oval. The wave travels down
+  // the formation, so neighbours enter a bend at slightly different times.
+  function horizontal(f,zone,center,a,p){
+    const t=a*2+f.x*.045+zone*.8;
+    const along=f.x+2.55*Math.sin(t),across=f.z+1.16*Math.cos(t)+.12*Math.sin(t*2+f.phase);
+    p.x=zone===1?center-4.85-across:center+along;
+    p.z=zone===1?along-3.3:-8.5+across;
+    return t;
   }
-  return update;
+  return function prepare(zone,parent,center,floor,hull,height,channel){
+    const seats=swimmers.filter(f=>zone===0||(f.z>-.15&&f.x>-5.5&&f.x<8)).map(f=>({...f,position:new T.Vector3(),radius:f.size*.29}));
+    const batch=new T.InstancedMesh(fish,silver,seats.length);batch.frustumCulled=false;parent.add(batch);
+    const samples=128,profiles=seats.map(()=>new Float32Array(samples));
+    const guardian=new T.Object3D(),bounds=new T.Box3(),boxes=hull.filter(h=>h.local).map(h=>h.local);
+    const swept=boxes.map(()=>bounds.clone());
+    for(let i=0;i<samples;i++){
+      const a=tau*i/samples;guardianPose(guardian,zone,a);
+      guardian.position.y=height(i/samples);guardian.updateMatrix();
+      boxes.forEach((b,k)=>swept[k].copy(b).applyMatrix4(guardian.matrix).expandByScalar(zone===1?.33:.14));
+      for(const {min,max} of swept)channel.reserve(min.x-.32,min.y-.34,min.z-.32,max.x+.32,max.y+.34,max.z+.32);
+      seats.forEach((f,k)=>{
+        const p=f.position,t=horizontal(f,zone,center,a,p);
+        const rest=(zone===1?4.12:3.82)+f.y+.52*Math.sin(t+f.x*.14);
+        let y=Math.max(rest,floor(p.x,p.z,.61,rest)+.68);
+        for(const {min,max} of swept){
+          const d=Math.hypot(Math.max(min.x-p.x,p.x-max.x,0),Math.max(min.z-p.z,p.z-max.z,0));
+          y=Math.max(y,max.y+.62-1.55*Math.max(0,d-.6));
+        }
+        // Include obstacles reached while banking upward.
+        y=Math.max(y,floor(p.x,p.z,.61,y)+.68);
+        profiles[k][i]=y;
+      });
+    }
+    for(let k=0;k<seats.length;k++)seats[k].height=cruiseProfile(profiles[k],.24);
+    for(let i=0;i<samples;i++){
+      const phase=i/samples,a=tau*phase;
+      for(const f of seats){
+        const p=f.position;horizontal(f,zone,center,a,p);
+        const y=f.height(phase),r=f.radius+.27;
+        channel.reserve(p.x-r,y-r,p.z-r,p.x+r,y+r,p.z+r);
+      }
+    }
+    return {seats,update(time){
+      const a=guardianAngle(zone,time,mobile),phase=a/tau;
+      seats.forEach((f,i)=>{
+        const p=f.position,t=horizontal(f,zone,center,a,p);
+        p.y=f.height(phase);
+        const dx=2.55*Math.cos(t),dz=-1.16*Math.sin(t)+.24*Math.cos(t*2+f.phase);
+        const dy=(f.height(phase+.001)-f.height(phase-.001))/(.004*tau);
+        o.position.copy(p);o.rotation.order='YXZ';
+        o.rotation.set(.07*Math.sin(t),(zone===1?Math.atan2(-dx,-dz):Math.atan2(-dz,dx)),Math.atan2(dy,Math.hypot(dx,dz)));
+        o.scale.setScalar(f.size);o.updateMatrix();batch.setMatrixAt(i,o.matrix);
+      });
+      batch.instanceMatrix.needsUpdate=true;
+    }};
+  };
 }
 export function makeJellies(parent){
   const root=new T.Group();root.position.set(70,3.8,-2.1);parent.add(root);

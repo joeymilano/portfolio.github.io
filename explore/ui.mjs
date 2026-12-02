@@ -46,7 +46,7 @@ async function appendAquarium(){
  host.append(el('p',t('reefLoading'),'reef-loading'));
  content.append(host);
  try {
-  const {mountReef}=await import('./reef.mjs?v=20261202-reef2');
+  const {mountReef}=await import('./reef.mjs?v=20261202-swim');
   if(host.isConnected&&selected==='aquarium')disposeGame=mountReef(host,language);
  } catch {
   if(!host.isConnected)return;

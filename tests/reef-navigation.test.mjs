@@ -7,7 +7,8 @@ const hooks=registerHooks({resolve(id,context,next){
   return id==='three'?{url:three,shortCircuit:true}:next(id,context);
 }});
 const T=await import(three);
-const {mapReef,animalHull,placeHull,separateSchool}=await import('../explore/reef-navigation.mjs');
+const {mapReef,animalHull,placeHull,separateSchool,cruiseProfile,trafficChannel}=await import('../explore/reef-navigation.mjs');
+const {initSwimmer,swimResidents}=await import('../explore/reef-steering.mjs');
 hooks.deregister();
 
 test('fish can swim under a roof while clearing the coral below and both faces of the roof',()=>{
@@ -38,4 +39,46 @@ test('multiple fish feeding in the same space clear moving fins, other fish and 
       for(const other of swimmers.slice(0,j))assert.ok(p.distanceTo(other.body.position)>=other.radius+radius-.0001);
     }
   }
+});
+
+test('a rough clearance map gives a smooth cyclic flight over the reef',()=>{
+  const samples=Array.from({length:128},(_,i)=>i===85?6.7:4.2);
+  const height=cruiseProfile(samples,.16);
+  assert.ok(height(85/128)>=6.69);
+  assert.ok(Math.abs(height(1)-height(0))<1e-8);
+  for(let i=0;i<2000;i++){
+    const phase=i/2000,d=1/2000;
+    assert.ok(Math.abs(height(phase+d)-height(phase))<.011);
+    assert.ok(Math.abs(height(phase+d)-2*height(phase)+height(phase-d))<.001);
+  }
+});
+
+test('a feeding swimmer changes course through bounded forward motion across frame rates',()=>{
+  for(const fps of [20,30,60]){
+    const f={key:'tang',body:new T.Object3D(),radius:.48,scale:.9,seed:0,n:0,seat:0};
+    f.body.position.set(0,3,0);initSwimmer(f);
+    const food=new T.Vector3(3.8,3,.4),floor=()=>0;
+    const start=f.body.position.distanceTo(food),step=1/fps,prev=new T.Vector3(),lastVelocity=new T.Vector3();
+    for(let i=0;i<5*fps;i++){
+      const t=i*step,heading=f.body.rotation.y;prev.copy(f.body.position);lastVelocity.copy(f.velocity);
+      swimResidents([f],floor,[],[],t,step,food,5.6-t);
+      assert.ok(prev.distanceTo(f.body.position)<2*f.cruise*step);
+      assert.ok(Math.abs(f.body.rotation.y-heading)<1.7*step);
+      assert.ok(f.velocity.distanceTo(lastVelocity)<=3.1*step+.00001);
+    }
+    assert.ok(f.body.position.distanceTo(food)<start-.6);
+    prev.copy(f.body.position);const heading=f.body.rotation.y;
+    swimResidents([f],floor,[],[],200,0,food,0);
+    assert.deepEqual(f.body.position,prev);assert.equal(f.body.rotation.y,heading);
+  }
+});
+
+test('a resident can sense a passing lane overhead and seek water beneath it',()=>{
+  const channel=trafficChannel(0);channel.reserve(-1,3,-1,1,5,1);
+  const chart=channel.combine(()=>0),dir=new T.Vector3();
+  assert.equal(chart(0,0,.35,2.5),0);
+  assert.ok(chart(0,0,.35,2.8)>=5);
+  assert.ok(chart.trafficNormal(new T.Vector3(0,2.55,0),.35,dir)<.12);
+  assert.ok(dir.y<0);
+  assert.equal(chart(0,0,.35,5.5),0);
 });

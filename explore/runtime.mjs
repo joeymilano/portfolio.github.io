@@ -1,4 +1,4 @@
-import {createReefTank} from './reef-tank.mjs?v=20261202-reef2';
+import {createReefTank} from './reef-tank.mjs?v=20261202-swim';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20260929-p2fix1';
 import {shouldRender,isIdle,qualityProfile,advanceQuality} from './performance.mjs?v=20260929-perf1';
@@ -72,7 +72,7 @@ function frame(ms=0){
  if(!shouldRender(ms,lastRender,idle,forceFrame)){raf=requestAnimationFrame(frame);return;}forceFrame=false;lastRender=ms;
  const dt=Math.min((ms-last)/1000||.016,.05);last=ms;lighting?.update(document.documentElement.dataset.lightMode==='day',dt,reduced.matches);skyline?.update(lighting?.mix??1,ms/1000,reduced.matches);const damping=reduced.matches?1:1-Math.exp(-dt*5);if(Math.abs(workMix-workGoal)>.001){workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*4.6));cameraPose()}camera.position.lerp(desired,damping);look.lerp(desiredLook,damping);camera.lookAt(look);frameSelection(damping);
  if(tonearm){const armOpen=selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
- reefTank?.update(reduced.matches?0:ms/1000,lighting.mix);
+ reefTank?.update(reduced.matches?0:dt,lighting.mix);
  neckNightMix.value=1-(lighting?.mix??0);
  if(avatar){const t=clock.getElapsedTime();avatar.scale.y=reduced.matches?1:1+Math.sin(t*1.4)*.001;const pose=avatarMotion.update(t,damping,reduced.matches||!!selected);for(const hand of typingMeshes){hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left]=pose.left;hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right]=pose.right;root.dataset.typingLeft=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left].toFixed(3);root.dataset.typingRight=hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right].toFixed(3);}}
  renderer.render(scene,camera);if(!root.dataset.firstFrameMs)root.dataset.firstFrameMs=Math.round(performance.now());

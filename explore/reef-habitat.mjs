@@ -6,15 +6,19 @@ export const centres=[0,35,70];
 export const seabed=(x,z)=>-.8+.33*Math.sin(z*.24+x*.055)+.24*Math.cos(x*.36-z*.11)+.11*Math.sin(x*.9+z*.7);
 function random(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};}
 
-export function waterLight(material,clock,motion='still'){
+export function waterLight(material,clock,motion='still',gait=null){
   material.onBeforeCompile=s=>{
     s.uniforms.reefClock=clock;
     s.vertexShader='varying vec3 reefPoint; uniform float reefClock;\n'+s.vertexShader;
-    if(motion==='swim')s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      float tail=1.-smoothstep(-.50,.24,position.x);
-      float pulse=reefClock*5.1+modelMatrix[3].x*.61+position.x*5.8;
-      transformed.z+=sin(pulse)*tail*tail*.116;
-      transformed.y+=cos(pulse*.5)*tail*.009;`);
+    if(gait){
+      s.uniforms.swimGait=gait;
+      s.vertexShader='uniform vec2 swimGait;\n'+s.vertexShader;
+      s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float tail=1.-smoothstep(-.50,.33,position.x);
+        float wave=swimGait.x+position.x*6.;
+        transformed.z+=sin(wave)*tail*tail*.115*swimGait.y;
+        transformed.y+=cos(wave*.5)*tail*.005*swimGait.y;`);
+    }
     if(motion==='current')s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       float bend=max(0.,position.y)*max(0.,position.y);
       float flow=reefClock*1.25+instanceMatrix[3].x*.68+instanceMatrix[3].z*.43;

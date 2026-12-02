@@ -90,18 +90,6 @@ export function placeHull(actor,hull,floor){
   return lift;
 }
 
-const away=new T.Vector3(),nearest=new T.Vector3();
-function avoidHull(p,r,hull){
-  for(const {world:box} of hull){
-    box.clampPoint(p,nearest);away.subVectors(p,nearest);
-    const d=away.lengthSq();if(d>=r*r)continue;
-    if(d>.000001){p.addScaledVector(away,r/Math.sqrt(d)-1);continue;}
-    // A site change or a tap can put a target inside a moving body.
-    const low=p.y-box.min.y,high=box.max.y-p.y;
-    p.y=low<high?box.min.y-r:box.max.y+r;
-  }
-}
-
 // Find a free height in this water column. Swimmers may pass below a ray or
 // the rigging. The upper limit leaves headroom beneath the surface at y=12.
 export function openHeight(x,z,y,r,floor,hull,fish,count,top=10.65){
@@ -138,35 +126,117 @@ export function openHeight(x,z,y,r,floor,hull,fish,count,top=10.65){
   return above<=last?above:Infinity;
 }
 
+// Select clear water around each authored spawn before the first frame. Search
+// sideways as well as vertically, so a crowded starting point never stacks
+// residents against a moving wing or the water surface.
+export function findOpenWater(p,r,floor,hull=[],fish=[],count=0){
+  const best=new T.Vector3(),x=p.x,z=p.z,y=p.y;
+  let cost=Infinity;
+  for(let ring=0;ring*.47<=Math.min(12,cost);ring++){
+    const distance=ring*.47,directions=ring===0?1:12;
+    for(let j=0;j<directions;j++){
+      const a=j*Math.PI/6+count*2.39996,px=x+distance*Math.cos(a),pz=z+distance*Math.sin(a);
+      const py=openHeight(px,pz,y,r,floor,hull,fish,count,7.1);
+      const score=Math.hypot(distance,(py-y)*1.3);
+      if(score<cost){cost=score;best.set(px,py,pz);}
+    }
+  }
+  if(!Number.isFinite(cost))return false;
+  p.copy(best);return true;
+}
 export function separateSchool(fish,floor,hull){
-  for(let pass=0;pass<5;pass++){
-    let moved=false;
-    for(let i=0;i<fish.length;i++){
-      const f=fish[i],p=f.body.position;
-      for(let j=0;j<i;j++){
-        const g=fish[j],q=g.body.position,min=f.radius+g.radius;
-        away.subVectors(p,q);const d=away.lengthSq();
-        if(d>=min*min)continue;
-        if(d<1e-12)away.set(1,0,0);else away.multiplyScalar(1/Math.sqrt(d));
-        const split=(min-Math.sqrt(d))*.505;
-        p.addScaledVector(away,split);q.addScaledVector(away,-split);moved=true;
-      }
-      avoidHull(p,f.radius,hull);p.y=Math.max(p.y,floor(p.x,p.z,f.radius,p.y)+f.radius);
-    }
-    if(!moved)break;
-  }
-  // Resolve residual contacts in placement order. A trapped fish seeks open
-  // water beside its neighbours before it can be pushed through the surface.
   for(let i=0;i<fish.length;i++){
-    const f=fish[i],p=f.body.position,r=f.radius,x=p.x,z=p.z;
-    let height=openHeight(x,z,p.y,r,floor,hull,fish,i);
-    for(let ring=1;!Number.isFinite(height);ring++){
-      for(let j=0;j<8&&!Number.isFinite(height);j++){
-        const angle=j*Math.PI*.25+i*2.4;
-        p.x=x+ring*.42*Math.cos(angle);p.z=z+ring*.42*Math.sin(angle);
-        height=openHeight(p.x,p.z,p.y,r,floor,hull,fish,i);
-      }
-    }
-    p.y=height;
+    const f=fish[i];
+    if(!findOpenWater(f.body.position,f.radius+.18,floor,hull,fish,i))throw Error('No open water around the reef spawn');
   }
+}
+
+// Plan a cyclic clearance envelope before the dive. Ramped peaks and a
+// periodic cubic B-spline keep both speed and acceleration continuous.
+export function cruiseProfile(samples,maxRise){
+  const n=samples.length,heights=Float32Array.from(samples);
+  for(const direction of [1,-1]){
+    for(let k=0;k<2*n;k++){
+      const i=direction===1?k%n:n-1-k%n;
+      heights[i]=Math.max(heights[i],heights[(i-direction+n)%n]-maxRise);
+    }
+  }
+  const padded=heights.map((h,i)=>Math.max(h,heights[(i+n-2)%n],heights[(i+n-1)%n],heights[(i+1)%n],heights[(i+2)%n]));
+  return phase=>{
+    const u=(phase-Math.floor(phase))*n,i=Math.floor(u),t=u-i,b=1-t;
+    return (b*b*b*padded[(i+n-1)%n]+(4-6*t*t+3*t*t*t)*padded[i]+
+      (1+3*t+3*t*t-3*t*t*t)*padded[(i+1)%n]+t*t*t*padded[(i+2)%n])/6;
+  };
+}
+
+export const routeRate=[.095,.12];
+export function guardianAngle(zone,time,mobile){
+  return time*routeRate[zone]+(zone===1?.43:mobile?-.38:.24);
+}
+export function guardianPose(actor,zone,a,bank=0){
+  const s=Math.sin(a),c=Math.cos(a);
+  if(zone===0){
+    actor.position.set(s*5.6,4.95+.35*Math.sin(2*a),-4.8+c*2.85);
+    actor.rotation.set(.032*s,Math.atan2(s*2.85,c*5.6),-.035);
+  }else{
+    actor.position.set(35+s*2.72,4.55+.31*Math.sin(2*a),-1.10+c*1.62);
+    actor.rotation.set(.19+.18*Math.sin(2*a)+bank,Math.atan2(s*1.62,c*2.72),.055*Math.cos(2*a));
+  }
+}
+
+export function prepareGuardian(zone,hull,floor){
+  const pose=new T.Object3D(),n=128,heights=[];
+  for(let i=0;i<n;i++){
+    const a=i/n*Math.PI*2;
+    let y=0;
+    for(const bank of zone===1?[0,.22]:[0]){
+      guardianPose(pose,zone,a,bank);placeHull(pose,hull,floor);
+      y=Math.max(y,pose.position.y);
+    }
+    heights.push(y+(zone===1?1.02:.35));
+  }
+  return cruiseProfile(heights,.20);
+}
+
+// The large animals have right of way. Reserve their swept passage, including
+// the small shoal, once when the site loads. Residents can graze underneath
+// or cross above, and cannot be pinned inside a moving fin on a slow frame.
+export function trafficChannel(center){
+  const cell=.40,n=88,x0=center-17.6,z0=-20;
+  const low=new Float32Array(n*n).fill(Infinity),high=new Float32Array(n*n).fill(-Infinity);
+  const column=x=>Math.floor((x-x0)/cell),row=z=>Math.floor((z-z0)/cell);
+  function reserve(x,y,z,X,Y,Z){
+    const endX=Math.min(n-1,column(X)),endZ=Math.min(n-1,row(Z));
+    for(let j=Math.max(0,row(z));j<=endZ;j++)for(let i=Math.max(0,column(x));i<=endX;i++){
+      const k=j*n+i;low[k]=Math.min(low[k],y);high[k]=Math.max(high[k],Y);
+    }
+  }
+  function combine(floor){
+    const navigableFloor=(x,z,r,y)=>{
+      let bottom=floor(x,z,r,y);
+      const endX=Math.min(n-1,column(x+r)),endZ=Math.min(n-1,row(z+r));
+      for(let j=Math.max(0,row(z-r));j<=endZ;j++)for(let i=Math.max(0,column(x-r));i<=endX;i++){
+        const k=j*n+i;
+        if(y+r>=low[k]&&y-r<=high[k])bottom=Math.max(bottom,high[k]);
+      }
+      return bottom;
+    };
+    navigableFloor.bed=floor;
+    navigableFloor.trafficNormal=(p,r,out)=>{
+      const reach=r+1.35;let best=reach*reach;
+      out.set(0,0,0);
+      const endX=Math.min(n-1,column(p.x+reach)),endZ=Math.min(n-1,row(p.z+reach));
+      for(let j=Math.max(0,row(p.z-reach));j<=endZ;j++)for(let i=Math.max(0,column(p.x-reach));i<=endX;i++){
+        const k=j*n+i;if(low[k]===Infinity)continue;
+        const dx=p.x-T.MathUtils.clamp(p.x,x0+i*cell,x0+(i+1)*cell);
+        const dz=p.z-T.MathUtils.clamp(p.z,z0+j*cell,z0+(j+1)*cell);
+        const dy=p.y-T.MathUtils.clamp(p.y,low[k],high[k]);
+        const d=dx*dx+dy*dy+dz*dz;
+        if(d<best){best=d;out.set(dx,dy,dz);}
+      }
+      return Math.sqrt(best)-r;
+    };
+    return navigableFloor;
+  }
+  return {reserve,combine};
 }

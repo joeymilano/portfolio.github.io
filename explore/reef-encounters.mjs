@@ -1,3 +1,4 @@
+import {guardianPose,guardianAngle} from './reef-navigation.mjs?v=20261202-swim';
 import * as T from 'three';
 
 const tau=2*Math.PI;
@@ -128,9 +129,8 @@ export function makeEagleRay(parent,meshes) {
   }
   let encounterTime=10;
   return {root,point:new T.Vector3(),distance:4.5,act(){encounterTime=0;},update(time,dt,reduced){
-    encounterTime+=dt;const a=time*.12+.43,glide=reduced?0:Math.exp(-encounterTime*.62);
-    stroke.value=time*1.68;root.position.set(35+Math.sin(a)*3.4,4.55+.31*Math.sin(a*1.8),.55+Math.cos(a)*1.9);
-    root.rotation.set(.19+.18*Math.sin(a*1.6)+glide*.29,Math.atan2(1.8*Math.sin(a),3.4*Math.cos(a)),.055*Math.cos(a*2));
+    encounterTime+=dt;const a=guardianAngle(1,time),glide=reduced?0:encounterTime*Math.exp(-encounterTime*1.30)*.73;
+    stroke.value=time*1.68;guardianPose(root,1,a,glide);
     this.point.set(-.43,.02,0).applyQuaternion(root.quaternion).add(root.position);
   }};
 }
