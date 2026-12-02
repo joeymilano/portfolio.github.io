@@ -3,7 +3,7 @@ import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20260929-p2fix1';
 import {shouldRender,isIdle,qualityProfile,advanceQuality} from './performance.mjs?v=20260929-perf1';
 import {bakedScales,lightmapUrls,patchLightChunks} from './baked-light.mjs?v=20260929-baked1';
-import {createSkyline} from './skyline.mjs?v=20260929-skyline1';
+import {createSkyline} from './skyline.mjs?v=20261202-pudong';
 import {createAvatarMotion} from './avatar-motion.mjs?v=20260927-palm20';
 import {createDeskObjects} from './desk-objects.mjs?v=20260927-curated1';
 import {applyMonitorImage} from './screen-material.mjs?v=20260929-p2fix1';
@@ -43,9 +43,10 @@ for(const type of ['pointermove','wheel'])window.addEventListener(type,()=>markI
 for(const type of ['pointerdown','keydown','focusin'])window.addEventListener(type,()=>markInput(true),{passive:true});
 function applyQuality(){const mobile=root.clientWidth<700,max=mobile?2:4;if(forcedQuality==='low')quality.level=max;else if(forcedQuality==='high')quality.level=0;else quality.level=Math.min(quality.level,max);const profile=qualityProfile(quality.level,mobile);renderer.setPixelRatio(Math.min(devicePixelRatio,profile.ratio));lighting?.setShadowQuality(profile.shadowSize,profile.shadowUpdates);root.dataset.quality=String(quality.level);}
 
+const roomEye=mobile=>mobile?[.78,2,5.8]:[.44,1.78,4.48];
 function cameraPose(){
  const mobile=root.clientWidth<700;
- desired.set(...(mobile?[.78,2,5.8]:[.44,1.78,4.48]));
+ desired.set(...roomEye(mobile));
  desiredLook.set(...(mobile?[.83,1.12,.6]:[-.04,1.16,.7]));
  if(root.dataset.reviewView){const views={side:[[3.8,1.6,.3],[.6,1,.65]],top:[[.6,5,.701],[.6,.8,.7]],hands:[[2.0,1.5,2.3],[.85,.86,.52]]};const v=views[root.dataset.reviewView];if(v){desired.set(...v[0]);desiredLook.set(...v[1]);}}
  if(!root.dataset.reviewView){
@@ -62,7 +63,7 @@ function cameraPose(){
  }
  if(workMix>.001&&!reduced.matches){const screen=new THREE.Vector3(...anchors.finfold),eye=workEye||screen.clone().add(new THREE.Vector3(0,0,1));desired.lerp(eye,workMix);desiredLook.lerp(screen,workMix)}
 }
-function resize(){if(!renderer)return;const w=root.clientWidth,h=root.clientHeight;camera.aspect=w/h;camera.fov=w<700?47:43;camera.updateProjectionMatrix();applyQuality();renderer.setSize(w,h,false);cameraPose();markInput(true);}
+function resize(){if(!renderer)return;const w=root.clientWidth,h=root.clientHeight;skyline?.setReferenceEye(roomEye(w<700));camera.aspect=w/h;camera.fov=w<700?47:43;camera.updateProjectionMatrix();applyQuality();renderer.setSize(w,h,false);cameraPose();markInput(true);}
 function frame(ms=0){
  raf=0;if(disposed||contextLost||document.hidden||selected==='aquarium')return;
  const transitioning=!!(Math.abs(workMix-workGoal)>.005||lensMovement>.005||record&&Math.abs(record.position.y-(recordBaseY+(selected==='music'?.12:0)))>.005||tonearm&&Math.abs(tonearm.rotation.y-(selected==='music'?.58:0))>.005||book&&Math.abs(book.position.z-(bookRest.z+(selected==='books'?.22:0)))>.005);
@@ -70,7 +71,7 @@ function frame(ms=0){
  if(!forcedQuality&&quality.level>0&&idle&&ms-lastProbe>=45000){lastProbe=ms;probeUntil=ms+6500;}if(ms<probeUntil)idle=false;
  if(idle!==idleMode){idleMode=idle;sampleStart=ms;sampleFrames=0;}
  if(!shouldRender(ms,lastRender,idle,forceFrame)){raf=requestAnimationFrame(frame);return;}forceFrame=false;lastRender=ms;
- const dt=Math.min((ms-last)/1000||.016,.05);last=ms;lighting?.update(document.documentElement.dataset.lightMode==='day',dt,reduced.matches);skyline?.update(lighting?.mix??1,ms/1000,reduced.matches);const damping=reduced.matches?1:1-Math.exp(-dt*5);if(Math.abs(workMix-workGoal)>.001){workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*4.6));cameraPose()}camera.position.lerp(desired,damping);look.lerp(desiredLook,damping);camera.lookAt(look);frameSelection(damping);
+ const dt=Math.min((ms-last)/1000||.016,.05);last=ms;lighting?.update(document.documentElement.dataset.lightMode==='day',dt,reduced.matches);skyline?.update(lighting?.mix??1);const damping=reduced.matches?1:1-Math.exp(-dt*5);if(Math.abs(workMix-workGoal)>.001){workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*4.6));cameraPose()}camera.position.lerp(desired,damping);look.lerp(desiredLook,damping);camera.lookAt(look);frameSelection(damping);
  if(tonearm){const armOpen=selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
  reefTank?.update(reduced.matches?0:dt,lighting.mix);
  neckNightMix.value=1-(lighting?.mix??0);
@@ -88,7 +89,7 @@ function frameSelection(damping){
 }
 function resume(){if(!raf&&!disposed&&!contextLost&&sceneReady){last=performance.now();lastInput=last;lastRender=-Infinity;sampleStart=0;sampleFrames=0;idleMode=false;forceFrame=true;raf=requestAnimationFrame(frame)}}
 function stop(){cancelAnimationFrame(raf);raf=0;}
-function dispose(){disposed=true;stop();scene?.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});renderer?.dispose();}
+function dispose(){disposed=true;stop();skyline?.dispose();scene?.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});renderer?.dispose();}
 window.addEventListener('studio:select',e=>{const next=e.detail?.id||null;if(next&&!selected)savedView={...view};if(!next&&savedView){view=savedView;savedView=null;}selected=next;if(next==='aquarium'){stop();return}cameraPose();markInput(true);resume()});
 window.addEventListener('studio:lighting',()=>{markInput(true);if(renderer)renderer.shadowMap.needsUpdate=true;});
 window.addEventListener('studio:hover',e=>{hovered=e.detail?.id||null});
@@ -113,7 +114,7 @@ try{
  // High-DPR mobile screens are self-antialiasing; MSAA there only costs fill rate.
  renderer=new THREE.WebGLRenderer({antialias:mobileHardware?devicePixelRatio<1.75:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
  scene=new THREE.Scene();scene.background=new THREE.Color(0x171b20);camera=new THREE.PerspectiveCamera(43,1,.05,50);
- const pmrem=new THREE.PMREMGenerator(renderer);const env=new RoomEnvironment();scene.environment=pmrem.fromScene(env,.04).texture;env.dispose();pmrem.dispose();lighting=createLighting(scene,renderer,mobileHardware,document.documentElement.dataset.lightMode==='day');skyline=createSkyline(scene,{mobile:mobileHardware,day:lighting.mix});resize();camera.position.copy(desired);look.copy(desiredLook);
+ const pmrem=new THREE.PMREMGenerator(renderer);const env=new RoomEnvironment();scene.environment=pmrem.fromScene(env,.04).texture;env.dispose();pmrem.dispose();lighting=createLighting(scene,renderer,mobileHardware,document.documentElement.dataset.lightMode==='day');resize();camera.position.copy(desired);look.copy(desiredLook);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;stop();emit('studio:failure')});renderer.domElement.addEventListener('webglcontextrestored',()=>location.reload());
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null,lastHover=0;
  const canvas=renderer.domElement;
@@ -175,13 +176,14 @@ try{
  canvas.addEventListener('pointerleave',()=>{hovered=null;canvas.style.cursor='';});
  canvas.addEventListener('keydown',e=>{if(selected)return;const step={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.18],ArrowDown:[0,.18]}[e.key];if(step){e.preventDefault();view=moveView(view,...step);cameraPose();}else if(e.key==='Home'){e.preventDefault();resetView();}});
  const manager=new THREE.LoadingManager();
- const weights={room:32,reef:1,'lightmap-night':2,'lightmap-day':2,avatar:38,turntable:10,screen:4,art0:3,art1:3,cover:1,sleeve:1,game:2,gameScreen:1};
+ const weights={room:31,skyline:1,reef:1,'lightmap-night':2,'lightmap-day':2,avatar:38,turntable:10,screen:4,art0:3,art1:3,cover:1,sleeve:1,game:2,gameScreen:1};
  const progress={};let degraded=false;
  function report(key,value){progress[key]=Math.max(progress[key]||0,value);emit('studio:progress',{percent:Object.entries(weights).reduce((sum,[k,w])=>sum+w*(progress[k]||0),0)});}
  const bytes=key=>event=>{if(event.lengthComputable&&event.total)report(key,Math.min(.9,event.loaded/event.total*.9));};
  function tracked(key,promise){return promise.then(value=>{report(key,1);return value},error=>{degraded=true;report(key,1);if(key==='room')throw error;console.warn(key+' unavailable',error);return null;});}
  const ktx2=new KTX2Loader(manager).setTranscoderPath('/explore/vendor/basis/').detectSupport(renderer);
  const loader=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);const textures=new THREE.TextureLoader(manager);
+ skyline=createSkyline(scene,{mobile:mobileHardware,day:lighting.mix,textures,referenceEye:roomEye(mobileHardware)});const skylineFile=tracked('skyline',skyline.ready);
  // Prepare the room first; the poster remains until the full composition is ready.
  // The avatar is the heaviest asset, so it queues behind the room instead of
  // competing for bandwidth with the scene the visitor is waiting to see.
@@ -214,7 +216,7 @@ try{
  if(lighting.bake(room.scene,{night:lightmapNight,day:lightmapDay},bakedScales,patchLightChunks(THREE.ShaderChunk.lights_fragment_begin,THREE.ShaderChunk.lights_fragment_maps)))root.dataset.lighting='baked';
  lighting.register(room.scene);
  // The fluted glazing was modelled opaque; let the skyline read through it with only a smoked tint on the ribs.
- room.scene.traverse(o=>{if(o.material?.name==='Blue smoked fluted glazing')Object.assign(o.material,{transparent:true,opacity:.08,depthWrite:false,side:THREE.FrontSide})});
+ room.scene.traverse(o=>{if(o.material?.name==='Blue smoked fluted glazing')Object.assign(o.material,{transparent:true,opacity:.022,depthWrite:false,side:THREE.FrontSide})});
  book=room.scene.getObjectByName('book_01');if(book){bookRest=book.position.clone();bookRestRotation=book.rotation.y;const center=new THREE.Box3().setFromObject(book).getCenter(new THREE.Vector3());anchors.books=center.toArray();}
  reefTank=createReefTank(scene,(await tankFile)?.scene,lighting.mix);anchors.aquarium=reefTank.anchor;
  deskObjects=createDeskObjects(scene,room.scene,await coverFile);Object.assign(anchors,deskObjects.anchors);
@@ -240,6 +242,6 @@ try{
  avatarMotion=createAvatarMotion(avatar);}).catch(error=>console.warn('Avatar unavailable',error));
  screenFile.then(texture=>{if(!texture)return;const screen=room.scene.getObjectByName('monitor_screen');if(!screen)return;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=false;applyMonitorImage(screen,texture);});
  Promise.all(artFiles).then(items=>{for(const {texture,z} of items){if(!texture)continue;texture.colorSpace=THREE.SRGBColorSpace;const ratio=texture.image.width/texture.image.height;const w=Math.min(.65,1.08*ratio),h=w/ratio;const art=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:texture,roughness:.85,envMapIntensity:.1}));art.name='photography_artwork';art.userData.item='photography';art.rotation.y=Math.PI/2;art.position.set(-3.44,1.96,z+.28);scene.add(art);}}).catch(error=>console.warn('Artwork unavailable',error));
- await Promise.all([roomFile,turntableFile,avatarFile,screenFile,coverFile,sleeveFile,gameFile,gameScreenFile,creativePropsFile,...artFiles]);
+ await Promise.all([roomFile,skylineFile,turntableFile,avatarFile,screenFile,coverFile,sleeveFile,gameFile,gameScreenFile,creativePropsFile,...artFiles]);
  if(!contextLost){lighting.refreshShadows();renderer.render(scene,camera);emit('studio:complete',{degraded});}
 }catch(error){console.error('Studio unavailable',error);dispose();emit('studio:failure');}
