@@ -88,6 +88,8 @@ body{padding-top:52px}.project-page-nav{position:fixed;top:0;left:0;right:0;z-in
   transform: rotate(45deg);
 }
 .inception-membership[open] summary::after { content: ''; transform: rotate(225deg); margin-top: 3px; }
-.inception-details { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; }
+.inception-details { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; padding-top: 24px; }
 .inception-details img { width: 176px; height: auto; }
 .inception-details a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+
+.contact .inception-attribution { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.6; }
