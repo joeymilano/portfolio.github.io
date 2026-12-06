@@ -71,8 +71,9 @@ body{padding-top:52px}.project-page-nav{position:fixed;top:0;left:0;right:0;z-in
   text-decoration: none;
 }
 .inception-membership img { width: 134px; height: auto; flex: none; }
+.inception-membership > span { display: inline-flex; align-items: center; gap: .4em; text-wrap: balance; }
 .inception-membership:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 700px) {
-  .inception-membership { gap: 16px; margin-bottom: 24px; font-size: 13px; }
-  .inception-membership img { width: 112px; }
+  .inception-membership { gap: 14px; margin-bottom: 24px; font-size: 13px; }
+  .inception-membership img { width: 108px; }
 }
