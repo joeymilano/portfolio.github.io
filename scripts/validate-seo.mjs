@@ -50,6 +50,8 @@ function publicUrlForFile(file) {
 }
 
 const publicPages = [
+  { file: "tesserax/index.html", url: `${origin}/tesserax/`, lang: "zh-CN", schema: "CreativeWork", alternate: `${origin}/en/tesserax/` },
+  { file: "en/tesserax/index.html", url: `${origin}/en/tesserax/`, lang: "en", schema: "CreativeWork", alternate: `${origin}/tesserax/` },
   { file: "elf-echo/index.html", url: `${origin}/elf-echo/`, lang: "en", schema: "CreativeWork" },
   { file: "index.html", url: `${origin}/`, lang: "en", schema: "Person" },
   { file: "explore/index.html", url: `${origin}/explore/`, lang: "en", schema: "ProfilePage" },

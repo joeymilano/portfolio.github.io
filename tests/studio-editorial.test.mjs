@@ -14,7 +14,7 @@ test('photography deep links round trip in both languages',()=>{
  }
 });
 test('featured work points to published cases and available images',()=>{
- assert.deepEqual(featuredWork.map(item=>item.title),['Signals Notebook','Finfold','ID.AURA']);
+ assert.deepEqual(featuredWork.map(item=>item.title),['TESSERAX','Elf Robot','Signals Notebook','Finfold','ID.AURA']);
  for(const item of featuredWork){assert.ok(existsSync(new URL(item.image.slice(1),root)),item.image);assert.ok(existsSync(new URL(item.path.slice(1)+(item.path.endsWith('/')?'index.html':'.html'),root)),item.path)}
 });
 test('notebook articles use their published dates and bilingual routes',()=>{
