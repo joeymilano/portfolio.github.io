@@ -187,7 +187,7 @@
         .pc-process-number { width: 36px; height: 36px; background: linear-gradient(135deg, #06b6d4, #0891b2); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; margin: 0 auto 8px; }
         .pc-process-label { font-size: 12px; color: var(--text-secondary); }
 
-        .page-bottom-nav { padding: 40px 0 60px; text-align: center; }
+        .page-bottom-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; padding: 40px 20px 60px; text-align: center; }
         .page-bottom-nav a { color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s; }
         .page-bottom-nav a:hover { color: var(--text-primary); }
 
@@ -487,6 +487,7 @@
 </div>
 <div class="page-bottom-nav">
     <a href="/" data-i18n="nav.backAll">&larr; Back to All Work</a>
+    <a href="/borrowedlight" data-i18n="nav.relatedGame">Explore Borrowed Light, a hand-tracked story game →</a>
 </div>
 
 <script>
@@ -494,6 +495,7 @@ const translations = {
     en: {
         "nav.back": "All Work",
         "nav.backAll": "← Back to All Work",
+        "nav.relatedGame": "Explore Borrowed Light, a hand-tracked story game →",
         "modal.pc.eyebrow": "Narrative Card Roguelike · 2026 · Godot 4",
         "modal.pc.title": "Survive Three Nights",
         "modal.pc.subtitle": "A card roguelike set in midnight Seoul. I designed it alone and built it with a crew of AI agents: three chapters, six characters and eight endings in four weeks.",
@@ -590,6 +592,7 @@ const translations = {
     zh: {
         "nav.back": "所有作品",
         "nav.backAll": "← 返回所有作品",
+        "nav.relatedGame": "用手势借光的游戏《借一寸光》 →",
         "modal.pc.eyebrow": "叙事卡牌肉鸽 · 2026 · Godot 4",
         "modal.pc.title": "活过三个夜晚",
         "modal.pc.subtitle": "一款发生在首尔午夜的卡牌肉鸽。我一个人做设计，带着一组 AI 智能体写代码，四周做出三章、六个角色和八种结局。",
