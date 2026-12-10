@@ -200,6 +200,9 @@ function validateAbsoluteSiteAssets(html, file) {
 }
 
 const sitemap = read("sitemap.xml");
+if (/<\/(?:url|loc|lastmod|changefreq|priority)>\s*[^<\s]/.test(sitemap)) {
+  failures.push("sitemap.xml: unexpected text between sitemap elements");
+}
 const sitemapUrls = new Set(
   [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
 );
