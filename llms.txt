@@ -30,11 +30,16 @@ Joey Zhao (赵越) is based in Shanghai. For AI agent UX, read the Finfold case 
 
 ## Selected work
 
+- TESSERAX Rocket Gripper, industrial design and commercialization of an aircraft prototype developed with MissionGet: https://joeyzhao.cc/en/tesserax/
+- TESSERAX 火箭灵巧手，赵越负责工业设计与商业化，团队获地瓜机器人黑客松二等奖: https://joeyzhao.cc/tesserax/
 - MissionGet AI glasses office assistant, wearable interaction and cross-device prototype integration: https://joeyzhao.cc/en/missionget-glasses
 - MissionGet AI 眼镜办公助手中文案例: https://joeyzhao.cc/missionget-glasses
 
-- Finfold, AI Content-Growth Workspace: https://joeyzhao.cc/finfold
-- Signals Notebook, enterprise lineage visualization: https://joeyzhao.cc/signals
+- Finfold, designing an AI-assisted content workflow for small teams: https://joeyzhao.cc/en/finfold
+- Finfold 跨平台内容工作流设计中文案例: https://joeyzhao.cc/finfold
+- Revvity Signals, overview of Joey Zhao’s work on scientific software: https://joeyzhao.cc/signals
+- Signals AI, how scientists check an AI answer against source records: https://joeyzhao.cc/signals-ai
+- Signals Notebook, tracing materials, batches, and experiments in a linked map and table: https://joeyzhao.cc/signals-lineage
 - CollovGPT, AI interior design: https://joeyzhao.cc/collov
 - Ctrip Hotel, video cover conversion: https://joeyzhao.cc/ctrip
 - UnifyUX, enterprise design system: https://joeyzhao.cc/unifyux
