@@ -1224,8 +1224,14 @@
         .project-card[data-project="tesserax"] .project-card-bg { opacity:1; background-position:center; }
         .project-card[data-project="tesserax"] .project-card-overlay { background:linear-gradient(90deg,rgba(12,19,21,.85),rgba(12,19,21,.3) 52%,transparent 73%); }
         .project-card[data-project="tesserax"] .project-card-content { right:42%; padding:clamp(16px,2.3vw,32px); justify-content:center; }
-        .project-card[data-project="tesserax"] .project-metric { line-height:1.45; }
-        @media(max-width:640px){.project-card[data-project="tesserax"] .project-title {font-size:24px}.project-card[data-project="tesserax"] .project-tag{font-size:9px}}
+        .project-card[data-project="tesserax"] .project-metric { display:block; font-size:clamp(11px,1vw,14px); line-height:1.45; }
+        @media (max-width: 900px) {
+            .project-card[data-project="tesserax"] .project-card-content { padding: 12px 0 12px 14px; }
+            .project-card[data-project="tesserax"] .project-tag { font-size: 9px; padding: 4px 8px; margin-bottom: 8px; }
+            .project-card[data-project="tesserax"] .project-title { font-size: 24px; line-height: 1; margin-bottom: 4px; }
+            .project-card[data-project="tesserax"] .project-subtitle { font-size: 13px; margin-bottom: 9px; }
+            .project-card[data-project="tesserax"] .project-view { display: none; }
+        }
         .project-card[data-project="elf-echo"] .project-card-bg { opacity: 1; }
         .project-card[data-project="elf-echo"]:hover .project-card-bg { transform: scale(1.025); }
         .project-card[data-project="elf-echo"] .project-card-overlay { display: none; }
@@ -1426,7 +1432,7 @@
                     <span class="project-tag" data-i18n="project.tesserax.tag">Embodied AI · 2026</span>
                     <h3 class="project-title"><span class="tx-mark" role="img" aria-label="TESSERAX"><span class="tx-mark-text">TESSERAX</span></span></h3>
                     <p class="project-subtitle" data-i18n="project.tesserax.subtitle">Rocket Gripper</p>
-                    <span class="project-metric" data-i18n="project.tesserax.metric">D-Robotics Hackathon · Second Prize</span>
+                    <span class="project-metric" data-i18n="project.tesserax.metric" data-i18n-html>Quantum Computing Grand Prize<br>D-Robotics Hackathon Second Prize</span>
                     <span class="project-view"><span data-i18n="project.viewCase">View case</span> ↗</span>
                 </div>
             </a>
@@ -2084,7 +2090,7 @@
                 'project.pleasurecontract.metric': '15K+ Lines of GDScript',
                 'project.tesserax.tag': 'Embodied AI · 2026',
                 'project.tesserax.subtitle': 'Rocket Gripper',
-                'project.tesserax.metric': 'D-Robotics Hackathon · Second Prize',
+                'project.tesserax.metric': 'Quantum Computing Grand Prize<br>D-Robotics Hackathon Second Prize',
                 'project.elfecho.tag': 'Robot Interaction 2026',
                 'project.elfecho.title': 'Elf Robot',
                 'project.elfecho.subtitle': 'A campus companion with six expressions.',
@@ -2595,7 +2601,7 @@
                 'project.pleasurecontract.subtitle': '午夜过后，你在首尔欠了一笔来路不明的债。签契约能拿到最狠的牌，利息是每回合扣血。',
                 'project.tesserax.tag': '具身智能 · 2026',
                 'project.tesserax.subtitle': '火箭灵巧手',
-                'project.tesserax.metric': '地瓜机器人黑客松 · 团队二等奖',
+                'project.tesserax.metric': '量子计算特等奖<br>地瓜机器人黑客松团队二等奖',
                 'project.elfecho.tag': '机器人交互 · 2026',
                 'project.elfecho.title': 'Elf 机器人',
                 'project.elfecho.subtitle': '校园陪伴机器人，配上六种会动的表情。',
