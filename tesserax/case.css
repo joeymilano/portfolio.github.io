@@ -54,6 +54,7 @@ a:hover { text-decoration: underline; text-underline-offset: .3em; }
 .hero-copy h1 .tx-mark { --tx-mark-width: min(100%, 680px); }
 .hero-name { font-size: clamp(24px, 2.7vw, 46px); font-weight: 500; line-height: 1.15; letter-spacing: -.035em; }
 .hero-lede { margin-top: clamp(22px, 3vw, 44px); max-width: 31em; color: var(--muted); font-size: clamp(16px, 1.18vw, 20px); line-height: 1.65; text-wrap: pretty; }
+:lang(zh-CN) .hero-lede { max-width: 26em; text-wrap: balance; }
 .rosette { display: inline-flex; align-items: center; gap: 10px; margin-top: 23px; font-size: .86rem; }
 .rosette svg { flex: none; width: 18px; height: 23px; stroke: var(--signal); stroke-width: 1.6; fill: none; }
 .hero-plate { height: clamp(490px, 67svh, 780px); }
@@ -81,6 +82,27 @@ a:hover { text-decoration: underline; text-underline-offset: .3em; }
 h2 { max-width: 16ch; font-size: clamp(36px, 4.6vw, 84px); font-weight: 550; line-height: 1.02; letter-spacing: -.055em; text-wrap: balance; }
 :lang(zh-CN) h2 { line-height: 1.16; letter-spacing: -.04em; }
 .prose { max-width: 43em; font-size: clamp(16px, 1.16vw, 20px); line-height: 1.75; text-wrap: pretty; color: var(--muted); }
+#applications:lang(zh-CN) .heading h2 { max-width: none; font-size: clamp(min(10vw, 36px), 4.6vw, 84px); }
+.rescue-scenes, .parcel-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+  gap: clamp(5px, .8vw, 14px);
+}
+.rescue-scenes img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center top;
+}
+.rescue-scenes img:first-child { grid-row: span 2; }
+.parcel-scene {
+  align-items: center;
+  margin-top: clamp(5px, .8vw, 14px);
+}
+.parcel-scene img { width: 100%; }
+.parcel-scene > div { padding: clamp(20px, 3vw, 54px) clamp(24px, 5vw, 90px) clamp(20px, 3vw, 54px) 0; }
+.parcel-scene h2 { font-size: clamp(30px, 3.6vw, 62px); margin-bottom: 20px; }
 .planning {
   align-items: center;
   border-top: 1px solid var(--line);
@@ -176,6 +198,11 @@ h2 { max-width: 16ch; font-size: clamp(36px, 4.6vw, 84px); font-weight: 550; lin
   .samples dt { font-size: .76rem; }
 }
 @media (max-width: 740px) {
+  .rescue-scenes, .parcel-scene { grid-template-columns: 1fr; }
+  .rescue-scenes img { height: auto; }
+  .rescue-scenes img:first-child { grid-row: auto; }
+  .parcel-scene > div { padding: 40px 0 18px; }
+  .parcel-scene h2 { margin-bottom: 14px; }
   .bar { min-height: 54px; }
   .masthead { background: radial-gradient(ellipse 90% 46% at 62% 43%, #263037, #111519 66%, transparent 100%); }
   .hero { display: flex; flex-direction: column; align-items: stretch; min-height: 0; padding-block: 28px 26px; }
