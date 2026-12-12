@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createLens } from './lens.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createPavilion, createSky } from './pavilion.js?v=gt4k1';
+import { createPavilion, createSky } from './pavilion.js?v=gt6-1212';
 import { createFloor } from './gallery-floor.js?v=gt4k1';
 
 const SCENES=[
@@ -60,7 +60,7 @@ export function createAtelier(container,quality) {
   const fill=new THREE.DirectionalLight();
   const rim=new THREE.DirectionalLight();
   fill.position.set(-4.38,4.1,-5.4);
-  rim.position.set(6,1.6,-.3);
+  rim.position.set(5.6,3.9,-3.8);
   const broad=new THREE.DirectionalLight('#dcecff',.55);
   broad.position.set(-1.45,1.4,6);
   scene.add(hemi,key,key.target,fill,rim,broad);
@@ -87,7 +87,38 @@ export function createAtelier(container,quality) {
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),
       new THREE.MeshBasicMaterial({color:active?'#242e3a':'#293343'}));
     ground.rotation.x=-Math.PI/2;ground.position.y=-1;shot.add(ground);
+    // Broad light sources for the clearcoat. Keep the reflectors in the
+    // probe so that they never occlude the orbit or cast shadows on the car.
+    const cards=[];
+    if(active){
+      const power=[.67,.69,.71][sceneIndex];
+      const card=(x,y,z,w,h,rgb,roll)=>{
+        const panel=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.ShaderMaterial({
+          uniforms:{radiance:{value:new THREE.Color(...rgb).multiplyScalar(power)}},
+          vertexShader:`varying vec2 st;
+            void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+          fragmentShader:`uniform vec3 radiance;varying vec2 st;
+            void main(){
+              vec2 f=abs(st*2.-1.);
+              float feather=(1.-smoothstep(.52,1.,f.x))*(1.-smoothstep(.58,1.,f.y));
+              gl_FragColor=vec4(radiance*feather,1.);
+            }`
+        }));
+        panel.position.set(x,y,z);
+        panel.lookAt(0,0,0);panel.rotateZ(roll);
+        cards.push(panel);shot.add(panel);
+      };
+      card(-1,3,5.1,11,1.17,[3.6,4.6,5.5],-.07);
+      card(-.8,.98,5.6,10,.51,[1.34,1.68,2.04],.018);
+      card(.6,.86,-4.4,9.6,.56,[1.41,1.82,2.34],-.018);
+      card(5.2,.6,1,6.3,1.44,[.42,.68,1.03],.013);
+      card(.1,2.15,-5.9,12,1.25,[5.6,6.2,7.3],.08);
+      card(-4.3,2.4,1,6.1,1.74,[1.65,2.41,3.56],-.35);
+      card(5.1,2.7,-1.5,6.7,.69,[3.2,3.41,3.63],-.15);
+      card(1,5.8,.3,8.3,2.6,[1.55,1.84,2.25],.8);
+    }
     const result=pmrem.fromScene(shot,.008,.1,425);
+    for(const card of cards){card.geometry.dispose();card.material.dispose();}
     if(active) {
       pavilion.mesh.position.y=0;
       showroom.add(pavilion.mesh);
@@ -108,13 +139,13 @@ export function createAtelier(container,quality) {
     scene.fog=new THREE.Fog(p.fog,active?29:65,active?185:p.rain?180:235);
     hemi.color.set(p.bounce);hemi.intensity=active?(sceneIndex===1?1.04:.72):p.roadAmbient;
     broad.visible=active;
-    broad.intensity=.91;
+    broad.intensity=.67;
     key.color.set(p.key);key.intensity=active?(sceneIndex===1?2.38:1.46):p.roadKey;
     key.target.position.set(0,0,active?0:-7.5);
     if(active)key.position.set(-.65,9.8,4.2);
     else key.position.fromArray(p.sun).normalize().multiplyScalar(56).add(key.target.position);
-    fill.color.set(p.fill);fill.intensity=active?1.32:.42;
-    rim.color.set(p.rain?'#ffc58a':'#e8f5ff');rim.intensity=active?1.2:.23;
+    fill.color.set(p.fill);fill.intensity=active?.88:.42;
+    rim.color.set(p.rain?'#ffc58a':'#e8f5ff');rim.intensity=active?.44:.23;
     const extent=active?5.7:31;
     const size=quality.tier==='LOW'?1024:2048;
     if(key.shadow.mapSize.x!==size){

@@ -30,14 +30,20 @@ export function createVehicle(quality,onProgress=()=>{}){
     };
   }
   const probe=new THREE.Vector3();
-  const glass=new THREE.MeshPhysicalMaterial({color:0x162739,roughness:.065,metalness:0,
-    clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:.27,depthWrite:false,
-    side:THREE.DoubleSide,envMapIntensity:1.2});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x101b29,roughness:.084,metalness:0,
+    clearcoat:.68,clearcoatRoughness:.087,transparent:true,opacity:.27,depthWrite:false,
+    side:THREE.DoubleSide,envMapIntensity:.79});
   glass.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float fGlass=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       bool inside = cameraPosition.y<1.52 && cameraPosition.y>.42 && length(cameraPosition.xz)<1.37;
-      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.51,.95,fGlass);
+      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.825,.98,fGlass);
+      // Tinted laminate. Roll off only the exterior reflection, leaving the
+      // view from the driving position and the display untouched.
+      if(!inside){
+        float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        outgoingLight*=vec3(.72,.84,1.)/(1.+peak*3.9);
+      }
       #include <opaque_fragment>`);
   };
   // Leave clearance between the driver-side bevel and the panoramic cowl.
@@ -74,8 +80,8 @@ export function createVehicle(quality,onProgress=()=>{}){
       o.castShadow=role!=='Glass';o.receiveShadow=true;
       m.envMapIntensity=.66;
       if(role==='Paint'){
-        paints.add(m);m.color.set(state.paint);m.metalness=.61;m.roughness=.245;
-        m.clearcoat=.92;m.clearcoatRoughness=.158;m.envMapIntensity=.98;
+        paints.add(m);m.color.set(state.paint);m.metalness=.64;m.roughness=.267;
+        m.clearcoat=.92;m.clearcoatRoughness=.128;m.envMapIntensity=1.09;
         // Subtle sub-pixel metallic flake. Limit the derivative to prevent
         // high-frequency sparkle when the camera pulls away from the paint.
         m.onBeforeCompile=shader=>{
@@ -93,6 +99,10 @@ export function createVehicle(quality,onProgress=()=>{}){
             #include <opaque_fragment>
           `);
         };
+      }
+      if(role==='Milled edge'||role==='Tungsten'||role==='Reflector')m.envMapIntensity=1.14;
+      if(role==='Crystal lens'){
+        m.depthWrite=false;m.transparent=true;m.opacity=.135;o.renderOrder=2;o.castShadow=false;
       }
       if(role==='Glass'){o.material=glass;o.renderOrder=3;}
       if(['Headlight','Taillight','Signal'].includes(role)&&!tags.ambient){
@@ -165,12 +175,12 @@ export function createVehicle(quality,onProgress=()=>{}){
   async function load(canvases){
     state.ready=false;state.error=null;
     try{
-      const r=await fetch('assets/models/aura/vehicle.json');
+      const r=await fetch('assets/models/aura/vehicle.json?v=gt6-1212');
       if(!r.ok)throw Error('Vehicle manifest '+r.status);
       descriptor=await r.json();
       const progress=[0,0];
       const [outside,cabin]=await Promise.all([descriptor.levels[quality.tier],descriptor.cabin].map((url,i)=>
-        loader.loadAsync(url,e=>{progress[i]=e.total?e.loaded/e.total:0;onProgress((progress[0]+progress[1])/2);})));
+        loader.loadAsync(url+'?v='+descriptor.version,e=>{progress[i]=e.total?e.loaded/e.total:0;onProgress((progress[0]+progress[1])/2);})));
       source=outside.scene;
       group.add(source,cabin.scene);group.updateMatrixWorld(true);
       prepare(source);prepare(cabin.scene);
@@ -287,7 +297,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     o.localToWorld(probe).project(camera);
     return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
   }
-  async function drivingSource(){return (await loader.loadAsync(descriptor.levels[quality.tier==='LOW'?'LOW':'MID']+'?v=lumen12')).scene;}
+  async function drivingSource(){return (await loader.loadAsync(descriptor.levels[quality.tier==='LOW'?'LOW':'MID']+'?v='+descriptor.version)).scene;}
   async function trafficSource(shape){return (await loader.loadAsync(descriptor.traffic[shape]+'?v=lumen12')).scene;}
   function cloneCar(root=source,perception=false,shape=null) {
     if(!root)return null;

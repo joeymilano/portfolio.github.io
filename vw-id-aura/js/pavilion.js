@@ -109,8 +109,8 @@ export function createPavilion() {
   });
   glass.forceSinglePass=true;
   const rain={value:0},clock={value:0},wash={value:new THREE.Color()};
-  // A narrow IES-like wash down the fluted metal, measured from the two
-  // physical coves. The projected grooves respond to the changing sunlight.
+  // A grazing wash on the satin metal, measured from the two
+  // physical coves. Angular falloff keeps the panel joints quiet behind the car.
   for(const m of [mullion,graphite,slate])m.onBeforeCompile=shader=>{
     shader.uniforms.wash=wash;
     shader.vertexShader='varying vec3 panelPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -126,7 +126,10 @@ export function createPavilion() {
       float side=1.-smoothstep(.06,1.1,abs(radius-14.46));
       float h=panelPosition.y;
       float bounce=exp(-abs(h-.52)*2.45)*.51+exp(-abs(h-4.82)*1.07)*.92;
-      outgoingLight+=wash*side*bounce*(.4+dot(diffuseColor.rgb,vec3(2.2)));
+      float theta=atan(panelPosition.x,panelPosition.z);
+      float pool=pow(max(0.,cos(4.*theta-2.87)),4.);
+      float cove=exp(-abs(h-1.3)*.61);
+      outgoingLight+=wash*side*(bounce*(.4+dot(diffuseColor.rgb,vec3(2.2)))+cove*(.27+pool*1.32));
       #include <opaque_fragment>
     `);
   };
@@ -226,21 +229,20 @@ export function createPavilion() {
       radial(graphite,a,n*BAY/4,5.42,R-.058,.037,10,.078);
       radial(titanium,a,n*BAY/4,5.42,R-.106,.011,10,.02);
     }
-    const fluted=(i>=14&&i<=21)||i===3||i===4||i===8||i===10||i===11||i===12||i===23;
-    if(fluted) {
-      // Inclined extrusions cast actual reveals around the solid bays.
-      radial(slate,a,0,5.3,R-.29,BAY,.997*H,.12);
-      for(let j=0;j<25;j++) {
-        const x=(j-12)*(BAY-.17)/25;
-        radial(graphite,a,x,5.31,R-.444,.061,H-.35,.18,.44);
-        radial(mullion,a,x+.011,5.31,R-.542,.027,H-.35,.022,.44);
+    const clad=(i>=14&&i<=21)||i===3||i===4||i===8||i===10||i===11||i===12||i===23;
+    if(clad) {
+      // Wide brushed panels with narrow, recessed shadow gaps.
+      radial(black,a,0,5.3,R-.29,BAY,.997*H,.12);
+      for(let j=-1;j<=1;j++) {
+        const w=(BAY-.15)/3;
+        radial(slate,a,j*w,5.31,R-.505,w-.011,H-.33,.08);
       }
       for(const edge of [-1,1]) {
         radial(black,a,edge*(BAY/2-.093),5.2,R-.556,.062,10.4,.22);
         radial(mullion,a,edge*(BAY/2-.12),5.2,R-.67,.036,10.4,.061);
       }
       radial(black,a,0,.24,R-.58,BAY-.12,.46,.25);
-      radial(accent,a,0,.49,R-.617,BAY-.20,.026,.06);
+      radial(accent,a,0,.49,R-.617,BAY-.20,.012,.06);
       radial(graphite,a,0,.526,R-.615,BAY-.15,.048,.17);
       radial(titanium,a,0,.089,R-.723,BAY-.17,.016,.047);
     } else if(i!==6) {

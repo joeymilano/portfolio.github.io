@@ -52,44 +52,44 @@
       ]
     }
   ],
-  "version": "gt4-20261212",
+  "version": "gt6-20261212",
   "forward": "+X",
-  "length": 4.96,
-  "width": 2.016,
-  "widthWithMirrors": 2.31,
-  "height": 1.477,
-  "wheelRadius": 0.376,
+  "length": 5.068,
+  "width": 2.1,
+  "widthWithMirrors": 2.34,
+  "height": 1.392,
+  "wheelRadius": 0.392,
   "wheels": [
     {
       "name": "WheelFrontL",
       "position": [
         1.54,
-        0.376,
-        -0.859
+        0.392,
+        -0.894
       ]
     },
     {
       "name": "WheelFrontR",
       "position": [
         1.54,
-        0.376,
-        0.859
+        0.392,
+        0.894
       ]
     },
     {
       "name": "WheelRearL",
       "position": [
         -1.54,
-        0.376,
-        -0.859
+        0.392,
+        -0.894
       ]
     },
     {
       "name": "WheelRearR",
       "position": [
         -1.54,
-        0.376,
-        0.859
+        0.392,
+        0.894
       ]
     }
   ],
@@ -99,7 +99,7 @@
       "hinge": [
         0.971,
         0.74,
-        -0.975782
+        -1.014315
       ],
       "openAngle": -1.015
     },
@@ -108,7 +108,7 @@
       "hinge": [
         -0.281,
         0.74,
-        -0.957646
+        -0.984363
       ],
       "openAngle": -1.015
     },
@@ -117,7 +117,7 @@
       "hinge": [
         0.971,
         0.74,
-        0.975782
+        1.014315
       ],
       "openAngle": 1.015
     },
@@ -126,7 +126,7 @@
       "hinge": [
         -0.281,
         0.74,
-        0.957646
+        0.984363
       ],
       "openAngle": 1.015
     }

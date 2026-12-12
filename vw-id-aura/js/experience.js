@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {createOptics} from './optics.js';
-import {createAtelier} from './atelier.js';
+import {createAtelier} from './atelier.js?v=gt6-1212';
 import {createQuality} from './quality.js';
-import {createVehicle} from './vehicle.js';
+import {createVehicle} from './vehicle.js?v=gt6-1212';
 import {createDemoState} from './demo-state.js';
 import {createPerception} from './perception.js';
 import {createAudio} from './audio.js';
@@ -33,9 +33,9 @@ const views=['showroom','cluster','console','autonomous'];
 const presets={
   skyline:[[-.314,1.201,-.043],[.756,1.076,.002],48],
   detail:[[-.173,1.047,-.02],[.56,.90,.118],27],
-  front:[[5.6,1.21,4.9],[0,.72,0],31],side:[[0,1.31,7.9],[0,.72,0],29],
-  rear:[[-5.5,1.48,-5.4],[0,.69,0],31],top:[[.05,8.5,.01],[0,0,0],36],
-  wheel:[[2.34,.68,2.42],[1.53,.43,.91],34],signature:[[3.53,1.02,1.25],[2.23,.74,.55],32],
+  front:[[6.85,1.36,6.18],[.394,.648,0],21.24],side:[[0,.998,9.6],[0,.669,0],21.2],
+  rear:[[-6.68,1.55,-6.17],[-.4,.67,0],21.56],top:[[.05,8.5,.01],[0,0,0],36],
+  wheel:[[2.12,.615,2.67],[1.54,.427,.94],33],signature:[[3.66,.92,1.27],[2.37,.628,.56],27],
   follow:[[-2.8,5.4,10.8],[0,.45,-6],43],drone:[[-3,9,10],[0,.4,-5],49],
   kerb:[[3.5,1.37,5],[0,.66,-1.8],49]
 };
@@ -143,12 +143,21 @@ function pose(name){
     }
   }
   if(['front','side','rear','top'].includes(name)){
-    if(ratio<1.48){
-      if(name!=='top'){p.multiplyScalar(Math.min(1.32,1.48/ratio));p.y=1.48;}
-      fov=Math.min(86,2*Math.atan((name==='top'?3.05:2.83)/p.length()/ratio)*180/Math.PI);
-      if(ratio<.82)q.y=.3;
-    }
-    if(name==='top'){p.set(.01,8.45,.05);fov=Math.max(40,fov);}
+    // Preserve lens distance in portrait. Only open up the vertical
+    // field of view so that a quarter view retains all four corners.
+    const portrait=ratio<.82;
+    const halfWidth=name==='side'?(portrait?2.94:3.04):name==='top'?3.12:(portrait?2.54:2.87);
+    if(name==='top'){p.set(0,8.65,.09);fov=29;}
+    fov=Math.max(fov,2*Math.atan(halfWidth/(p.distanceTo(q)*ratio))*180/Math.PI);
+    if(portrait&&name!=='top')q.y=.50;
+  }else if(ratio<1.1&&(name==='wheel'||name==='signature')){
+    // Keep the tyre clear of the scene selector, and centre the
+    // outboard projector array when the roundel drops out of frame.
+    const wheel=name==='wheel';
+    if(wheel)q.y=.368;
+    else q.set(2.362,.611,.732);
+    const halfWidth=wheel?.443:.397;
+    fov=Math.max(fov+15,2*Math.atan(halfWidth/(p.distanceTo(q)*ratio))*180/Math.PI);
   }else if(name==='keys'||name==='rightKeys'){
     const sign=name==='keys'?-1:1;
     const screen=vehicle.descriptor.screens.find(o=>o.kind==='console');
