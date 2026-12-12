@@ -1,9 +1,56 @@
 # ID.AURA visual asset credits
 
-The experience uses human-authored photography, PBR materials and 3D models.
-No generative imagery is used in the Showroom, Cluster or Autonomous worlds.
+## ID.AURA GT · December 2026
 
-## Showroom hero vehicle
+Independent design study by Joey Zhao. No affiliation with or endorsement by Volkswagen. All brand marks remain the property of their respective owners.
+
+### Vehicle and space
+
+The four-door GT, wheels, seats, cabin controls and lights were built in Blender for this project. The [vehicle manifest](models/aura/vehicle.json) lists the runtime models. The material maps use ambientCG Leather 039, Fabric 004 and Metal 009. The gallery is built at runtime with a procedural sky, reflections and geometry. Concrete maps are from Painted Concrete 02. The three small traffic models are retained from the previous local GT study.
+
+The driving environment uses the local OpenStreetMap extract and route listed below. [street-world.json](map/street-world.json) is the derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Building exteriors, junction details, the crosswalk encounter, foliage, weather and lighting are artistic reconstructions. The pedestrian uses the rig listed below with new garment materials and procedural movement.
+
+### Soundtrack
+
+The in-car player uses the full recordings listed below. Waveform envelopes were measured from each recording. Tone, balance and gain are applied during playback only. The older in-car excerpts used a fade and MP3 transcode. The short film synchronizes a 30-second excerpt of Machina, starting at 00:33, with opening and closing fades.
+
+* [‘Machina’](https://www.scottbuckley.com.au/library/machina/) by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+* [‘Signal to Noise’](https://www.scottbuckley.com.au/library/signal-to-noise/) by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+* [‘Solstice’](https://www.scottbuckley.com.au/library/solstice/) by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Retain track, author, credit, source URL, license and modification information with any distributed copy. Include the credit in the video description if publishing the film.
+
+### On-device music and album art
+
+The other three full recordings are by [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/). Free Music Archive identifies these recordings as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The corresponding album artwork is credited to HoliznaCC0 via the artist's Bandcamp releases below. The album pages link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local sleeve files are unchanged. The media UI crops them for individual tiles and uses tinted, blurred copies for the player backdrop.
+
+| Recording on Free Music Archive | Album art on Bandcamp | Local stem |
+| --- | --- | --- |
+| [Night Life](https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/night-life/) | [Waves Of Nostalgia Part 2](https://holiznacc0.bandcamp.com/album/waves-of-nostalgia-part-2) | night |
+| [Still Life (Lofi, Chill, Nostalgic)](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/still-life-lofi-chill-nostalgic/) | [Public Domain Lo-Fi](https://holiznacc0.bandcamp.com/album/public-domain-lo-fi) | still |
+| [Retro Synths](https://freemusicarchive.org/music/holiznacc0/power-pop/retro-synths/) | [Power Pop!](https://holiznacc0.bandcamp.com/album/power-pop) | pop |
+
+### Interface photography and controls
+
+The Scott Buckley tracks have custom concept sleeves for this project. The three sleeve photographs, four mode cards and the climate card draw from the seven sources below, under the [Unsplash License](https://unsplash.com/license). The local images use Unsplash's size and compression parameters. Framing, tints and blur are computed at display time. Photography appears in the HMI and the focused interface surround. The 3D environments, vehicle and interior monitor are rendered from geometry.
+
+| Interface use | Photograph |
+| --- | --- |
+| Dune | [Sunrise](https://images.unsplash.com/photo-1500534623283-312aade485b7?w=960&q=86&fit=crop&auto=format) |
+| Grove | [Forest](https://images.unsplash.com/photo-1473448912268-2022ce9509d8?w=960&q=86&fit=crop&auto=format) |
+| Iris | [Mountains at night](https://images.unsplash.com/photo-1519681393784-d120267933ba?w=960&q=86&fit=crop&auto=format) |
+| Ember and Machina | [Canyon road](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=960&q=86&fit=crop&auto=format) |
+| Solstice | [Mountain lake](https://images.unsplash.com/photo-1493246507139-91e8fad9978e?w=960&q=86&fit=crop&auto=format) |
+| Signal to Noise | [Neon street](https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=960&q=86&fit=crop&auto=format) |
+| Climate | [Landscape](https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=960&q=86&fit=crop&auto=format) |
+
+The [automotive icon set](icons/auto/ATTRIBUTION.md) contains 81 SVGs from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers contributors, version 7.4.47. See [Apache License 2.0](icons/auto/LICENSE) and the linked table for individual author credits and modifications. Transport and secondary commands also use Phosphor icons as specified below.
+
+## Asset register
+
+The original Khronos hero vehicle, Pexels film, photographic backdrops, HDRIs, Kenney sets and archived recordings are historical references. They do not load in this version. Earlier car visuals appear only in the side-by-side study. The material, font, icon, pedestrian and map credits apply where listed above.
+
+## Archived showroom hero vehicle
 
 - **Car Concept**
 - Model and textures by Eric Chadwick, Darmstadt Graphics Group GmbH
@@ -114,3 +161,11 @@ No generative imagery is used in the Showroom, Cluster or Autonomous worlds.
 - **Decompression dependency**: fflate (MIT) — https://github.com/101arrowz/fflate — required by pmtiles JS for gzip-compressed tile entries, vendored at `vendor/fflate.js`.
 - **Route**: one real driving route (Allersee → Autostadt) computed once via the OSRM demo routing API (https://router.project-osrm.org) and baked to `assets/map/route-wolfsburg.geojson` / `route-maneuvers.json`. Routing data derived from OpenStreetMap (ODbL).
 - **Points of interest & landmarks**: charging stations, fuel, parking, museums/attractions (`assets/map/pois.geojson`) and building footprints for VW Kraftwerk chimneys, Autostadt pavilions, Phaeno and Volkswagen Arena (`assets/map/landmarks.geojson`), queried once via the Overpass API (https://overpass-api.de) from OpenStreetMap data (ODbL). Real OSM `height` tags on the Kraftwerk chimneys drive the 3D massing extrusion on the map — not a modeled/decorative asset.
+
+## Free-cut display and driver assistance
+
+The ID.AURA concept retains its own car, interface assets and audio library. The display proportions, information layout and split-screen behaviour reference the [BMW i3 Neue Klasse](https://www.press.bmwgroup.com/usa/article/detail/T0456286EN_US/the-new-bmw-i3-second-model-of-the-neue-klasse) and [BMW iX3 driving assistance display](https://www.bmwgroup.com/en/news/general/2025/dcas-approval.html). The comparison images are local renders of the ID.AURA prototype. No BMW press images, vehicle models or application code ship with it.
+
+The three-zone arrangement of the windscreen readouts is informed by the [Xiaomi YU7](https://www.xiaomiev.com/yu7). The route graphic uses the local street polygons and the simulation’s own route. The reference photographs are excluded from the prototype and its archive.
+
+The Blender master provides the base cabin. The [centre glass and housing](../js/freecut.js), [dual-zone temperature rockers](../js/thermals.js) and [curved instrument glass](../js/skyglass.js) are original 3D parts assembled at runtime by [vehicle.js](../js/vehicle.js). [horizon.js](../js/horizon.js) draws the live instruments on the curved mesh. [assist-view.js](../js/assist-view.js) draws a second live 3D view using the local route and simulated actors. The pedestrian glyph is drawn in [displays.js](../js/displays.js). The assistance and charging displays show simulated data only.

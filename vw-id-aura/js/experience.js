@@ -1,0 +1,457 @@
+import * as THREE from 'three';
+import {createOptics} from './optics.js';
+import {createAtelier} from './atelier.js';
+import {createQuality} from './quality.js';
+import {createVehicle} from './vehicle.js';
+import {createDemoState} from './demo-state.js';
+import {createPerception} from './perception.js';
+import {createAudio} from './audio.js';
+import {preloadArt} from './art.js';
+import {skin} from './skin.js';
+import {widgets,lightByMode} from './panorama.js';
+import {createCockpitUI} from './cockpit-ui.js';
+import {createControls,initCabin,paints,parked,modes,zones,colours,lampHue,presets as lightNames} from './controls.js';
+import {roadFrame} from './route.js?v=gt4k';
+
+const $=sel=>document.querySelector(sel),all=sel=>[...document.querySelectorAll(sel)];
+const quality=createQuality(),demo=createDemoState(),s=demo.state,audio=createAudio();
+document.body.dataset.quality=quality.tier;
+quality.onChange((_,tier)=>document.body.dataset.quality=tier);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let storage;
+try{if(!quality.capture)storage=localStorage;}catch{}
+initCabin(s,storage);
+// A shared comparison link may preview a mode without overwriting saved settings.
+const preview=new URLSearchParams(location.search);
+if(!quality.capture&&modes.includes(preview.get('mode'))){
+  s.mode=preview.get('mode');s.finish='auto';s.theme='auto';
+  lightByMode(s,colours,zones);
+}
+if(!quality.capture&&['day','night','auto'].includes(preview.get('theme')))s.theme=preview.get('theme');
+s.reducedMotion=reduced.matches;
+const views=['showroom','cluster','console','autonomous'];
+const presets={
+  skyline:[[-.314,1.201,-.043],[.756,1.076,.002],48],
+  detail:[[-.173,1.047,-.02],[.56,.90,.118],27],
+  front:[[5.6,1.21,4.9],[0,.72,0],31],side:[[0,1.31,7.9],[0,.72,0],29],
+  rear:[[-5.5,1.48,-5.4],[0,.69,0],31],top:[[.05,8.5,.01],[0,0,0],36],
+  wheel:[[2.34,.68,2.42],[1.53,.43,.91],34],signature:[[3.53,1.02,1.25],[2.23,.74,.55],32],
+  follow:[[-2.8,5.4,10.8],[0,.45,-6],43],drone:[[-3,9,10],[0,.4,-5],49],
+  kerb:[[3.5,1.37,5],[0,.66,-1.8],49]
+};
+const V=(arr)=>new THREE.Vector3(...arr);
+const axis=new THREE.Vector3(0,1,0);
+let refreshOptics,scene,vehicle,road,ui,cameraName='front',roadReady=false,loading=false;
+let pendingView,travel,noticeTimer,roadPromise,command,prev=0,lastView='showroom';
+let renderFrames=0,frameSeconds=0,fps=0;
+const rotation=()=>roadVisible()?Math.PI/2:0;
+const roadVisible=()=>s.scenario!=='PARKED'&&!s.charging;
+function notify(msg){
+  clearTimeout(noticeTimer);$('#notice').textContent=msg;$('#notice').hidden=false;
+  noticeTimer=setTimeout(()=>$('#notice').hidden=true,2400);
+}
+function icon(id){return '<span class="icon" aria-hidden="true" style="--icon:url(../assets/icons/phosphor/'+id+'.svg)"></span>';}
+function mixer(open){
+  $('#mixer').hidden=!open;$('#cabin-light').setAttribute('aria-expanded',open);
+  if(!open)return;
+  const lamp=s.lamps[s.zone==='all'?'dash':s.zone];
+  const color=colours.indexOf(lamp.colour);
+  $('#scene-name').textContent=lightNames[color]||'Custom';
+  $('#lamp-hue').value=Math.round(lampHue(lamp.colour)*359);
+  $('#lamp-hue').setAttribute('aria-valuetext',$('#lamp-hue').value+'°');
+  $('#lamp-level').value=Math.round(lamp.level*100);
+  $('#intensity').value=$('#lamp-level').value+'%';
+  $('#mixer').style.setProperty('--lamp',lamp.colour);
+  $('#mixer [data-command="lighting"]').textContent=s.lighting?'On':'Off';
+  $('#mixer [data-command="recall"]').disabled=!s.personal;
+  all('#palette button').forEach((el,i)=>el.setAttribute('aria-pressed',i===color&&s.lighting));
+}
+let wheelKey,inspectionSlot=-1,inspectionMove;
+function wheelStatus(){
+  const key=[s.view,s.focusSlot,s.focusPage,s.slots[s.focusSlot]].join('/');
+  if(wheelKey===key)return;
+  wheelKey=key;
+  const focused=s.focusSlot>=0&&!!s.slots[s.focusSlot];
+  $('#wheel-strip').hidden=!focused;$('#profiles').hidden=focused;
+  if(focused){
+    const name=widgets[s.slots[s.focusSlot]][0];
+    $('#wheel-strip [data-command="focus:page"]').textContent=name+'   '+(1+s.focusPage)+'/2';
+  }
+}
+function status(){
+  const theme=skin(s);
+  document.body.dataset.finish=theme.id;
+  document.body.dataset.app=s.app;
+  document.body.dataset.tone=theme.day?'light':'dark';
+  const root=document.documentElement.style;
+  for(const [key,value] of Object.entries({accent:theme.glow,baseInk:theme.ink,baseBg:theme.bg,baseChip:theme.chip,baseAccent:theme.accent,baseQuiet:theme.muted}))root.setProperty('--'+key,value);
+  wheelStatus();
+  document.body.dataset.reducedMotion=s.reducedMotion;
+  document.body.dataset.camera=cameraName;
+  document.body.dataset.view=s.view;
+  document.body.dataset.scenario=s.scenario;
+  for(const b of all('button[data-view]')){
+    if(b.dataset.view===s.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  }
+  for(const b of all('button[data-camera]'))b.setAttribute('aria-pressed',b.dataset.camera===cameraName);
+  for(const b of all('[data-command]')){
+    const [k,val]=b.dataset.command.split(':');
+    if(!['app','browse','focus'].includes(k))b.setAttribute('aria-pressed',val?String(s[k])===val:!!s[k]);
+  }
+  mixer(s.view==='cluster'&&!$('#mixer').hidden);
+  for(const view of views)$('#'+view).hidden=view!==s.view;
+  $('#journey').hidden=!['cluster','autonomous'].includes(s.view);
+  $('#scenario').value=s.scenario;
+  $('#left-set').textContent=s.driverTemp.toFixed(1)+'°';
+  $('#right-set').textContent=s.passengerTemp.toFixed(1)+'°';
+  $('#sound').setAttribute('aria-pressed',audio.playing);
+  $('#sound').setAttribute('aria-label',audio.playing?'Pause music':'Play music');
+  $('#motion').setAttribute('aria-pressed',s.reducedMotion);
+  $('#paint-name').textContent=paints[s.paint];
+  $('#edition').textContent='0'+(views.indexOf(s.view)+1)+' / 04';
+  $('#hint').textContent=({showroom:'Drag to orbit  ·  Scroll to zoom  ·  Select a door',cluster:'Tap a widget  ·  ← → Browse  ·  ↑ ↓ Flip  ·  Hold to open',console:parked(s)?'Swipe cards sideways  ·  Drag a card up to Panorama  ·  Pull down for controls':'Tap the route card or hold the wheel menu to pin navigation',autonomous:'Assisted driving simulation  ·  Wolfsburg, Germany'})[s.view];
+  if(s.view==='console'&&!['home','map'].includes(s.app))$('#hint').textContent='Esc to return  ·  1–4 to switch views';
+  if(s.view==='console'&&s.app==='panorama')$('#hint').textContent='Drag to arrange  ·  Select a widget to remove it  ·  Esc to return';
+  if(s.view==='console'&&s.app==='audio')$('#hint').textContent='Swipe the cover to skip  ·  Tap the waveform to seek  ·  Art light matches the cabin';
+  if(s.view==='cluster'&&cameraName==='detail')$('#hint').textContent='Tap the display or the temperature keys  ·  Drag outside the display to look around';
+  if(s.view==='cluster'&&['keys','rightKeys'].includes(cameraName))$('#hint').textContent='Drag the temperature up or down  ·  Hold either end to repeat';
+  if(s.view==='console'&&s.app==='assist')$('#hint').textContent='Tap the car to change viewing distance  ·  Simulated driving';
+  if(s.view==='console'&&s.app==='clock')$('#hint').textContent='Select a wallpaper  ·  Tap the clock to return';
+  if(s.view==='console'&&s.app==='apps')$('#hint').textContent=s.editPin<0?'Edit shortcuts to change your three home suggestions':'Choose a slot, then an app  ·  Changes save automatically';
+  if(s.view==='console'&&s.app==='map')$('#hint').textContent='Select a place  ·  Tap the route card to pin navigation';
+  if(s.view==='showroom')$('#launch').firstChild.nodeValue=roadVisible()?'Driver view ':'Enter cockpit ';
+  ui?.invalidate();
+}
+function pose(name){
+  const cabin=vehicle?.descriptor?.views[name];
+  const ratio=innerWidth/innerHeight;
+  let [p,q,fov]=cabin?[cabin.position,cabin.target,name==='driver'?61:57]:presets[name]||presets.front;
+  p=V(p);q=V(q);
+  if(name==='center'&&ratio>1.31)fov=51;
+  if(name==='driver'){
+    if(ratio>=1.32&&ratio<1.85)q.z+=.07;
+
+    if(roadVisible()){p.y+=.045;q.y+=.147;fov=60;}
+    else {q.y-=.055;fov=64;}
+    if(ratio>=1.05&&ratio<1.48)fov+=5;
+  }
+  if(cabin&&ratio<.9){
+    q.z=name==='driver'?-.466:0;fov=78;
+    if(name==='center'){
+      p.x=-.78;q.y=.985;
+      fov=Math.min(107,Math.max(68,Math.atan(.566/ratio)*360/Math.PI));
+    }
+  }
+  if(['front','side','rear','top'].includes(name)){
+    if(ratio<1.48){
+      if(name!=='top'){p.multiplyScalar(Math.min(1.32,1.48/ratio));p.y=1.48;}
+      fov=Math.min(86,2*Math.atan((name==='top'?3.05:2.83)/p.length()/ratio)*180/Math.PI);
+      if(ratio<.82)q.y=.3;
+    }
+    if(name==='top'){p.set(.01,8.45,.05);fov=Math.max(40,fov);}
+  }else if(name==='keys'||name==='rightKeys'){
+    const sign=name==='keys'?-1:1;
+    const screen=vehicle.descriptor.screens.find(o=>o.kind==='console');
+    const local=a=>V(a).applyAxisAngle(axis,screen.rotationY).add(V(screen.position));
+    p=local([sign*.196,-.122,.248]);
+    q=local([sign*.156,-.155,.004]);
+    fov=Math.max(20,2*Math.atan(.337/ratio)*180/Math.PI);
+  }else if(name==='skyline'){
+    const focus=s.focusSlot>=0;
+    if(focus||ratio<1){
+      // The camera travels along the actual laminate. The physical
+      // projection and the lens use the same point on the bent surface.
+      q=focus?vehicle.instrumentPoint('ribbon',(s.focusSlot+.5)/6,.5):vehicle.instrumentPoint('cluster',.55,.5);
+      p=V([.105,1.225,q.z*.72]);
+      const halfWidth=focus?(ratio<1?.147:.245):.275;
+      fov=Math.max(19,Math.atan(halfWidth/(p.distanceTo(q)*ratio))*360/Math.PI);
+    }else{
+      // In the interactive view, leave both temperature controls above the camera dock.
+      fov=Math.max(quality.capture?30:44,2*Math.atan(.794/ratio)*180/Math.PI);
+      if(!quality.capture)q.y-=.125*THREE.MathUtils.smoothstep(ratio,1.24,1.94);
+    }
+  }else if(name==='detail'){
+    fov=Math.max(quality.capture?27:32,2*Math.atan(.391/ratio)*180/Math.PI);
+  }else if(!cabin&&ratio<1.1)fov+=17;
+  const road=rotation();
+  if(road&&!['follow','drone','kerb'].includes(name)){p.applyAxisAngle(axis,road);q.applyAxisAngle(axis,road);}
+  if(!road&&['follow','drone','kerb'].includes(name)){p.applyAxisAngle(axis,-Math.PI/2);q.applyAxisAngle(axis,-Math.PI/2);}
+  return {p,q,fov};
+}
+function applyPose(p,q,fov){
+  scene.camera.position.copy(p);scene.controls.target.copy(q);scene.camera.lookAt(q);
+  if(scene.camera.fov!==fov){scene.camera.fov=fov;scene.camera.updateProjectionMatrix();}
+}
+function finishCamera(){
+  const near=cameraName==='wheel'||cameraName==='signature';
+  scene.controls.enabled=s.view==='showroom'&&!quality.capture;
+  scene.controls.minDistance=near?1.28:3.65;
+  scene.controls.maxDistance=near?6:10.8;
+  travel=null;
+}
+function fly(name,{instant=false,entry=false}={}){
+  if(!scene||!vehicle?.state.ready)return;
+  const old=cameraName;cameraName=name;
+  inspectionSlot=s.focusSlot;inspectionMove=null;
+  const to=pose(name);
+  scene.controls.enabled=false;
+  if(travel?.entry)s.doors.FL=travel.wasOpen;
+  const from=scene.camera.position.clone(),aim=scene.controls.target.clone();
+  const close=!!vehicle.descriptor.views[old]||!!vehicle.descriptor.views[name];
+  if(instant||s.reducedMotion||quality.capture||(!entry&&close)||s.view!=='showroom'&&!entry){
+    applyPose(to.p,to.q,to.fov);finishCamera();
+  }else if(entry){
+    const wasOpen=s.doors.FL;s.doors.FL=true;
+    const path=vehicle.descriptor.ingress.map(V);
+    const spline=new THREE.CatmullRomCurve3([...path,to.p]);
+    travel={start:s.time,entry:true,wasOpen,spline,to,duration:2.14};
+    applyPose(path[0],V([.16,.96,-.34]),50);
+  }else{
+    const a=new THREE.Spherical().setFromVector(from.clone().sub(aim));
+    const b=new THREE.Spherical().setFromVector(to.p.clone().sub(to.q));
+    b.theta=a.theta+Math.atan2(Math.sin(b.theta-a.theta),Math.cos(b.theta-a.theta));
+    travel={start:s.time,a,b,aim,fov:scene.camera.fov,to,duration:.94};
+    // Close-ups switch to an optical cut to avoid sweeping through a wheel.
+    if(['wheel','signature'].includes(name)||['wheel','signature'].includes(old)){
+      applyPose(to.p,to.q,to.fov);finishCamera();
+    }
+  }
+  status();
+}
+function animateCamera(){
+  if(s.view==='cluster'&&cameraName==='skyline'&&!travel){
+    if(inspectionSlot!==s.focusSlot){
+      inspectionSlot=s.focusSlot;
+      const start=scene.camera.position.clone();
+      const at=scene.camera.getWorldDirection(new THREE.Vector3()).add(start);
+      inspectionMove={start,at,fov:scene.camera.fov,begin:s.time,target:pose('skyline')};
+    }
+    if(inspectionMove){
+      const {start,at,fov,begin,target}=inspectionMove;
+      const u=s.reducedMotion?1:Math.min(1,(s.time-begin)/.54);
+      const mix=u*u*(3-2*u);
+      applyPose(start.clone().lerp(target.p,mix),at.clone().lerp(target.q,mix),THREE.MathUtils.lerp(fov,target.fov,mix));
+      if(u===1)inspectionMove=null;
+    }
+  }
+  if(!travel)return;
+  const t=travel,ratio=Math.min(1,(s.time-t.start)/t.duration);
+  const k=ratio*ratio*(3-2*ratio),blend=THREE.MathUtils.lerp;
+  if(t.entry){
+    const u=Math.max(0,(k-.24)/.76);
+    applyPose(t.spline.getPoint(u),V([.16,.96,-.34]).lerp(t.to.q,u),blend(50,t.to.fov,u));
+  }else{
+    const q=t.aim.clone().lerp(t.to.q,k);
+    const p=new THREE.Vector3().setFromSphericalCoords(blend(t.a.radius,t.b.radius,k),blend(t.a.phi,t.b.phi,k),blend(t.a.theta,t.b.theta,k));
+    applyPose(p.add(q),q,blend(t.fov,t.to.fov,k));
+  }
+  if(ratio===1){if(t.entry)s.doors.FL=t.wasOpen;finishCamera();}
+}
+function world(){
+  if(!scene||!vehicle?.state.ready)return;
+  vehicle.group.rotation.y=rotation();
+  scene.setShowroomActive(!roadVisible());scene.setScene(s.environment);
+  road.setActive(roadVisible(),s.view==='cluster'&&cameraName!=='driver'?'interior':s.view);
+}
+function navigate(view,entry=false){
+  if(!views.includes(view))return;
+  if(!vehicle?.state.ready){pendingView={view,entry};return;}
+  if(s.view!==view)$('#notice').hidden=true;
+  if(view==='console'&&s.view!=='console')lastView=s.view;
+  demo.setView(view);
+  const name={showroom:'front',cluster:'driver',autonomous:'follow',console:'center'}[view];
+  fly(name,{instant:!entry,entry:entry&&s.scenario==='PARKED'});
+  world();status();ui.draw(0,true);
+}
+async function scenario(name){
+  if(!vehicle?.state.ready)return;
+  if(name!=='PARKED'&&name!=='CHARGING'&&!roadReady){
+    notify('Preparing Wolfsburg…');await roadPromise;
+    if(!roadReady){notify('Road scene unavailable. Reload to try again.');return;}
+  }
+  if(s.charging&&name==='PARKED'){
+    const soc=s.soc;demo.setScenario(name);s.soc=soc;s.range=Math.round(soc*5);
+  }else if(!demo.setScenario(name))return;
+  Object.keys(s.doors).forEach(d=>s.doors[d]=false);
+  if(!parked(s)){
+    s.reactive=false;ui.map?.center();
+    if(s.app==='clock'){s.app='home';s.lastApp='home';}
+    if(s.app==='assist'&&(s.view==='console'||s.view==='cluster'&&cameraName==='detail')){
+      world();fly(cameraName,{instant:true});
+    }
+    else navigate(s.view==='autonomous'?'autonomous':'cluster');
+  }else{
+    if(s.charging)s.app='energy';
+    if(s.view==='console'&&s.scenario==='PARKED'&&s.app!=='assist')s.app='home';
+    world();fly(cameraName,{instant:true});
+  }
+  status();
+}
+function changed(id){
+
+  vehicle.press(id,s.time);
+  if(s.view==='cluster'&&cameraName==='skyline'&&id.startsWith('app:')){
+    fly('detail');world();
+  }
+  if(id==='motion'&&s.reducedMotion&&travel)fly(cameraName,{instant:true});
+  if(id.startsWith('environment:'))scene.setScene(s.environment);
+  if(id==='mode')notify('Drive mode  ·  '+s.mode.toUpperCase());
+  // The expanded display already shows both temperatures in its fixed dock.
+  if(s.view!=='console'&&!['keys','rightKeys','skyline'].includes(cameraName)&&(id.includes('-up')||id.includes('-down')))notify((id.startsWith('driver')?'Driver  ':'Passenger  ')+(id.startsWith('driver')?s.driverTemp:s.passengerTemp).toFixed(1)+'°');
+  status();
+}
+function initControls(){
+  $('#wheel-access').innerHTML=icon('steering-wheel');
+  $('#palette').innerHTML=colours.map((color,i)=>`<button data-command="colour:${i}" title="${lightNames[i]}" aria-label="${lightNames[i]}" style="--tint:${color}"></button>`).join('');
+  $('#cabin-light').onclick=()=>{s.app='light';ui.invalidate();mixer($('#mixer').hidden);status();};
+  $('#dismiss').onclick=()=>mixer(false);
+  $('#lamp-hue').oninput=e=>command('hue',e.target.valueAsNumber/359);
+  $('#lamp-level').oninput=e=>command('level',e.target.valueAsNumber/100);
+  $('#swatches').innerHTML=Object.entries(paints).map(([hex,name])=>`<button data-command="paint:${hex}" title="${name}" aria-label="${name} paint" style="--paint:${hex}"></button>`).join('');
+  $('#sound').innerHTML=icon('speaker-high');$('#motion').innerHTML=icon('wave-sine');
+  $('[data-command="lights"]').innerHTML=icon('headlights');
+  for(const el of all('button[data-view]'))el.onclick=()=>navigate(el.dataset.view);
+  for(const el of all('button[data-camera]'))el.onclick=()=>{
+    if(el.dataset.camera==='interior')navigate('cluster',true);
+    else {fly(el.dataset.camera);world();}
+  };
+  for(const el of all('[data-command]'))el.onclick=()=>{
+    command(el.dataset.command);if(el.dataset.command.startsWith('app:'))navigate('console');
+  };
+  $('#motion').onclick=()=>command('motion');
+  $('#sound').onclick=()=>command('play');
+  $('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Full screen is unavailable in this browser.');}};
+  if(!document.fullscreenEnabled)$('#fullscreen').hidden=true;
+  audio.onUpdate(status);
+  $('#scenario').onchange=e=>scenario(e.target.value);
+  $('#drive').onclick=()=>scenario(parked(s)&&!s.charging?'ARRIVING':'PARKED');
+  let look;
+  const stage=scene.renderer.domElement;
+  stage.addEventListener('pointerdown',e=>{
+    if(s.view!=='cluster'||travel||!e.isPrimary)return;
+    if(!$('#mixer').hidden)mixer(false);
+    inspectionMove=null;
+    look={x:e.clientX,y:e.clientY,rotation:new THREE.Euler().setFromQuaternion(scene.camera.quaternion,'YXZ')};
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!look||s.view!=='cluster')return;
+    const r=look.rotation.clone();
+    r.y+=(e.clientX-look.x)*.003;r.x=THREE.MathUtils.clamp(r.x+(e.clientY-look.y)*.0025,-1.15,.5);
+    scene.camera.quaternion.setFromEuler(r);
+    scene.camera.getWorldDirection(scene.controls.target).add(scene.camera.position);
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,()=>look=null);
+  $('#retry').onclick=()=>scene?loadVehicle():location.reload();
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      if(s.focusSlot>=0&&s.view==='cluster'){command('focus:exit');return;}
+      if(!$('#mixer').hidden){mixer(false);return;}
+      if(s.view==='cluster'&&['keys','rightKeys','skyline'].includes(cameraName)){
+        fly('detail');world();return;
+      }
+      if(s.view==='console'&&s.app!=='home')command('back');
+      else navigate(s.view==='console'?lastView:'showroom');
+      return;
+    }
+    if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+    if(s.view==='cluster'&&$('#mixer').hidden){
+      if(['keys','rightKeys'].includes(cameraName)&&['ArrowUp','ArrowDown','-','+','='].includes(e.key)){
+        const side=cameraName==='keys'?'driver':'passenger';
+        const down=['ArrowDown','-'].includes(e.key);
+        vehicle.moveRocker(side,down?-1:1,s.time);
+        e.preventDefault();command(side+(down?'-down':'-up'));return;
+      }
+      const key={ArrowLeft:'browse:previous',ArrowRight:'browse:next',ArrowUp:'focus:page',ArrowDown:'focus:page'}[e.key];
+      if(key){e.preventDefault();command(key.startsWith('focus')&&s.focusSlot===-1?'browse:next':key);return;}
+      if(e.key==='Enter'&&s.focusSlot>=0&&e.target.tagName!=='BUTTON'){e.preventDefault();command('focus:open');return;}
+    }
+    if(['1','2','3','4'].includes(e.key))navigate(views[+e.key-1]);
+    if(e.key.toLowerCase()==='l')command('lights');
+    if(e.key.toLowerCase()==='m')command('mode');
+    if(e.key.toLowerCase()==='p')command('pin');
+  });
+  addEventListener('resize',()=>{scene.resize();fly(cameraName,{instant:true});ui.draw(0,true);});
+  reduced.addEventListener('change',()=>{s.reducedMotion=reduced.matches;changed('motion');});
+  document.addEventListener('visibilitychange',()=>prev=0);
+}
+function advance(dt,fixed=false){
+  demo.tick(dt);animateCamera();
+  if(roadVisible()&&demo.route){
+    const a=roadFrame(demo.route,s.distance),b=roadFrame(demo.route,s.distance+5);
+    const steer=-Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
+    s.steer=THREE.MathUtils.lerp(s.steer,steer*1.9,fixed?1:Math.min(1,dt*5));
+  }else s.steer=0;
+  s.beat=s.reactive?audio.levels(16)?.[0]||0:0;
+  s.hudInView=s.view==='cluster'&&roadVisible()&&cameraName==='driver'&&!s.routeComplete&&s.hud&&scene.camera.position.length()<1.93;
+  ui.draw(dt,fixed);wheelStatus();
+  vehicle.update(s,dt,fixed);
+  road.update(dt);
+  refreshOptics();
+}
+function frame(ms){
+  if(document.hidden||!vehicle?.state.ready){prev=0;return;}
+  const elapsed=prev?(ms-prev)/1000:0,dt=Math.min(elapsed,.1);prev=ms;
+  advance(dt);
+  if(s.view!=='console'){
+    scene.render(s.time);
+    if(elapsed>0){
+      quality.sample(elapsed);frameSeconds+=elapsed;renderFrames++;
+      if(frameSeconds>=1){fps=Math.round(renderFrames/frameSeconds);renderFrames=frameSeconds=0;}
+    }
+  }
+}
+function failure(msg){
+  $('#load').hidden=false;$('#load span').textContent=msg;$('#load progress').hidden=true;
+  $('#model-fallback').hidden=false;$('#retry').hidden=false;
+}
+async function loadVehicle(){
+  if(loading)return;loading=true;
+  $('#retry').hidden=true;$('#load progress').hidden=false;$('#load span').textContent='Preparing the GT';
+  if(!await vehicle.load(ui.canvases)){
+    failure('3D unavailable · Still preview');loading=false;return;
+  }
+  $('#model-fallback').hidden=true;$('#load').hidden=true;loading=false;
+  fly('front',{instant:true});world();
+  s.startedAt=s.time;advance(0,true);scene.render(0);
+  if(!quality.capture&&!pendingView){
+    const launch=new URLSearchParams(location.search).get('view');
+    if(['panorama','detail','keys','rightKeys','skyline'].includes(launch)){
+      navigate('cluster');fly(launch==='panorama'?'center':launch,{instant:true});status();
+    }
+    else if(launch==='cockpit')navigate('cluster');
+    else if(['editor','controls','climate','lighting','media','albums','sound','energy','map','settings','car','apps','assist','clock'].includes(launch)){
+      const app={editor:'panorama',controls:'quick',lighting:'light',media:'audio',albums:'audio',sound:'audio'}[launch]||launch;
+      if(launch==='albums'||launch==='sound')audio.action('layout',launch==='albums'?'covers':'eq');
+      command('app:'+app);navigate('console');
+    }
+    else if(views.includes(launch))navigate(launch);
+  }
+  if(pendingView){const {view,entry}=pendingView;pendingView=null;navigate(view,entry);}
+  roadPromise=road.build().then(()=>{roadReady=true;}).catch(e=>{console.warn(e.message);});
+  await Promise.all([roadPromise,ui.ensureMap(),document.fonts.ready,scene.ready,preloadArt()]);
+  ui.draw(0,true);
+}
+try{
+  scene=createAtelier($('#stage'),quality);
+  vehicle=createVehicle(quality,v=>$('#load progress').value=v);
+  scene.scene.add(vehicle.group);
+  road=createPerception(scene,vehicle,demo,quality);
+  refreshOptics=createOptics({scene,vehicle,quality,road,s});
+  command=createControls({demo,audio,storage,scenario,navigate,notify,changed,getMap:()=>ui?.map});
+  ui=createCockpitUI({s,demo,audio,quality,command,notify,vehicle,scene});
+  initControls();status();
+  const ready=loadVehicle();
+  if(!quality.capture)scene.renderer.setAnimationLoop(frame);
+  window.__aura={ready,get state(){return structuredClone(s);},get camera(){return cameraName;},
+    get audio(){return {playing:audio.playing,track:audio.currentName(),index:audio.index,artist:audio.currentArtist(),liked:audio.liked,shuffle:audio.shuffle,repeat:audio.repeat,tone:audio.tone,bands:audio.bands,pan:audio.pan,layout:audio.layout,muted:audio.muted,queue:audio.queue,duration:audio.duration,elapsed:audio.elapsed,error:audio.error,volume:audio.volume}},get model(){return {...vehicle.state};},get quality(){return quality.tier;},get fps(){return fps;},
+    get render(){return scene.getRenderSize();},get view(){return s.view;},get map(){return !!ui.map?.ready;},
+    get street(){return roadReady;},get angles(){return vehicle.doorAngles;},
+    get calls(){return scene.renderer.info.render.calls;},get targets(){return ui.hit;},
+    projectAction:id=>vehicle.actionPoint(id,scene.camera),
+    project:(...args)=>vehicle.screenPoint(...args,scene.camera)};
+  if(quality.capture){
+    const {createStudio}=await import('./studio.js');
+    window.__studio=createStudio({s,demo,vehicle,scene,ui,road,advance,world,applyPose,pose,navigate,command,scenario});
+  }
+}catch(e){console.error(e);failure('Unable to start WebGL · Still preview');$('#retry').onclick=()=>location.reload();}

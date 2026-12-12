@@ -1,88 +1,48 @@
-/* ============================================================
-   ID.AURA — Quality tiers
-   One-shot GPU probe (renderer string heuristics) + a rolling
-   frame-time sampler that auto-demotes the tier if the device
-   can't hold the budget. Consumed by scene.js (dpr, postfx
-   pass toggles) and by cluster/console modules (particle counts,
-   map extrusion/shader detail).
-   Tiers: HIGH (dpr 2, all passes) · MID (dpr 1.5, drop SSAO+DOF)
-   · LOW (dpr 1, bloom+SMAA only).
-   Contract: { tier, dprCap, ssao, dof, sample(dt), onChange(cb) }
-   ============================================================ */
-
-const TIERS = {
-  HIGH: { dprCap: 2,   ssao: true,  dof: true,  particles: 1,    label: 'HIGH' },
-  MID:  { dprCap: 1.5, ssao: false, dof: false, particles: 0.6,  label: 'MID' },
-  LOW:  { dprCap: 1,   ssao: false, dof: false, particles: 0.28, label: 'LOW' }
+// The capture renderer maps one viewport pixel to one output pixel, irrespective
+// of monitor scaling. Interactive rendering has a separate fill-rate budget.
+const limits = {
+  HIGH: { dpr: 2, pixels: 5900000, particles: 1 },
+  MID: { dpr: 1.5, pixels: 3000000, particles: .6 },
+  LOW: { dpr: 1.25, pixels: 1400000, particles: .3 }
 };
 
-const FRAME_BUDGET_MS = 18;   // demote if avg frame > this for a sustained window
-const SAMPLE_WINDOW = 60;     // frames
-const WARMUP_FRAMES = 40;     // ignore load-time jank before judging
-
-function probeGpuTier() {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return 'LOW';
-    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const renderer = (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '';
-    const r = String(renderer).toLowerCase();
-
-    // Low-power / integrated signals.
-    if (/(intel|mali|adreno[- ]?[1-5]\d\d|powervr|swiftshader|software)/.test(r)) return 'MID';
-    // Apple Silicon + discrete desktop/laptop GPUs read as HIGH.
-    if (/(apple m\d|apple gpu|nvidia|geforce|rtx|gtx|radeon|amd)/.test(r)) return 'HIGH';
-
-    const isMobile = /android|iphone|ipad|mobile/i.test(navigator.userAgent);
-    const cores = navigator.hardwareConcurrency || 4;
-    if (isMobile) return 'MID';
-    if (cores <= 4) return 'MID';
-    return 'HIGH';
-  } catch {
-    return 'MID';
-  }
-}
-
 export function createQuality() {
-  let tierName = probeGpuTier();
-  let tier = TIERS[tierName];
-  const cbs = [];
-  const frames = [];
-  let framesSeen = 0;
-  let demoted = false;
-
+  const capture = new URLSearchParams(location.search).get('capture') === '1';
+  const handheld = /android|iphone|ipad|mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  const listeners = new Set();
+  let tier = capture ? 'HIGH' : handheld ? 'LOW' : navigator.hardwareConcurrency <= 6 ? 'MID' : 'HIGH';
+  let warmup = 45, elapsed = 0, frames = 0, strikes = 0;
   function setTier(name) {
-    if (name === tierName || !TIERS[name]) return;
-    tierName = name;
-    tier = TIERS[name];
-    cbs.forEach((cb) => cb(tier, tierName));
+    if (capture || !Object.hasOwn(limits,name) || tier === name) return;
+    tier = name;
+    warmup = 30;
+    elapsed = frames = strikes = 0;
+    listeners.forEach(listener => listener(limits[tier], tier));
   }
-
-  // Called once per rAF frame with delta-time in seconds.
   function sample(dt) {
-    framesSeen++;
-    if (framesSeen <= WARMUP_FRAMES) return;
-    frames.push(dt * 1000);
-    if (frames.length > SAMPLE_WINDOW) frames.shift();
-    if (!demoted && frames.length === SAMPLE_WINDOW) {
-      const avg = frames.reduce((a, b) => a + b, 0) / frames.length;
-      if (avg > FRAME_BUDGET_MS) {
-        demoted = true;
-        if (tierName === 'HIGH') setTier('MID');
-        else if (tierName === 'MID') setTier('LOW');
-      }
-    }
+    if (capture || tier === 'LOW' || !(dt > 0) || dt > .3 || document.hidden) return;
+    if (warmup > 0) {warmup--;return;}
+    elapsed += dt;
+    if (++frames < 50) return;
+    const budget = tier === 'HIGH' ? .021 : .031;
+    strikes = elapsed/frames > budget ? strikes + 1 : 0;
+    elapsed = frames = 0;
+    if (strikes >= 2) setTier(tier === 'HIGH' ? 'MID' : 'LOW');
   }
-
   return {
-    get tier() { return tierName; },
-    get dprCap() { return tier.dprCap; },
-    get ssao() { return tier.ssao; },
-    get dof() { return tier.dof; },
-    get particleScale() { return tier.particles; },
-    sample,
-    onChange(cb) { cbs.push(cb); },
-    setTier // manual override, e.g. from a debug/QA control
+    capture,
+    get tier() { return tier; },
+    get dprCap() {
+      if (capture) return 1;
+      const {dpr, pixels} = limits[tier];
+      return Math.min(dpr, Math.sqrt(pixels / Math.max(1,innerWidth * innerHeight)));
+    },
+    get particleScale() { return limits[tier].particles; },
+    // Retain the legacy post-processing API for the older preview entry.
+    get ssao() { return tier === 'HIGH'; },
+    get dof() { return tier === 'HIGH'; },
+    sample, setTier,
+    onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
   };
 }

@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import {skin} from './skin.js';
+import {installThermals} from './thermals.js';
+import {installSkyglass,skyPoint} from './skyglass.js';
+import {consoleSize,consoleU,textureU,freecut} from './freecut.js';
+import {doors,parked} from './controls.js';
+
+export function createVehicle(quality,onProgress=()=>{}){
+  const group=new THREE.Group();group.name='AURA_GT';
+  const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('assets/draco/'));
+  const state={ready:false,error:null,paint:'#075078',lights:true};
+  let descriptor,source,steering,thermals;
+  const keyLights=[],actions=[],pivots=[],panels=[],hinges=[],guides=[],paints=new Set(),lamps=new Set();
+  const ray=new THREE.Raycaster();
+  const ignition={value:1.5},direction={value:0};
+  function opticalSequence(m,role){
+    if(role==='Taillight')return;
+    m.customProgramCacheKey=()=>role+'-optics-v2';
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.ignition=ignition;
+      shader.uniforms.directionSign=direction;
+      shader.vertexShader='varying vec3 ledPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nledPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
+      shader.fragmentShader='uniform float ignition,directionSign;varying vec3 ledPosition;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n'+(role==='Signal'
+          ?'totalEmissiveRadiance*=step(.0,ledPosition.x*directionSign);'
+          :'totalEmissiveRadiance*=smoothstep(-.11,.08,ignition-abs(ledPosition.z));'));
+    };
+  }
+  const probe=new THREE.Vector3();
+  const glass=new THREE.MeshPhysicalMaterial({color:0x162739,roughness:.065,metalness:0,
+    clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:.27,depthWrite:false,
+    side:THREE.DoubleSide,envMapIntensity:1.2});
+  glass.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float fGlass=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      bool inside = cameraPosition.y<1.52 && cameraPosition.y>.42 && length(cameraPosition.xz)<1.37;
+      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.51,.95,fGlass);
+      #include <opaque_fragment>`);
+  };
+  // Leave clearance between the driver-side bevel and the panoramic cowl.
+  const consoleOffset=.016;
+  function prepare(root){
+    const oldHousing=[];
+    root.traverse(o=>{
+      const tags=o.userData;
+      // The new display, cradle, air registers and temperature packs share
+      // one coordinate system. Remove their baked predecessors in full.
+      if(o.isMesh&&(tags.name||o.name).startsWith('Infotainment')){
+        oldHousing.push(o);return;
+      }
+      if(tags.steering)steering=o;
+      if(tags.door&&doors.includes(tags.door))hinges.push({node:o,door:tags.door,
+        angle:descriptor.doors.find(d=>d.id===tags.door).openAngle});
+      if(tags.action)actions.push({node:o,initial:o.position.clone()});
+      if(!o.isMesh)return;
+      if((tags.name||o.name).startsWith('Screen ')){o.visible=false;return;}
+      const m=o.material,role=tags.materialRole||m.name;
+      // The original three vent bars share a batch with the console bridge
+      // edge trim. Remove only the bars, keeping the side returns intact.
+      if((tags.name||o.name).startsWith('Recessed console bridge')&&role==='Smoked chrome'){
+        const g=o.geometry,p=g.getAttribute('position'),index=g.getIndex();
+        if(index){
+          const trim=[],bar=i=>p.getY(i)>.72&&Math.abs(p.getZ(i))<.13;
+          for(let t=0;t<index.count;t+=3){
+            const a=index.getX(t),b=index.getX(t+1),c=index.getX(t+2);
+            if(!(bar(a)&&bar(b)&&bar(c)))trim.push(a,b,c);
+          }
+          g.setIndex(trim);
+        }
+      }
+      o.castShadow=role!=='Glass';o.receiveShadow=true;
+      m.envMapIntensity=.66;
+      if(role==='Paint'){
+        paints.add(m);m.color.set(state.paint);m.metalness=.61;m.roughness=.245;
+        m.clearcoat=.92;m.clearcoatRoughness=.158;m.envMapIntensity=.98;
+        // Subtle sub-pixel metallic flake. Limit the derivative to prevent
+        // high-frequency sparkle when the camera pulls away from the paint.
+        m.onBeforeCompile=shader=>{
+          shader.vertexShader='varying vec3 metalLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmetalLocal=position;');
+          shader.fragmentShader='varying vec3 metalLocal;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+            #include <roughnessmap_fragment>
+            vec3 pFlake=floor(metalLocal*1300.);
+            float grain=fract(sin(dot(pFlake,vec3(113.5,56.1,73.3)))*1494.634);
+            roughnessFactor+=(grain-.5)*.026/(1.+length(fwidth(vViewPosition))*900.);
+          `).replace('#include <opaque_fragment>',`
+            // Soft shoulder for the direct specular return on coated panels.
+            float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+            float excess=max(0.,peak-.46);
+            outgoingLight*=1.-(excess*excess)/((1.52+excess)*max(.001,peak));
+            #include <opaque_fragment>
+          `);
+        };
+      }
+      if(role==='Glass'){o.material=glass;o.renderOrder=3;}
+      if(['Headlight','Taillight','Signal'].includes(role)&&!tags.ambient){
+        if(role==='Taillight'){m.emissive.set('#ff041c');m.color.set('#710009');m.toneMapped=false;}
+        if(role==='Signal'){m.color.set('#3c2413');m.emissive.set('#ff920d');}
+        opticalSequence(m,role);
+        m.userData.strength=m.emissiveIntensity;m.userData.lampType=role;lamps.add(m);
+      }
+      if(tags.backlight){
+        o.material=m.clone();o.material.toneMapped=false;
+        keyLights.push({key:tags.backlight,mat:o.material});
+      }
+      if(tags.ambient){
+        o.material=m.clone();o.material.color.setHex(0x142233);
+        const id=tags.ambient,z=doors.includes(id)?'doors':id;
+        const light=new THREE.PointLight(0x8de7ff,0,.51,1.6);
+        // Light sources sit just inside each physical guide. Door lamps inherit
+        // the door transform, so the pool of light moves with the door.
+        o.geometry.computeBoundingBox();
+        const center=o.geometry.boundingBox.getCenter(new THREE.Vector3());
+        o.localToWorld(center);o.parent.worldToLocal(center);
+        light.position.copy(center);
+        if(z==='doors')light.position.z+=id.endsWith('L')?.067:-.067;
+        if(z==='dash'){
+          light.position.set(.41,.868,.478);
+          // Terminate emission just inside each end of the measured acrylic
+          // return. Its solid cap remains visible when the door swings out.
+          const edge=o.geometry.boundingBox.max.z;
+          o.material.onBeforeCompile=shader=>{
+            shader.vertexShader='varying float trimEnd;\n'+shader.vertexShader.replace(
+              '#include <begin_vertex>','#include <begin_vertex>\ntrimEnd=smoothstep('+(edge-.022)+','+(edge-.008)+',abs(position.z));');
+            shader.fragmentShader='varying float trimEnd;\n'+shader.fragmentShader.replace(
+              '#include <opaque_fragment>','outgoingLight=mix(outgoingLight,vec3(.009,.014,.021),trimEnd);\n#include <opaque_fragment>');
+          };
+        }
+        if(z==='foot'){
+          // Clear the lower bolster and illuminate both footwells past the tunnel.
+          o.position.x-=.070;o.position.y-=.021;
+          light.position.set(.523,.427,.411);
+          const opposite=light.clone();opposite.position.z*=-1;
+          guides.push({node:o,id,z,light:opposite});
+        }
+        if(z==='console')light.position.set(.078,.571,-.21);
+        guides.push({node:o,id,z,light});
+      }
+    });
+    for(const mesh of oldHousing){mesh.removeFromParent();mesh.geometry.dispose();}
+  }
+  function rigWheels(root){
+    for(const wheel of descriptor.wheels){
+      const pivot=new THREE.Group();pivot.position.fromArray(wheel.position);
+      root.add(pivot);root.updateMatrixWorld(true);
+      const members=[];root.traverse(o=>{if(o.userData.wheel===wheel.name&&o.isMesh)members.push(o);});
+      members.forEach(o=>pivot.attach(o));pivots.push(pivot);
+    }
+  }
+  function addPanels(canvases){
+    panels.push(...installSkyglass(group,descriptor,canvases));
+    const screen=descriptor.screens.find(o=>o.kind==='console');
+    Object.assign(screen,consoleSize);
+    screen.position[0]-=consoleOffset;
+    const texture=new THREE.CanvasTexture(canvases.console);
+    texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+    const o=freecut(texture);
+    o.position.fromArray(screen.position);o.rotation.y=screen.rotationY;
+    o.userData.panel='console';o.name='Display · console';
+    thermals=installThermals(o);
+    group.add(o);panels.push(o);
+  }
+  async function load(canvases){
+    state.ready=false;state.error=null;
+    try{
+      const r=await fetch('assets/models/aura/vehicle.json');
+      if(!r.ok)throw Error('Vehicle manifest '+r.status);
+      descriptor=await r.json();
+      const progress=[0,0];
+      const [outside,cabin]=await Promise.all([descriptor.levels[quality.tier],descriptor.cabin].map((url,i)=>
+        loader.loadAsync(url,e=>{progress[i]=e.total?e.loaded/e.total:0;onProgress((progress[0]+progress[1])/2);})));
+      source=outside.scene;
+      group.add(source,cabin.scene);group.updateMatrixWorld(true);
+      prepare(source);prepare(cabin.scene);
+      guides.forEach(({node,light})=>node.parent.add(light));
+      rigWheels(source);addPanels(canvases);
+      state.ready=true;onProgress(1);return true;
+    }catch(e){state.error=e.message;console.error(e);return false;}
+  }
+  function pick(camera,x,y){
+    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
+    const hit=ray.intersectObject(group,true).find(i=>i.object.visible&&i.object.isMesh);
+    if(!hit)return null;
+    const {object:o,uv}=hit;
+    const {panel,action}=o.userData;
+    if(panel)return {panel,u:panel==='console'?consoleU(uv.x):uv.x,v:1-uv.y};
+    if(o.userData.rocker)return thermals.pick(o.userData.rocker,hit.point);
+    if(action||o.userData.backlight)return {action:action||o.userData.backlight};
+    for(let parent=o;parent;parent=parent.parent)if(parent.userData.door)return {action:'door-'+parent.userData.door};
+    return null;
+  }
+  function press(action,time){
+    for(const a of actions)if(a.node.userData.action===action)a.at=time;
+  }
+  function upload(changes){
+    for(const o of panels)if(changes?.[o.userData.panel]!==false){
+      o.material.map.needsUpdate=true;
+    }
+  }
+  const targetPaint=new THREE.Color();
+  let lightAt=0;
+  function update(s,dt,instant=false){
+    if(!state.ready)return;
+    thermals?.update(s,dt,instant);
+    const direct=instant||s.reducedMotion;
+    const weight=direct?1:1-Math.exp(-dt*12);
+    for(const h of hinges)h.node.rotation.y=THREE.MathUtils.lerp(h.node.rotation.y,Number(s.doors[h.door])*h.angle,weight*.65+(direct?.35:0));
+    for(const item of actions){
+      if(item.at==null)continue;
+      const phase=Math.min(1,(s.time-item.at)/.2);
+      item.node.position.x=item.initial.x+Math.sin(Math.PI*phase)*.004;
+      if(phase>=1)item.at=null;
+    }
+    for(const {key,mat} of keyLights){
+      const browsing=s.focusSlot>=0&&['previous','next','play','mode'].includes(key);
+      const active=actions.some(a=>a.node.userData.action===key&&a.at!=null);
+      const cue=browsing||key==='mode';
+      mat.emissive.lerp(probeColor.set(active?'#ffffff':cue?skin(s).glow:'#b5cbe4'),weight);
+      const power=s.pedestrian?.06:active?2:browsing?1.18:cue?.76:.33;
+      mat.emissiveIntensity+=(power-mat.emissiveIntensity)*weight;
+    }
+    if(steering)steering.rotation.x=s.steer||0;
+    for(const [i,p] of pivots.entries()){
+      p.rotation.z=-(s.distance-s.startDistance)/descriptor.wheelRadius;
+      p.rotation.y=i<2?(s.steer||0)/7:0;
+    }
+    if(s.lights&&!state.lights)lightAt=s.time;
+    ignition.value=s.ignition??(direct||!parked(s)?1.5:Math.min(1.5,Math.max(0,s.time-Math.max(s.startedAt,lightAt))*1.85));
+    direction.value=s.turnDirection==='left'?-1:1;
+    state.paint=s.paint;state.lights=s.lights;
+    targetPaint.set(s.paint);for(const m of paints)m.color.lerp(targetPaint,weight);
+    state.displayPaint=paints.values().next().value?.color.getHex();
+    const welcome=direct?1:Math.min(1,(s.time-s.startedAt)*1.5);
+    for(const m of lamps){
+      const signal=m.userData.lampType==='Signal',braking=m.userData.lampType==='Taillight'&&s.pedestrian;
+      const on=signal?!parked(s)&&s.turnDirection!=='straight'&&s.nextTurnMeters<50&&s.time%1<.52:s.lights||braking;
+      m.emissiveIntensity=on?welcome*(signal?3:braking?4.9:m.userData.strength):0;
+    }
+    for(const item of guides){
+      const {z,light,node,id}=item;
+      const lamp=s.lamps[z];if(!lamp)continue;
+      let color=lamp.colour,level=s.lighting?lamp.level:0;
+      const pulse=s.climatePulse,age=pulse?s.time-pulse.time:2;
+      const left=id==='FL'||id==='RL',right=id==='FR'||id==='RR';
+      if(!direct&&s.reactive&&parked(s)&&s.beat>0)level*=.58+s.beat*.85;
+      if(!direct&&s.time-s.startedAt<1.8)level*=Math.max(0,Math.min(1,(s.time-s.startedAt)*2-(z==='dash'?0:z==='console'?.8:1.4)));
+      if(s.lighting&&age<1.3&&((left&&pulse.seat==='driver')||(right&&pulse.seat==='passenger'))){
+        color=pulse.warm?'#ff643f':'#2ab7ff';level=1;
+      }
+      if(!parked(s)&&s.nextTurnMeters<95&&(left&&s.turnDirection==='left'||right&&s.turnDirection==='right')){
+        color='#58dfff';level=direct?1:.7+.3*Math.sin(s.time*6);
+      }
+      if(s.pedestrian&&(z==='dash'||id==='FL'||id==='FR')){color='#ff9127';level=1;}
+      light.color.lerp(probeColor.set(color),weight);
+      light.intensity=level*(z==='foot'?1:z==='doors'?.085:.10);
+      node.material.emissive.copy(light.color);
+      node.material.emissiveIntensity=level*(z==='foot'?1.8:1.04);
+      node.material.toneMapped=false;
+    }
+    for(const o of panels)o.material.color.setScalar(s.brightness);
+  }
+  const probeColor=new THREE.Color();
+  function screenPoint(kind,u,v,camera){
+    const o=panels.find(p=>p.userData.panel===kind);
+    if(!o)return;
+    const {width,height}=o.geometry.parameters;
+    if(kind==='console')u=textureU(u);
+    probe.set((u-.5)*width,(.5-v)*height,0);
+    if(kind==='ribbon'||kind==='cluster')skyPoint(o,u,v,probe);
+    o.localToWorld(probe).project(camera);
+    return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
+  }
+  function actionPoint(name,camera){
+    const anchor=thermals?.anchors.get(name);
+    if(anchor){
+      anchor.node.localToWorld(probe.fromArray(anchor.point)).project(camera);
+      return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
+    }
+    // At grazing angles the centre of a key body is behind its neighbour.
+    // Project the illuminated legend on the face when the GLB provides one.
+    const o=(actions.find(a=>a.node.userData.action===name&&a.node.userData.materialRole?.startsWith('Switch '))||
+      actions.find(a=>a.node.userData.action===name))?.node;
+    if(!o)return;
+    o.geometry.computeBoundingBox();o.geometry.boundingBox.getCenter(probe);
+    o.localToWorld(probe).project(camera);
+    return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
+  }
+  async function drivingSource(){return (await loader.loadAsync(descriptor.levels[quality.tier==='LOW'?'LOW':'MID']+'?v=lumen12')).scene;}
+  async function trafficSource(shape){return (await loader.loadAsync(descriptor.traffic[shape]+'?v=lumen12')).scene;}
+  function cloneCar(root=source,perception=false,shape=null) {
+    if(!root)return null;
+    const copy=root.clone(true),pivotGroup=new THREE.Group(),wheelPivots=[];
+    copy.traverse(o=>{
+      if(!o.isMesh)return;
+      o.castShadow=true;o.receiveShadow=false;o.material=o.material.clone();
+      if(perception) {
+        const role=o.material.name;
+        o.material.envMapIntensity=.25;o.material.metalness=.12;o.material.roughness=.57;
+        if(role==='Paint')o.material.color.set('#a5afb2');
+        if(role==='Glass'){o.material.color.set('#344047');o.material.opacity=1;o.material.transparent=false;}
+      }
+    });
+    pivotGroup.add(copy);pivotGroup.rotation.y=Math.PI/2;
+    for(const wheel of (shape?descriptor.trafficWheels:descriptor.wheels)) {
+      const pivot=new THREE.Group();pivot.position.fromArray(wheel.position);copy.add(pivot);copy.updateMatrixWorld(true);
+      const members=[];copy.traverse(o=>{if(o.isMesh&&o.userData.wheel===wheel.name)members.push(o);});
+      members.forEach(o=>pivot.attach(o));wheelPivots.push(pivot);
+    }
+    return {group:pivotGroup,wheelPivots,wheelRadius:shape?.375:descriptor.wheelRadius};
+  }
+  return {group,state,load,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
+    instrumentPoint(kind,u,v){
+      const mesh=panels.find(o=>o.userData.panel===kind);
+      return skyPoint(mesh,u,v,new THREE.Vector3());
+    },
+    holdKey:(action,on)=>thermals?.hold(action,on),
+    moveRocker:(seat,dir,time,centre=false)=>thermals?.move(seat,dir,time,centre),
+    get doorAngles(){return Object.fromEntries(hinges.map(h=>[h.door,h.node.rotation.y]));},
+    get descriptor(){return descriptor;}};
+}

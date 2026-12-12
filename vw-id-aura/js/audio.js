@@ -1,119 +1,141 @@
-/* ============================================================
-   ID.AURA — Audio
-   Real recorded BGM (HOME — "Odyssey", CC BY-NC, chillwave/
-   synthwave) played through a Web Audio graph so the console
-   EQ widget still has a live analyser to read. Falls back to a
-   short generated tone only if the files are missing.
-   Contract: { toggle(), play():Promise<bool>, pause(), prev(), next(),
-               currentName(), currentArt(), currentArtist(),
-               levels(n), onUpdate(cb({on})) }
-   ============================================================ */
-
-const TRACKS = [
-  { name: 'Resonance',    artist: 'HOME', file: 'assets/audio/resonance.mp3',    art: 'assets/audio/cover.jpg' },
-  { name: 'Odyssey',      artist: 'HOME', file: 'assets/audio/odyssey.mp3',      art: 'assets/audio/cover.jpg' },
-  { name: 'New Machines', artist: 'HOME', file: 'assets/audio/new-machines.mp3', art: 'assets/audio/cover.jpg' }
-];
-const DEFAULT_VOLUME = 0.18;
-
-export function createAudio() {
-  const audio = new Audio();
-  audio.loop = false;
-  audio.preload = 'auto';
-
-  let ctx = null, master = null, analyser = null, freq = null, srcNode = null;
-  let playing = false, trackIdx = 0;
-  const cbs = [];
-
-  function ensureCtx() {
-    if (ctx) return true;
-    try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain();
-      master.gain.value = 0;
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.78;
-      freq = new Uint8Array(analyser.frequencyBinCount);
-      srcNode = ctx.createMediaElementSource(audio);
-      srcNode.connect(master).connect(analyser).connect(ctx.destination);
-      return true;
-    } catch { return false; }
-  }
-
-  function load() {
-    audio.src = TRACKS[trackIdx].file;
-    audio.load();
-  }
-  audio.addEventListener('ended', () => next());
-
-  function emit() { cbs.forEach((cb) => cb({ on: playing })); }
-
-  function play(targetVolume = DEFAULT_VOLUME) {
-    if (!ensureCtx()) return Promise.resolve(false);
-    return ctx.resume().then(() => {
-      if (!audio.src) load();
-      playing = true;
-      audio.play().catch(() => {});
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(
-        Math.min(Math.max(targetVolume, 0), 0.32),
-        ctx.currentTime + 1.8
-      );
-      emit();
-      return true;
-    }).catch(() => false);
-  }
-
-  function pause() {
-    playing = false;
-    if (ctx) {
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 0.4);
+import {records} from './art.js';
+// Local library. The analyser and EQ sit on the actual playback graph.
+const presets={Studio:[0,0,0],Bass:[5,0,1],Voice:[-3,4,-1],Air:[-1,1,4]};
+const key='aura.music.3';
+export function createAudio(){
+  const audio=new Audio(),apiListeners=new Set();
+  audio.preload='metadata';
+  let ctx,analyser,freq,filters,gain,storage,balance;
+  let bands=presets.Studio.slice(),pan=0,layout='list';
+  let index=3,repeat=false,shuffle=false,tone='Studio',liked=[],onlyLikes=false;
+  let order=records.map((_,i)=>i),generation=0,transition=0;
+  audio.volume=.22;
+  try{
+    if(!new URLSearchParams(location.search).has('capture'))storage=localStorage;
+    const old=JSON.parse(storage?.getItem(key)||'{}');
+    if(Number.isInteger(old.index)&&records[old.index])index=old.index;
+    if(Object.hasOwn(presets,old.tone)){tone=old.tone;bands=presets[tone].slice();}
+    if(old.tone==='Custom'&&Array.isArray(old.bands)&&old.bands.length===3&&old.bands.every(n=>Number.isInteger(n)&&Math.abs(n)<=6)){
+      tone='Custom';bands=old.bands;
     }
-    setTimeout(() => audio.pause(), 430);
-    emit();
+    if(Number.isFinite(old.pan)&&Math.abs(old.pan)<=1)pan=old.pan;
+    if(Array.isArray(old.liked))liked=records.map((_,i)=>i).filter(i=>old.liked.includes(i));
+    if(Number.isFinite(old.volume))audio.volume=Math.max(0,Math.min(1,old.volume));
+    repeat=old.repeat===true;shuffle=old.shuffle===true;
+  }catch{}
+  const emit=()=>apiListeners.forEach(fn=>fn());
+  function save(){
+    try{storage?.setItem(key,JSON.stringify({index,repeat,shuffle,tone,bands,pan,liked,volume:audio.volume}));}catch{}
   }
-
-  function toggle() { playing ? pause() : play(); }
-
-  function next() {
-    trackIdx = (trackIdx + 1) % TRACKS.length;
-    const wasPlaying = playing;
-    load();
-    if (wasPlaying) audio.play().catch(() => {});
-    emit();
-  }
-
-  function prev() {
-    trackIdx = (trackIdx - 1 + TRACKS.length) % TRACKS.length;
-    const wasPlaying = playing;
-    load();
-    if (wasPlaying) audio.play().catch(() => {});
-    emit();
-  }
-
-  function levels(n) {
-    if (!playing || !analyser) return null;
-    analyser.getByteFrequencyData(freq);
-    const out = new Float32Array(n);
-    const bin = Math.floor(freq.length / n);
-    for (let i = 0; i < n; i++) {
-      let s = 0;
-      for (let j = 0; j < bin; j++) s += freq[i * bin + j];
-      out[i] = s / bin / 255;
+  function setOrder(){
+    order=records.map((_,i)=>i);
+    if(shuffle){
+      order.splice(index,1);
+      for(let i=order.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];
+      }
+      order.unshift(index);
     }
-    return out;
   }
-
-  load();
-  return {
-    toggle, play, pause, prev, next, levels,
-    currentName:   () => TRACKS[trackIdx].name,
-    currentArt:    () => TRACKS[trackIdx].art,
-    currentArtist: () => TRACKS[trackIdx].artist,
-    onUpdate: (cb) => cbs.push(cb),
-    get playing() { return playing; }
+  function load(){
+    const item=records[index];
+    audio.src='assets/audio/library/'+item.id+'.mp3';audio.load();
+    if('mediaSession' in navigator&&window.MediaMetadata){
+      navigator.mediaSession.metadata=new MediaMetadata({title:item.title,album:item.collection,artist:item.artist,
+        artwork:[{src:new URL('assets/mood/'+item.art+'.jpg',document.baseURI).href,type:'image/jpeg'}]});
+    }
+  }
+  function equalize(){
+    if(!filters)return;
+    filters.forEach((f,i)=>f.gain.setTargetAtTime(bands[i],ctx.currentTime,.045));
+    gain.gain.setTargetAtTime(10**(-Math.max(0,...bands)/20),ctx.currentTime,.045);
+    balance?.pan.setTargetAtTime(pan,ctx.currentTime,.045);
+  }
+  async function play(){
+    const request=generation;
+    try{
+      if(!ctx&&window.AudioContext){
+        ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=512;
+        freq=new Uint8Array(analyser.frequencyBinCount);
+        const input=ctx.createMediaElementSource(audio);
+        filters=[['lowshelf',145],['peaking',1100],['highshelf',6500]].map(([type,hz])=>{
+          const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;return f;
+        });
+        gain=ctx.createGain();
+        balance=ctx.createStereoPanner?.();equalize();
+        filters.reduce((a,b)=>a.connect(b),input).connect(gain).connect(analyser);
+        if(balance)analyser.connect(balance).connect(ctx.destination);
+        else analyser.connect(ctx.destination);
+      }
+      if(ctx?.state==='suspended')await ctx.resume();
+      if(request!==generation)return;
+      await audio.play();return true;
+    }catch(err){emit();return request!==generation||err.name==='AbortError'?undefined:false;}
+  }
+  function select(i,autoplay=!audio.paused){
+    if(!Number.isInteger(i)||!records[i])return;
+    ++generation;index=i;transition=performance.now();load();save();emit();
+    if(autoplay)return play();
+  }
+  function skip(step,autoplay){
+    // An empty favourites list leaves the full transport usable.
+    const queue=onlyLikes&&liked.length?api.queue:order;
+    const i=queue.indexOf(index);
+    const j=i<0?(step>0?0:queue.length-1):(i+step+queue.length)%queue.length;
+    return select(queue[j],autoplay);
+  }
+  const api={
+    onUpdate(cb){apiListeners.add(cb);return ()=>apiListeners.delete(cb);},
+    play,pause:()=>audio.pause(),toggle:()=>audio.paused?play():audio.pause(),
+    next:()=>skip(1),prev:()=>skip(-1),select,
+    currentName:()=>records[index].title,currentArtist:()=>records[index].artist,
+    get record(){return records[index];},get tracks(){return records.map(t=>t.title);},get index(){return index;},
+    get playing(){return !audio.paused;},get error(){return !!audio.error;},
+    get volume(){return audio.volume;},set volume(v){audio.volume=Math.max(0,Math.min(1,v));audio.muted=false;save();},
+    get muted(){return audio.muted;},get progress(){return audio.duration?audio.currentTime/audio.duration:0;},
+    get duration(){return audio.duration||0;},get elapsed(){return audio.currentTime;},
+    get repeat(){return repeat;},get shuffle(){return shuffle;},get tone(){return tone;},
+    get tones(){return Object.keys(presets);},get liked(){return [...liked];},get savedOnly(){return onlyLikes;},
+    get queue(){return onlyLikes?order.filter(i=>liked.includes(i)):order.slice();},
+    get transition(){return transition;},
+    get layout(){return layout;},get bands(){return bands.slice();},get pan(){return pan;},
+    adjust(id,value){
+      if(!Number.isFinite(value))return;
+      const v=Math.max(-1,Math.min(1,2*value-1));
+      if(id==='pan')pan=Math.round(v*50)/50;
+      else if(['0','1','2'].includes(id)){tone='Custom';bands[+id]=Math.round(v*6);}
+      else return;
+      equalize();save();emit();
+    },
+    action(name,value){
+      if(name==='like'){
+        const i=value==null?index:Number(value);if(!records[i])return;
+        if(liked.includes(i))liked=liked.filter(n=>n!==i);else liked.push(i);
+      }else if(name==='library'){
+        onlyLikes=value==='saved';if(layout==='eq')layout='list';
+      }else if(name==='layout'){
+        layout=layout===value?'list':value;
+      }else if(name==='resetSound'){
+        tone='Studio';pan=0;bands=presets.Studio.slice();equalize();
+      }
+      else if(name==='shuffle'){shuffle=!shuffle;setOrder();}
+      else if(name==='repeat')repeat=!repeat;
+      else if(name==='mute')audio.muted=!audio.muted;
+      else if(name==='tone'&&Object.hasOwn(presets,value)){tone=value;bands=presets[tone].slice();equalize();}
+      save();emit();
+    },
+    seek(value){if(audio.duration)audio.currentTime=audio.duration*Math.max(0,Math.min(1,value));},
+    levels(n){
+      if(!analyser||audio.paused||audio.muted)return null;
+      analyser.getByteFrequencyData(freq);
+      return Array.from({length:n},(_,i)=>freq[Math.round(i*(freq.length*.65/n))]/255);
+    }
   };
+  audio.addEventListener('ended',()=>{if(repeat){audio.currentTime=0;play();}else skip(1,true);});
+  for(const event of ['play','pause','loadedmetadata','error','volumechange'])audio.addEventListener(event,emit);
+  if('mediaSession' in navigator)for(const [a,fn] of Object.entries({play,pause:api.pause,
+    previoustrack:()=>skip(-1,true),nexttrack:()=>skip(1,true),seekto:e=>api.seek(e.seekTime/audio.duration)})){
+    try{navigator.mediaSession.setActionHandler(a,fn);}catch{}
+  }
+  setOrder();load();return api;
 }

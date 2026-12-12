@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+import { createLens } from './lens.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createPavilion, createSky } from './pavilion.js?v=gt4k1';
+import { createFloor } from './gallery-floor.js?v=gt4k1';
+
+const SCENES=[
+  {
+    name:'Blue hour', zenith:'#193461', horizon:'#95a9c8', haze:'#ffc8a5', skyPower:.71,
+    sun:[-6,.65,-8], softbox:'#f4f8ff', softPower:4.85, trim:'#9bdaff', lamps:1.25,
+    bounce:'#b9d5f7', key:'#fbfcff',fill:'#85b7ff',fog:'#4f6b90',roadKey:1.42,roadAmbient:.64,
+    exposure:1
+  },
+  {
+    name:'Daylight', zenith:'#639ad8', horizon:'#e9f6ff', haze:'#fff0db', skyPower:2.15,
+    sun:[5,7,-4], softbox:'#fcfbf6',softPower:4.1,trim:'#f4f5ef',lamps:.18,
+    bounce:'#eaf2ff',key:'#fff2dc',fill:'#bed0ec',fog:'#dce3f2',roadKey:3.45,roadAmbient:1,
+    exposure:.84
+  },
+  {
+    name:'After rain', zenith:'#0a1832',horizon:'#4f607d',haze:'#b5cdff',skyPower:.77,
+    sun:[-4,5,2],softbox:'#b9d9ff',softPower:5.2,trim:'#83c8ff',lamps:2.24,
+    bounce:'#859fe5',key:'#ccddff',fill:'#467edf',fog:'#192942',roadKey:.94,roadAmbient:.5,
+    exposure:.94,rain:true
+  }
+];
+
+export function createAtelier(container,quality) {
+  // One native MSAA target and one colour transform. No full-size ping-pong
+  // HDR buffers, screen-space mirror or simulated lens dirt on the displays.
+  const renderer=new THREE.WebGLRenderer({
+    antialias:true,powerPreference:'high-performance',alpha:false,
+    preserveDrawingBuffer:quality.capture
+  });
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.info.autoReset=false;
+  container.append(renderer.domElement);
+  renderer.domElement.setAttribute('aria-label','Interactive ID.AURA vehicle');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.029,425);
+  camera.position.set(5.8,1.9,6.2);
+  const controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.enablePan=false;
+  controls.target.set(0,.7,0);controls.minDistance=3.5;controls.maxDistance=12;
+  controls.maxPolarAngle=Math.PI*.495;controls.update();
+  const sky=createSky();
+  const pavilion=createPavilion();
+  const floor=createFloor(renderer,quality);
+  const showroom=new THREE.Group();
+  showroom.name='Gallery';
+  showroom.add(pavilion.mesh,floor.mesh);
+  scene.add(sky.mesh,showroom,floor.contact.roadContact);
+
+  const hemi=new THREE.HemisphereLight('#ccddee','#4f5262',.52);
+  const key=new THREE.DirectionalLight();
+  key.castShadow=true;
+  const fill=new THREE.DirectionalLight();
+  const rim=new THREE.DirectionalLight();
+  fill.position.set(-4.38,4.1,-5.4);
+  rim.position.set(6,1.6,-.3);
+  const broad=new THREE.DirectionalLight('#dcecff',.55);
+  broad.position.set(-1.45,1.4,6);
+  scene.add(hemi,key,key.target,fill,rim,broad);
+
+  let sceneIndex=0,active=true,heading=0;
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  const probes=new Map();
+  // Bake the visible architecture and sky at belt-line height into the
+  // specular lookup. All reflecting surfaces see the same fixtures.
+  function environment() {
+    const id=Number(active)*3+sceneIndex;
+    if(probes.has(id))return probes.get(id).texture;
+    // Fixed probe time keeps repeated shots consistent after cache eviction.
+    sky.update(0);pavilion.update(0);
+    const shot=new THREE.Scene();
+    const skyCopy=sky.mesh.clone();
+    shot.add(skyCopy,hemi.clone(),fill.clone(),rim.clone(),broad.clone());
+    const principal=key.clone();principal.castShadow=false;
+    shot.add(principal);
+    if(active) {
+      shot.add(pavilion.mesh);
+      pavilion.mesh.position.y=-1;
+    }
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),
+      new THREE.MeshBasicMaterial({color:active?'#242e3a':'#293343'}));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-1;shot.add(ground);
+    const result=pmrem.fromScene(shot,.008,.1,425);
+    if(active) {
+      pavilion.mesh.position.y=0;
+      showroom.add(pavilion.mesh);
+    }
+    ground.geometry.dispose();ground.material.dispose();
+    probes.set(id,result);
+    if(probes.size>(quality.tier==='LOW'?2:4)){
+      const oldest=probes.keys().next().value;
+      probes.get(oldest).dispose();probes.delete(oldest);
+    }
+    return result.texture;
+  }
+  function lighting() {
+    const p=SCENES[sceneIndex];
+    showroom.visible=active;
+    sky.apply(p,!active);pavilion.apply(p);floor.apply(p);
+    renderer.toneMappingExposure=p.exposure;
+    scene.fog=new THREE.Fog(p.fog,active?29:65,active?185:p.rain?180:235);
+    hemi.color.set(p.bounce);hemi.intensity=active?(sceneIndex===1?1.04:.72):p.roadAmbient;
+    broad.visible=active;
+    broad.intensity=.91;
+    key.color.set(p.key);key.intensity=active?(sceneIndex===1?2.38:1.46):p.roadKey;
+    key.target.position.set(0,0,active?0:-7.5);
+    if(active)key.position.set(-.65,9.8,4.2);
+    else key.position.fromArray(p.sun).normalize().multiplyScalar(56).add(key.target.position);
+    fill.color.set(p.fill);fill.intensity=active?1.32:.42;
+    rim.color.set(p.rain?'#ffc58a':'#e8f5ff');rim.intensity=active?1.2:.23;
+    const extent=active?5.7:31;
+    const size=quality.tier==='LOW'?1024:2048;
+    if(key.shadow.mapSize.x!==size){
+      key.shadow.map?.dispose();key.shadow.map=null;
+      key.shadow.mapSize.set(size,size);
+    }
+    Object.assign(key.shadow.camera,{
+      left:-extent,right:extent,top:extent,bottom:-extent,near:.25,far:active?28:107
+    });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.autoUpdate=!active;
+    key.shadow.needsUpdate=true;
+    key.shadow.bias=active?-.000065:-.00016;
+    key.shadow.normalBias=active?.004:.026;
+    scene.environment=environment();
+    setHeading(heading);
+  }
+  // The road module keeps the car at the origin and rotates its neighbourhood.
+  // Keep exterior shadows in the same world reference frame as the buildings.
+  const upAxis=new THREE.Vector3(0,1,0);
+  function setHeading(angle) {
+    heading=angle;
+    if(active)return;
+    sky.setHeading(angle);
+    key.position.fromArray(SCENES[sceneIndex].sun).normalize()
+      .applyAxisAngle(upAxis,angle).multiplyScalar(56).add(key.target.position);
+  }
+  function setScene(i) {
+    if(!Number.isInteger(i)||!SCENES[i]||sceneIndex===i)return;
+    sceneIndex=i;lighting();
+  }
+  function setShowroomActive(on) {
+    if(active===on)return;
+    active=on;lighting();
+  }
+  function getRenderSize(){
+    const {drawingBufferWidth:width,drawingBufferHeight:height}=renderer.getContext();
+    // Native output uses no intermediate colour target.
+    return {width,height,composerWidth:width,composerHeight:height,pixelRatio:renderer.getPixelRatio(),direct:true};
+  }
+  function resize() {
+    const pixelRatio=quality.capture?1:Math.min(devicePixelRatio,quality.dprCap);
+    if(pixelRatio!==renderer.getPixelRatio())renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(innerWidth,innerHeight);
+    camera.aspect=innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    const {width,height}=getRenderSize();
+    floor.resize(width,height);
+    renderer.domElement.dataset.resolution=width+'x'+height;
+  }
+  quality.onChange(()=>{resize();lighting();});
+  resize();lighting();
+  const lens=createLens(renderer,quality);
+  function render(t=quality.capture?0:performance.now()*.001) {
+    renderer.info.reset();
+    if(controls.enabled) {
+      if(active){
+        // Limit the orbit to the unobstructed volume below the skylight.
+        controls.maxDistance=Math.min(controls.maxDistance,12.3);
+        const radius=Math.max(.01,camera.position.distanceTo(controls.target));
+        controls.minPolarAngle=Math.acos(Math.min(1,(9.4-controls.target.y)/radius));
+      } else controls.minPolarAngle=0;
+      controls.update();
+    }
+    const elapsed=document.body.dataset.reducedMotion==='true'?0:t;
+    sky.update(elapsed);pavilion.update(elapsed);
+    if(floor.contact.update(renderer,scene,active))key.shadow.needsUpdate=true;
+    renderer.render(scene,camera);
+    lens();
+  }
+  return {
+    scene,camera,controls,renderer,resize,setScene,setHeading,SCENES,setShowroomActive,render,getRenderSize,
+    ready:floor.ready,getScene:()=>sceneIndex,
+    setIntro(on){showroom.userData.intro=on;}
+  };
+}

@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8F4G6B3C6"></script>
+  <template id="analytics"><script async src="https://www.googletagmanager.com/gtag/js?id=G-M8F4G6B3C6"></script></template>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { window.dataLayer.push(arguments); }
     gtag("js", new Date());
     const productionHosts = ["joeyzhao.cc", "www.joeyzhao.cc"];
     if (productionHosts.includes(window.location.hostname)) {
+      document.head.append(document.importNode(document.getElementById("analytics").content,true));
       gtag("config", "G-M8F4G6B3C6");
     }
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ID.AURA — Volkswagen HMI Concept · by Joey Zhao</title>
-  <meta name="description" content="ID.AURA — an immersive WebGL HMI concept for Volkswagen's electric future. Four modes — Showroom, Cluster, Console, Autonomous — in one continuous gesture. Designed and built by Joey Zhao.">
-  <meta name="theme-color" content="#04060b">
+  <meta name="description" content="ID.AURA — an immersive WebGL HMI concept as an independent automotive design study. A sculpted electric GT, panoramic display, touch console and assisted-driving simulation. Designed and built by Joey Zhao.">
+  <meta name="theme-color" content="#11171b">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Volkswagen ID.AURA — HMI Concept">
   <meta property="og:description" content="An immersive WebGL HMI concept for Volkswagen's electric future. Real-time 3D showroom, digital cluster, console and autonomous perception visualization.">
@@ -27,16 +27,8 @@
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-400.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-600.woff2" crossorigin>
-  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/sometype-mono-400.woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/video/aura-night-drive-poster.jpg">
-  <link rel="preload" as="fetch" href="assets/models/car.glb" type="model/gltf-binary" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="css/tokens.css?v=20260905-2">
-  <link rel="stylesheet" href="css/system.css?v=20260728-1">
-  <link rel="stylesheet" href="styles.css?v=20260905-2">
-  <link rel="stylesheet" href="css/cluster-gauge.css?v=20260728-1">
-  <link rel="stylesheet" href="css/mobile.css?v=20260813-1">
-  <link rel="stylesheet" href="css/apex.css?v=20260905-3">
+  <link rel="stylesheet" href="css/precision.css?v=aura-quiet7">
 
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA — HMI Concept","description":"An immersive WebGL human-machine interface concept for Volkswagen's electric future.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"}}
@@ -58,224 +50,102 @@
        off the global instead of importing it. -->
   <script src="vendor/maplibre-gl.js" defer></script>
 </head>
-<body data-view="showroom">
-  <!-- WebGL stage (renderer canvas injected here) -->
+<body data-view="showroom" data-camera="front">
   <div id="stage"></div>
-  <!-- P3 跨模态辉光层：屏+氛围灯联动换色（mix-blend screen，不挡内容）-->
-  <div id="aura-glow" aria-hidden="true"></div>
-  <!-- P3 AURA 意图层已下线(Showroom 静态展车语境下推送真实用电/出行意图属语境错位,2026-07-27)。
-       DOM 移除;main.js 内 showIntent/hideIntent 带 null guard 自动 no-op,样式保留,可回滚。-->
-
-  <!-- Boot veil -->
-  <div id="loader">
-    <div class="loader-vehicle" aria-hidden="true"></div>
-    <div class="loader-core">
-      <div class="loader-logo">ID<span class="dot">.</span>AURA</div>
-      <div class="loader-sub">VOLKSWAGEN · HMI CONCEPT</div>
-      <div class="loader-track"><i id="loader-bar"></i></div>
-      <div class="loader-status" id="lstatus">LOADING VEHICLE DATA</div>
-      <div class="loader-data"><span>REAL-TIME PBR / DRACO</span><b id="loader-percent">00%</b></div>
-    </div>
-    <div class="loader-grid"></div>
-  </div>
-
-  <!-- HUD shell -->
-  <div id="hud">
-    <header class="hud-top">
-      <div class="hud-brand">
-        <svg class="hud-mark" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3"/>
-          <path d="M30 50 H70 M50 30 V70" stroke="currentColor" stroke-width="14" stroke-linecap="square"/>
-        </svg>
-        <div class="hud-word">ID<span>.</span>AURA</div>
-      </div>
-
-      <nav class="hud-nav">
-        <button class="nav-btn active" data-view="showroom">Showroom</button>
-        <button class="nav-btn" data-view="cluster">Cluster</button>
-        <button class="nav-btn" data-view="console">Console</button>
-        <button class="nav-btn" data-view="autonomous">Autonomous</button>
-      </nav>
-
-      <div class="hud-right">
-        <span class="hud-clock" id="clock">--:--</span>
-        <button class="hud-icon on" id="lights-btn" aria-label="Turn headlights off" aria-pressed="true" title="Showroom headlights · On (L)">
-          <span class="ph-icon ph-headlights" aria-hidden="true"></span>
-        </button>
-        <button class="hud-icon" id="audio-btn" aria-label="Toggle sound" title="Sound">
-          <span class="ph-icon ph-speaker-high" aria-hidden="true"></span>
-        </button>
-      </div>
-    </header>
-
-    <div id="view-name">SHOWROOM</div>
-    <div id="control-toast" role="status" aria-live="polite"></div>
-
-    <!-- Showroom controls -->
-    <div class="showroom-ui">
-      <section class="showroom-plate" aria-label="ID.AURA vehicle concept">
-        <span class="showroom-plate-kicker">VOLKSWAGEN · DESIGN STUDY 01</span>
-        <div class="showroom-plate-title">ID<span>.</span>AURA</div>
-        <p>Electric grand tourer shaped around a predictive, spatial HMI.</p>
-        <div class="showroom-specs" aria-label="Concept specifications">
-          <span><b>02</b><small>AXLE DRIVE</small></span>
-          <span><b>800V</b><small>ARCHITECTURE</small></span>
-          <span><b>L4</b><small>INTELLIGENCE</small></span>
-        </div>
-      </section>
-
-      <div class="vehicle-stream" id="vehicle-stream" role="status" aria-live="polite">
-        <div class="vehicle-stream-head">
-          <span id="vehicle-stream-status">STREAMING DIGITAL TWIN</span>
-          <b id="vehicle-stream-percent">00%</b>
-        </div>
-        <div class="vehicle-stream-track"><i id="vehicle-stream-bar"></i></div>
-        <p id="vehicle-stream-detail">KHRONOS CAR CONCEPT · PBR MATERIAL PIPELINE</p>
-      </div>
-
-      <div class="lens-rail">
-        <button class="lens-btn active" data-lens="front34"><i>¾</i>FRONT</button>
-        <button class="lens-btn" data-lens="side"><i>→</i>SIDE</button>
-        <button class="lens-btn" data-lens="rear"><i>←</i>REAR</button>
-        <button class="lens-btn" data-lens="top"><i>↓</i>TOP</button>
-        <button class="lens-btn lens-btn-interior" data-lens="int">
-          <span class="ph-icon ph-steering-wheel" aria-hidden="true"></span>INTERIOR
-        </button>
-      </div>
-      <section class="interior-tour" id="interior-tour" aria-label="Interior tour">
-        <div class="interior-tour-copy">
-          <span>INTERIOR TOUR</span>
-          <strong id="interior-view-name">DRIVER ENVIRONMENT</strong>
-        </div>
-        <div class="interior-tour-actions">
-          <button class="interior-view-btn active" data-interior="driver">
-            <span>01</span>DRIVER
-          </button>
-          <button class="interior-view-btn" data-interior="center">
-            <span>02</span>CENTER
-          </button>
-          <button class="interior-view-btn" data-interior="rearCabin">
-            <span>03</span>REAR CABIN
-          </button>
-        </div>
-      </section>
-      <div class="paint-rail">
-        <span class="rail-label" id="paint-name">DEEP OCEAN</span>
-        <button class="paint-dot" data-paint="#9fb3c8" style="--c:#9fb3c8" title="Moonstone Silver"></button>
-        <button class="paint-dot active" data-paint="#0d2d6b" style="--c:#0d2d6b" title="Deep Ocean"></button>
-        <button class="paint-dot" data-paint="#0c1210" style="--c:#0c1210" title="Obsidian"></button>
-        <button class="paint-dot" data-paint="#c22333" style="--c:#c22333" title="Crimson"></button>
-        <button class="paint-dot" data-paint="#e8e6e0" style="--c:#e8e6e0" title="Glacier White"></button>
-      </div>
-      <div class="scene-rail" id="scene-rail">
-        <span class="rail-label">SCENE</span>
-        <!-- buttons injected from view.SCENES -->
-      </div>
-    </div>
-
-    <footer class="hud-bottom">
-      <div class="hud-hint">DRAG TO ORBIT · SCROLL TO ZOOM · KEYS 1–4 SWITCH MODES</div>
-      <div class="hud-meta">VW ID.AURA · CONCEPT 2026 · WEBGL</div>
-    </footer>
-
-    <!-- Mode layers (DOM surfaces) -->
-    <div class="layer" id="layer-cluster"></div>
-    <div class="layer" id="layer-console"></div>
-    <div class="layer" id="layer-autonomous"></div>
-    <div class="layer" id="layer-showroom"></div>
-  </div>
-
-  <!-- Intro film — real night-driving footage, deliberately silent until launch -->
-  <div id="intro">
-    <video
-      class="intro-film"
-      id="intro-film"
-      muted
-      autoplay
-      loop
-      playsinline
-      preload="auto"
-      poster="assets/video/aura-night-drive-poster.jpg"
-      aria-hidden="true"
-    >
-      <source src="assets/video/aura-night-drive.mp4" type="video/mp4">
-    </video>
-    <div class="intro-film-grade" aria-hidden="true"></div>
-    <div class="intro-film-vignette" aria-hidden="true"></div>
-
-    <nav class="intro-top">
-      <a class="intro-back" href="/#projects">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        <span>Back to work</span>
-      </a>
-      <div class="intro-transmission">
-        <i></i>
-        <span>LIVE CONCEPT FILM</span>
-        <b>01 / 04</b>
-      </div>
+  <div id="map-host" aria-hidden="true"></div>
+  <div id="model-fallback" hidden><img src="assets/models/aura/preview.jpg" alt="Still rendering of ID.AURA GT"></div>
+  <header class="chrome">
+    <a class="brand" href="/#projects" aria-label="Back to Joey Zhao portfolio"><span class="brandmark"><i></i><i></i><i></i></span>ID.AURA</a>
+    <nav aria-label="Experience">
+      <button data-view="showroom" aria-current="page">Showroom</button>
+      <button data-view="cluster">Cockpit</button>
+      <button data-view="console">Console</button>
+      <button data-view="autonomous">Assist</button>
     </nav>
-
-    <main class="intro-core">
-      <section class="intro-copy">
-        <p class="intro-eyebrow"><span>VOLKSWAGEN</span> · HMI CONCEPT · 2026</p>
-        <h1 class="intro-title" aria-label="ID.AURA">
-          <span class="intro-id">ID<span>.</span></span>
-          <span class="intro-aura">AURA</span>
-        </h1>
-        <p class="intro-statement">THE ROAD<br><em>THINKS AHEAD.</em></p>
-        <p class="intro-sub">A cinematic, real-time interface for the electric vehicle that sees, anticipates and responds as one continuous intelligence.</p>
-
-        <div class="intro-meta">
-          <div><i>EXPERIENCE</i><b>Showroom · Drive · Spatial OS · L4</b></div>
-          <div><i>SYSTEM</i><b>Three.js · GSAP · Web Audio</b></div>
-          <div><i>DIRECTION</i><b>Joey Zhao · 2026</b></div>
-        </div>
-      </section>
-
-      <aside class="intro-ignition">
-        <div class="launch-orbit">
-          <span class="orbit-index">AURA / 01</span>
-          <button id="launch" class="launch-btn" type="button" aria-label="Launch ID.AURA experience">
-            <span class="launch-kicker">INITIALIZE</span>
-            <strong>ENTER<br>EXPERIENCE</strong>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-        <p class="intro-audio-state"><i></i><span>SOUND ARMED</span> · PLAYS QUIETLY AFTER LAUNCH</p>
-      </aside>
-    </main>
-
-    <footer class="intro-footer">
-      <div class="intro-modes">
-        <span class="active">01 SHOWROOM</span><i></i><span>02 CLUSTER</span><i></i><span>03 CONSOLE</span><i></i><span>04 AUTONOMOUS</span>
+    <div class="utilities">
+      <button id="motion" aria-label="Reduce motion" title="Reduce motion"></button>
+      <button id="sound" aria-label="Play music" title="Music"></button>
+      <button id="fullscreen" title="Full screen" aria-label="Full screen">⛶</button>
+    </div>
+  </header>
+  <main>
+    <section id="showroom" aria-label="Gallery">
+      <div id="signature">
+        <p class="overline"><span></span> ELECTRIC GRAND TOURER</p>
+        <h1>ID.AURA <em>GT</em></h1>
       </div>
-      <p class="intro-foot">REAL-TIME HMI / CINEMATIC WEBGL / DESIGNED &amp; BUILT BY JOEY ZHAO</p>
-    </footer>
-  </div>
-
-  <!-- P3 Boot Ritual — 上电仪式：黑屏 → 光横扫唤醒 → 3D 车浮现 → 就绪 -->
-  <div id="boot-ritual" aria-hidden="true">
-    <div class="ritual-veil"></div>
-    <div class="ritual-blade"></div>
-    <div class="ritual-word">ID<span>.</span>AURA</div>
-    <div class="ritual-ready">SYSTEM READY</div>
-  </div>
-
-  <!-- Failsafe: dismiss the intro veil on LAUNCH even if the ES module
-       chain (three/gsap from CDN) is slow or blocked — the button must
-       never be dead. This runs before and independent of main.js. -->
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      var btn = document.getElementById('launch');
-      var veil = document.getElementById('intro');
-      if (btn && veil) {
-        btn.addEventListener('click', function () {
-          veil.classList.add('gone');
-          setTimeout(function () { veil.remove(); }, 1000);
-        });
-      }
-    });
-  </script>
-  <script type="module" src="js/main.js?v=20260813-1"></script>
-</body>
-</html>
+      <div class="sky" aria-label="Time of day">
+        <button data-command="environment:0">Blue hour</button>
+        <button data-command="environment:1">Daylight</button>
+        <button data-command="environment:2">After rain</button>
+      </div>
+      <div class="paint"><span id="paint-name"></span><div id="swatches"></div></div>
+      <button id="launch" class="emphasis" data-camera="interior">Enter cockpit <span>↗</span></button>
+      <div class="dock" id="gallery-controls">
+        <button data-camera="front">Front</button><button data-camera="side">Profile</button><button data-camera="rear">Rear</button>
+        <button data-camera="top">Above</button><button data-camera="wheel">Wheel</button><button data-camera="signature">Optics</button>
+        <span class="divider"></span><button data-command="lights" aria-label="Headlights" title="Headlights"></button>
+        <button data-command="app:car" aria-label="Doors and paint" title="Doors and paint">Doors</button>
+      </div>
+    </section>
+    <section id="cluster" aria-label="Driver display" hidden>
+      <div id="inspect" role="group" aria-label="Inspect the controls">
+        <button data-camera="skyline">Skyline</button>
+        <button id="inspect-sky" data-command="browse:next">Explore widgets　›</button>
+        <button data-camera="keys" aria-label="Driver temperature controls">Driver <output id="left-set"></output></button>
+        <button data-camera="rightKeys" aria-label="Passenger temperature controls">Passenger <output id="right-set"></output></button>
+        <button data-command="sync" id="link-temps" aria-label="Link driver and passenger temperatures">Sync</button>
+      </div>
+      <div id="inside-controls" class="dock">
+        <div class="view-keys"><button data-camera="driver">Driver</button><button data-camera="center">Center</button><button data-camera="detail">Display</button><button data-camera="rearCabin">Rear seats</button></div>
+        <span class="divider"></span>
+        <div class="cabin-keys"><button id="cabin-light" aria-controls="mixer" aria-expanded="false">Lighting</button><button data-command="app:climate">Climate</button>
+        <button id="arrange" data-command="app:panorama">Panorama</button></div>
+      </div>
+      <div id="wheel-strip" class="drive-mode" role="group" aria-label="Steering wheel controls" hidden>
+        <button data-command="browse:previous" aria-label="Previous widget">‹</button>
+        <button data-command="focus:page" aria-label="Next widget page"></button>
+        <button data-command="browse:next" aria-label="Next widget">›</button>
+        <button data-command="focus:open">Open ↗</button>
+        <button data-command="focus:exit" aria-label="Exit widget navigation">×</button>
+      </div>
+      <div class="drive-mode" id="profiles" aria-label="Drive mode">
+        <button data-command="browse:next" id="wheel-access" title="Browse the Panorama display" aria-label="Browse the Panorama display"></button>
+        <button data-command="mode:pure">Pure</button><button data-command="mode:drive">Drive</button>
+        <button data-command="mode:energy">Energy</button><button data-command="mode:gt">GT</button>
+      </div>
+      <section id="mixer" aria-label="Cabin lighting" hidden>
+        <div><strong id="scene-name"></strong><button data-command="lighting">On</button><button id="dismiss" aria-label="Close lighting">×</button></div>
+        <div class="zones"><button data-command="zone:all">All</button><button data-command="zone:dash">Dash</button><button data-command="zone:doors">Doors</button><button data-command="zone:console">Bridge</button><button data-command="zone:foot">Feet</button></div>
+        <div id="palette"></div>
+        <label class="colour-mix"><input type="range" max="359" min="0" step="1" id="lamp-hue" aria-label="Cabin hue"><span aria-hidden="true">Hue</span></label>
+        <label><input aria-label="Cabin brightness" type="range" min="0" max="100" id="lamp-level"><output id="intensity"></output></label>
+        <div class="tools"><button data-command="save">Save scene</button><button data-command="recall">Recall</button><button data-command="app:light">More ↗</button></div>
+      </section>
+      <output id="cluster-text" class="sr"></output>
+    </section>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><clipPath id="console-cut" clipPathUnits="objectBoundingBox"><path d="M0.084122 0.006545 Q0.089286 0.000000 0.095238 0.000000 L0.863095 0.000000 Q0.872619 0.000000 0.875501 0.020066 L0.998199 0.874301 Q1.000000 0.886842 0.994836 0.893387 L0.915878 0.993455 Q0.910714 1.000000 0.904762 1.000000 L0.136905 1.000000 Q0.127381 1.000000 0.124499 0.979934 L0.001801 0.125699 Q0.000000 0.113158 0.005164 0.106613 Z"/></clipPath></defs></svg>
+    <section id="console" aria-label="Infotainment" hidden>
+      <div id="display"><canvas aria-hidden="true"></canvas><div id="targets"></div></div>
+    </section>
+    <section id="autonomous" aria-label="Assisted driving" hidden>
+      <div class="assist-heading"><p class="overline">AURA ASSIST</p><h2 id="assist-state"></h2><p id="assist-detail"></p></div>
+      <div id="overlook" class="dock"><button data-camera="follow">Chase</button><button data-camera="drone">Aerial</button><button data-camera="kerb">Trackside</button></div>
+      <div class="speed"><strong id="velocity"></strong><span>km/h</span></div>
+    </section>
+    <div id="journey" hidden>
+      <select id="scenario" aria-label="Driving scenario">
+        <option value="PARKED">Parked</option><option value="ARRIVING">Approach Autostadt</option>
+        <option value="COMMUTE">Commute</option><option value="HIGHWAY-PILOT">Highway</option><option value="NIGHT">Night drive</option>
+        <option value="CHARGING">Charging</option>
+      </select>
+      <button class="emphasis" id="drive">Start drive <span>↗</span></button>
+    </div>
+  </main>
+  <footer><a href="assets/ASSET-CREDITS.md">Concept by Joey Zhao</a><span id="hint">Drag to orbit · Scroll to zoom</span>
+    <span id="edition">01 / 04</span></footer>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div id="load" role="status"><span>Preparing the GT</span><progress value="0" max="1"></progress><button id="retry" hidden>Retry loading</button></div>
+  <noscript>Enable JavaScript and WebGL 2 to enter the interactive GT.</noscript>
+  <script type="module" src="js/experience.js?v=aura-quiet7"></script>
+</body></html>

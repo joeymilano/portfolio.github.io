@@ -1,0 +1,238 @@
+{
+  "levels": {
+    "HIGH": "assets/models/aura/aura-gt-high.glb",
+    "MID": "assets/models/aura/aura-gt-drive.glb",
+    "LOW": "assets/models/aura/aura-gt-mobile.glb"
+  },
+  "traffic": {
+    "sedan": "assets/models/aura/traffic-sedan.glb",
+    "suv": "assets/models/aura/traffic-suv.glb",
+    "van": "assets/models/aura/traffic-van.glb"
+  },
+  "cabin": "assets/models/aura/aura-cabin.glb",
+  "materials": {
+    "paint": "Paint",
+    "glass": "Glass",
+    "headlight": "Headlight",
+    "taillight": "Taillight",
+    "signal": "Signal",
+    "ambient": "Ambient"
+  },
+  "trafficWheels": [
+    {
+      "name": "WheelFrontL",
+      "position": [
+        1.53,
+        0.385,
+        -0.928
+      ]
+    },
+    {
+      "name": "WheelFrontR",
+      "position": [
+        1.53,
+        0.385,
+        0.928
+      ]
+    },
+    {
+      "name": "WheelRearL",
+      "position": [
+        -1.53,
+        0.385,
+        -0.928
+      ]
+    },
+    {
+      "name": "WheelRearR",
+      "position": [
+        -1.53,
+        0.385,
+        0.928
+      ]
+    }
+  ],
+  "version": "gt4-20261212",
+  "forward": "+X",
+  "length": 4.96,
+  "width": 2.016,
+  "widthWithMirrors": 2.31,
+  "height": 1.477,
+  "wheelRadius": 0.376,
+  "wheels": [
+    {
+      "name": "WheelFrontL",
+      "position": [
+        1.54,
+        0.376,
+        -0.859
+      ]
+    },
+    {
+      "name": "WheelFrontR",
+      "position": [
+        1.54,
+        0.376,
+        0.859
+      ]
+    },
+    {
+      "name": "WheelRearL",
+      "position": [
+        -1.54,
+        0.376,
+        -0.859
+      ]
+    },
+    {
+      "name": "WheelRearR",
+      "position": [
+        -1.54,
+        0.376,
+        0.859
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "id": "FL",
+      "hinge": [
+        0.971,
+        0.74,
+        -0.975782
+      ],
+      "openAngle": -1.015
+    },
+    {
+      "id": "RL",
+      "hinge": [
+        -0.281,
+        0.74,
+        -0.957646
+      ],
+      "openAngle": -1.015
+    },
+    {
+      "id": "FR",
+      "hinge": [
+        0.971,
+        0.74,
+        0.975782
+      ],
+      "openAngle": 1.015
+    },
+    {
+      "id": "RR",
+      "hinge": [
+        -0.281,
+        0.74,
+        0.957646
+      ],
+      "openAngle": 1.015
+    }
+  ],
+  "screens": [
+    {
+      "kind": "cluster",
+      "width": 0.456,
+      "height": 0.12,
+      "position": [
+        0.641,
+        1.1,
+        -0.492
+      ],
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "kind": "console",
+      "width": 0.47,
+      "height": 0.238,
+      "position": [
+        0.56,
+        0.91,
+        0.118
+      ],
+      "rotationY": -1.7407963267948965
+    },
+    {
+      "kind": "ribbon",
+      "width": 0.984,
+      "height": 0.12,
+      "position": [
+        0.641,
+        1.1,
+        0.228
+      ],
+      "rotationY": -1.5707963267948966
+    }
+  ],
+  "views": {
+    "driver": {
+      "position": [
+        -0.208,
+        1.232,
+        -0.392
+      ],
+      "target": [
+        0.682,
+        0.989,
+        -0.215
+      ]
+    },
+    "center": {
+      "position": [
+        -0.585,
+        1.273,
+        0
+      ],
+      "target": [
+        0.58,
+        0.953,
+        0.003
+      ]
+    },
+    "rearCabin": {
+      "position": [
+        -1.127,
+        1.219,
+        0
+      ],
+      "target": [
+        0.476,
+        0.948,
+        0
+      ]
+    }
+  },
+  "ingress": [
+    [
+      -0.94,
+      1.39,
+      -2.62
+    ],
+    [
+      -0.53,
+      1.22,
+      -1.56
+    ],
+    [
+      -0.11,
+      1.195,
+      -0.94
+    ],
+    [
+      -0.098,
+      1.207,
+      -0.55
+    ]
+  ],
+  "ambientZones": [
+    "dash",
+    "console",
+    "foot",
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ]
+}
