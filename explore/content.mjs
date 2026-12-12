@@ -1,3 +1,4 @@
+import {finfoldScreen} from './finfold-screen.mjs?v=20261212-optics1';
 // Public content and routes sourced from the existing Classic portfolio.
 export const deliveryChaos={
  title:{en:'Delivery Chaos',zh:'猫手猫脚'},
@@ -47,7 +48,7 @@ export const featuredWork=[
  {title:'TESSERAX',wordmark:true,headline:{en:'Rocket Gripper',zh:'火箭灵巧手'},path:'/tesserax/',image:'/tesserax/media/card.webp',role:{en:'Industrial design · Embodied AI',zh:'工业设计 · 具身智能'},summary:{en:'A flying gripper for firefighting, water rescue, urgent medicine and high-value parcels. Grand Prize in Quantum Computing and second prize at the D-Robotics Hackathon.',zh:'消防灭火、水上救援、急送药品和高价值小件。获量子计算特等奖、地瓜机器人黑客松团队二等奖'}},
  {title:'Elf Robot',headline:{en:'Elf Robot',zh:'Elf机器人'},path:'/elf-echo/',image:'/elf-echo/assets/elf-card-clean.jpg',role:{en:'Industrial design · HRI · Motion',zh:'工业设计 · 人机交互 · 动效'},summary:{en:'A Little More Human. Six real-time optical expressions extend the original ELF campus companion into a new interaction concept.',zh:'A Little More Human. 在原来的 ELF 校园陪伴机器人上，做了六种会实时变化的光学表情。'}},
  {title:'Signals Notebook',headline:{en:'Signals AI for drug discovery',zh:'Signals AI辅助药物研发'},path:'/signals',image:'/images/signals-cover.jpg',role:{en:'Senior Product Designer',zh:'高级产品设计师'},summary:{en:'Two stories about the way back: an AI answer that traces to its source record, and a material that traces to every batch behind it. Tracing time went from about two hours to forty minutes.',zh:'两个关于“往回查”的故事。一个让 AI 的回答能查回原始记录，一个让材料能查回背后的每一批。追溯时间从两小时左右缩到四十分钟。'}},
- {title:'Finfold',path:'/finfold',image:'/assets/finfold/images/agent-en-dark.webp',role:{en:'AI Product Designer',zh:'AI 产品设计师'},summary:{en:'I rewrote one product update seven times to post it everywhere. So I designed a workflow where AI drafts and people decide. Four project honors.',zh:'为了发一条产品更新，我把同一段话改了七遍。于是有了 Finfold，AI 按平台起草，发不发由人拍板。拿了四项荣誉。'}},
+ {title:'Finfold',path:'/finfold',image:finfoldScreen('en','night'),role:{en:'AI Product Designer',zh:'AI 产品设计师'},summary:{en:'I rewrote one product update seven times to post it everywhere. So I designed a workflow where AI drafts and people decide. Four project honors.',zh:'为了发一条产品更新，我把同一段话改了七遍。于是有了 Finfold，AI 按平台起草，发不发由人拍板。拿了四项荣誉。'}},
  {title:'ID.AURA',path:'/vw-id-aura/',image:'/vw-id-aura/assets/og-cover.jpg',role:{en:'Design & build',zh:'设计与实现'},summary:{en:'Designed and built a Volkswagen electric vehicle HMI concept with showroom, cluster, console, and autonomous modes.',zh:'设计并实现大众电动车 HMI 概念，串联展厅、仪表、控制台与自动驾驶四种模式。'}}
 ];
 

@@ -1,7 +1,8 @@
 /* Stable typographic planes around a tactile, cinematic room. */
 .masthead{padding:30px 40px;align-items:flex-start;gap:24px}
-.identity{font-size:25px;letter-spacing:-.045em;line-height:1.15}
-.identity span{font-size:9px;letter-spacing:.13em;line-height:16px;margin-top:8px}
+.masthead .identity{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:top}
+.identity .signature{display:block;width:160px;height:auto;margin:-10px 0 0 -2px;color:#fff9ec;filter:drop-shadow(0 1px 3px #170c0640)}
+.identity span{font-size:9px;letter-spacing:.13em;line-height:16px;margin-top:1px}
 .masthead nav{gap:20px;padding:0;align-items:center}
 .masthead nav a,.masthead nav button,#language{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;height:44px;min-height:44px;margin:0;padding:0 4px;font:400 14px/20px "Helvetica Neue","PingFang SC",sans-serif;letter-spacing:0;color:#e2ddd4;white-space:nowrap}
 #language{margin-left:8px;font-size:14px;color:#c5beb2}
@@ -27,7 +28,8 @@ body[data-scene-state=loading] .loading-links a{font-size:12px;min-height:44px;d
 #panel-close{width:44px;height:44px;flex:0 0 44px}
 @media(max-width:700px){
  .masthead{padding:20px;display:block}
- .identity{font-size:23px;display:inline-block}.identity span{font-size:8px;margin-top:5px}
+ .identity .signature{width:140px;margin-top:-9px}
+ .identity span{font-size:8px;line-height:14px;margin-top:0}
  .masthead nav{justify-content:flex-start;max-width:none;flex-wrap:nowrap;gap:12px;margin-top:13px}
  .masthead nav a,.masthead nav button,#language{font-size:13px;padding:0 3px;line-height:20px}
  #language{margin-left:auto}

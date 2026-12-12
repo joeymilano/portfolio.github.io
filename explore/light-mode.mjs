@@ -12,7 +12,10 @@ export function initLightMode(){
   document.documentElement.dataset.lightMode=mode;
   const zh=document.documentElement.lang==='zh',label=mode==='night'?(zh?'切换白天':'Switch to day'):(zh?'切换夜间':'Switch to night');
   button.setAttribute('aria-label',label);button.title=label;button.innerHTML=mode==='night'?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>';
-  const poster=document.querySelector('#scene-poster');poster.dataset.mode=mode;poster.querySelector('source').srcset=`/explore/assets/poster-pudong1-${mode}-mobile.webp`;poster.querySelector('img').src=`/explore/assets/poster-pudong1-${mode}-desktop.webp`;
+  const poster=document.querySelector('#scene-poster');
+  if(document.body.dataset.loadState==='complete'||poster.dataset.mode===mode)return;
+  poster.dataset.mode=mode;
+  poster.querySelector('source').srcset=`/explore/assets/poster-optics1-${mode}-mobile.webp`;poster.querySelector('img').src=`/explore/assets/poster-optics1-${mode}-desktop.webp`;
  }
  const notify=()=>{sync();window.dispatchEvent(new CustomEvent('studio:lighting',{detail:{mode}}));};
  let boundary;
@@ -31,5 +34,5 @@ export function initLightMode(){
   notify();
  });
  followClock();
- window.addEventListener('studio:language',sync);sync();
+ window.addEventListener('studio:language',sync);window.addEventListener('studio:failure',sync);sync();
 }

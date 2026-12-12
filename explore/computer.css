@@ -1,0 +1,27 @@
+:host{display:block;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC",Arial,sans-serif;letter-spacing:normal;color:#f4f6f9}
+*{box-sizing:border-box}
+.desktop{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);background:#16191e}
+.desktop>header{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));background:linear-gradient(175deg,#272b31,#15181c);box-shadow:inset 0 -1px #ffffff15;z-index:2}
+.desktop>header button,.wait button{color:#bec5cc;display:flex;justify-content:center;align-items:center;gap:7px;padding:0 14px;white-space:nowrap;height:35px;font:inherit;font-size:13px;font-weight:500;border:0;border-radius:8px;background:none;cursor:pointer;transition:color .18s,background .18s}
+.desktop>header svg{width:17px;height:17px}
+.desktop>header button[aria-pressed=true]{color:#fff;box-shadow:0 1px 5px #090a0b3b,inset 0 0 0 1px #ffffff11;background:#42484f}
+.desktop>header button:hover,.wait button:hover{color:white;background-color:#ffffff15}
+.desktop>header button:focus-visible,.wait button:focus-visible{outline:2px solid #c6daeb}
+.desktop>header button:active{background-color:#ffffff25}
+.desktop>header .back{justify-self:start;padding:0 8px}
+.desktop>header nav{display:flex;gap:4px}
+.desktop>header time{justify-self:end;margin-right:11px;color:#dfe4eb;font:500 12px/1.2 ui-monospace,SFMono-Regular,monospace}
+.desktop>main{min-height:0;min-width:0;position:relative;overflow:hidden}
+.app{position:absolute;inset:0;overflow:hidden}
+.app[hidden]{display:none!important}
+.wait{height:100%;display:grid;place-items:center;font-size:14px}
+@media(max-width:680px){
+ .desktop>header{display:flex;justify-content:space-between;gap:0;padding-inline:max(6px,env(safe-area-inset-right))}
+ .desktop>header nav{gap:2px}
+ .desktop>header button{gap:5px;height:40px;font-size:clamp(11px,3.2vw,13px);padding:0 clamp(6px,2vw,12px)}
+ .desktop>header .back span,.desktop>header time{display:none}
+ .desktop>header .back{min-width:40px}
+ .desktop>header .back svg{width:21px;height:21px}
+}
+@media(max-width:365px){.desktop>header nav svg{display:none}}
+@media(max-height:460px){.desktop>header{padding-block:2px}.desktop>header button{height:34px}}

@@ -8,3 +8,24 @@ body[data-work-transition=exit]::after{animation:screen-exit .85s ease-in-out bo
 .detail-row{display:flex;align-items:center;gap:12px;margin:22px 0 8px}.detail-trigger{font:11px/1.4 Arial,sans-serif;letter-spacing:.08em;color:#d5bea0;background:none;border:0;border-bottom:1px solid #c6a46d80;padding:8px 0}.detail-trigger:hover,.detail-trigger:focus-visible{color:#f5dfb4}.detail-trigger:disabled{opacity:.55;cursor:default}.detail-response{font-size:11px;color:#baa987}
 @media(max-width:700px){.discovery-list{grid-template-columns:1fr}.pixel-game{padding:10px}.pixel-game-head{font-size:9px}.pixel-game-head span:first-child{max-width:140px}}
 @media(prefers-reduced-motion:reduce){body[data-work-transition]::after{animation:none;opacity:.5}body[data-work-transition=exit]::after{opacity:0}}
+
+/* Only the screen itself changes shape. The original studio panels keep their layout. */
+#content-panel[data-panel=computer]{
+ position:fixed;inset:0;margin:auto;padding:0;
+ width:min(90vw,1440px,145dvh);height:min(56.25vw,900px,90.625dvh);
+ max-width:none;max-height:none;overflow:hidden;isolation:isolate;
+ background:#171a1f;color:#f2f4f7;
+ border:clamp(6px,.77vw,12px) solid #101114;border-radius:19px;
+ box-shadow:0 0 0 1px #767778,0 0 0 3px #292b2c,0 1px 0 4px #6c6c68,0 24px 85px 30px #080b10a3;
+ animation:open-computer .29s cubic-bezier(.24,.8,.25,1);
+}
+#content-panel[data-panel=computer]::backdrop{background:#080a0e63;backdrop-filter:blur(5px)}
+#content-panel[data-panel=computer] .panel-top{display:none}
+#content-panel[data-panel=computer] #panel-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0;padding:0}
+#content-panel[data-panel=computer] #panel-content,.studio-computer{width:100%;height:100%;padding:0;margin:0;overflow:hidden}
+#content-panel[data-panel=computer] .computer-wait{display:flex;gap:16px;align-items:center;justify-content:center;height:100%;font-size:14px}
+@keyframes open-computer{from{opacity:.12;transform:scale(.94)}to{opacity:1;transform:none}}
+@media(max-width:900px),(max-height:540px),(max-aspect-ratio:6/5){
+ #content-panel[data-panel=computer]{width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){#content-panel[data-panel=computer]{animation:none}}
