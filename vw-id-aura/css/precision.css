@@ -353,3 +353,18 @@ body[data-camera=skyline] #inspect-sky{padding-inline:1.25em}
   body[data-camera=skyline] #wheel-strip button{padding-inline:.65em;min-width:34px}
   body[data-camera=skyline] #wheel-strip button[data-command="focus:page"]{min-width:8.4em}
 }
+
+/* The detail views leave the hardware clear for direct manipulation. */
+#trim-controls,#mirror-controls{display:none}
+body[data-view=cluster][data-trim] :is(#inside-controls,#journey,.drive-mode,footer){display:none}
+body[data-view=cluster][data-trim]:not([data-mirrors]) #trim-controls,
+body[data-view=cluster][data-mirrors] #mirror-controls{display:flex;bottom:max(2.7vh,env(safe-area-inset-bottom));background:#151718dc}
+#trim-controls #trim-exit,#mirror-controls #mirror-exit{color:var(--accent)}
+@media(max-width:410px){#trim-controls button{min-width:10vw;padding-inline:1.87vw;font-size:clamp(11px,3.08vw,12px)}}
+@media (max-width:720px) and (orientation:portrait){
+  #inside-controls button{padding-inline:.85vw;min-width:9vw;font-size:clamp(10px,2.9vw,12px)}
+  #inside-controls .divider{margin-inline:.12vw}
+}
+@media (min-width:1121px) and (max-width:1450px){
+  #inside-controls button{padding-inline:.84em}
+}

@@ -146,17 +146,80 @@ function turnRibbon(road){
   return {arrow,place};
 }
 
-// Electronic rear view: the lens is mounted aft of the deck, not parented
-// to the observer. Mirror repeat reverses horizontal parity as in a car.
+// All three lenses use the inset glass from the GLB, including its rounded
+// boundary, UVs and hinge transform. Only the main camera sees layer 5.
+function rearViews({scene,vehicle,quality,s}){
+  const {camera,renderer}=scene;
+  camera.layers.enable(5);
+  const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
+  const mirrors=[],target=new THREE.Vector3();
+  function mount(surface){
+    const id=surface.userData.rearView,center=id==='center';
+    const side=id==='left'?-1:1;
+    const aspect=center?3.94:1.96;
+    // Keep the sky dome inside each rear camera's far clipping plane.
+    const lens=new THREE.PerspectiveCamera(center?21:32,aspect,.035,camera.far);
+    const width=quality.capture?1280:quality.tier==='LOW'?384:center?960:640;
+    const type=renderer.extensions.has('EXT_color_buffer_float')?THREE.HalfFloatType:THREE.UnsignedByteType;
+    const rt=new THREE.WebGLRenderTarget(width,Math.round(width/aspect),{type});
+    // Rearward view reverses left and right. glTF encodes V from the top.
+    rt.texture.repeat.set(-1,-1);rt.texture.offset.set(1,1);
+    const image=new THREE.MeshBasicMaterial({map:rt.texture,side:THREE.DoubleSide,color:0xe3eff9});
+    // A small blue reflection on the top of the anti-glare laminate.
+    image.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        float sky=pow(clamp(vMapUv.y,0.,1.),4.);
+        diffuseColor.rgb+=vec3(.012,.019,.026)*sky;
+      `);
+    };
+    surface.geometry.computeBoundingBox();
+    const origin=surface.geometry.boundingBox.getCenter(new THREE.Vector3());
+    surface.layers.set(5);
+    mirrors.push({surface,original:surface.material,rt,image,lens,origin,center,side,stamp:-1});
+  }
+  return function refreshMirrors(cabin,driving){
+    if(!vehicle.state.ready)return;
+    if(!mirrors.length)vehicle.group.traverse(o=>{if(o.isMesh&&o.userData.rearView)mount(o);});
+    if(!cabin){
+      for(const item of mirrors)item.surface.material=item.original;
+      return;
+    }
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    vehicle.group.updateWorldMatrix(true,true);
+    // A parked car only needs new rear views on a scene or geometry change.
+    const angles=Object.values(vehicle.doorAngles).map(angle=>angle.toFixed(3));
+    const key=[s.scenario,s.environment,s.lights,vehicle.state.displayPaint,...angles].join('/');
+    const previous=renderer.getRenderTarget();
+    try{
+      for(const item of mirrors){
+        const {surface,rt,image,lens,origin,center,side}=item;
+        if(!frustum.intersectsObject(surface))continue;
+        surface.material=image;
+        const interval=quality.tier==='LOW'?.16:center?.064:.1;
+        if(!quality.capture&&key===item.key&&(!driving||s.time-item.stamp<interval))continue;
+        item.key=key;item.stamp=s.time;
+        if(center){
+          lens.position.set(-2.576,1.024,0).applyMatrix4(vehicle.group.matrixWorld);
+          target.set(-15,.47,0).applyMatrix4(vehicle.group.matrixWorld);
+        }else{
+          lens.position.copy(origin).applyMatrix4(surface.matrixWorld);
+          target.set(-1,-.092,side*.31).transformDirection(surface.matrixWorld);
+          lens.position.addScaledVector(target,.023);
+          target.add(lens.position);
+        }
+        lens.lookAt(target);
+        renderer.setRenderTarget(rt);renderer.render(scene.scene,lens);
+      }
+    }finally{
+      renderer.setRenderTarget(previous);
+    }
+  };
+}
+
 export function createOptics({scene,vehicle,quality,road,s}){
-  const rearLens=new THREE.PerspectiveCamera(24,4,.07,215);
-  const rt=new THREE.WebGLRenderTarget(quality.capture?1024:512,quality.capture?256:128,{type:THREE.HalfFloatType});
-  rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;
-  const mirror=new THREE.Mesh(new THREE.PlaneGeometry(.221,.054),
-    new THREE.MeshBasicMaterial({map:rt.texture,color:0xcaddf0}));
-  mirror.name='Digital rear view';mirror.visible=false;
-  mirror.position.set(.4083,1.308,0);mirror.rotation.y=-Math.PI/2;
-  vehicle.group.add(mirror);
+  const refreshMirrors=rearViews({scene,vehicle,quality,s});
   const {glass,paint}=virtualImage(),marker=crossingCue(),{arrow,place}=turnRibbon(road);
   // The optical projection is visible through the driver's eye only.
   // A secondary lens and the wet-road reflection must never re-project it.
@@ -164,7 +227,7 @@ export function createOptics({scene,vehicle,quality,road,s}){
   for(const node of [glass,marker,arrow]){
     node.layers.set(4);node.visible=false;scene.scene.add(node);
   }
-  let stamp=-1,guide;
+  let guide;
   function refresh(){
     const cabin=s.view==='cluster'&&scene.camera.position.length()<1.93;
     const driving=!s.charging&&s.scenario!=='PARKED'&&!s.routeComplete;
@@ -199,16 +262,7 @@ export function createOptics({scene,vehicle,quality,road,s}){
       }
       paint(s);
     }
-    mirror.visible=cabin&&quality.tier!=='LOW';
-    if(!mirror.visible||(!quality.capture&&s.time-stamp<.09))return;
-    stamp=s.time;
-    vehicle.group.updateMatrixWorld(true);
-    rearLens.position.set(-2.505,1.01,0).applyMatrix4(vehicle.group.matrixWorld);
-    rearLens.lookAt(new THREE.Vector3(-15,.45,0).applyMatrix4(vehicle.group.matrixWorld));
-    const renderer=scene.renderer,previous=renderer.getRenderTarget();
-    mirror.visible=false;
-    renderer.setRenderTarget(rt);renderer.render(scene.scene,rearLens);
-    renderer.setRenderTarget(previous);mirror.visible=true;
+    refreshMirrors(cabin,driving);
   }
   return refresh;
 }

@@ -5,7 +5,7 @@ const key='aura.music.3';
 export function createAudio(){
   const audio=new Audio(),apiListeners=new Set();
   audio.preload='metadata';
-  let ctx,analyser,freq,filters,gain,storage,balance;
+  let ctx,analyser,freq,filters,gain,storage,balance,unlock;
   let bands=presets.Studio.slice(),pan=0,layout='list';
   let index=3,repeat=false,shuffle=false,tone='Studio',liked=[],onlyLikes=false;
   let order=records.map((_,i)=>i),generation=0,transition=0;
@@ -51,27 +51,66 @@ export function createAudio(){
     gain.gain.setTargetAtTime(10**(-Math.max(0,...bands)/20),ctx.currentTime,.045);
     balance?.pan.setTargetAtTime(pan,ctx.currentTime,.045);
   }
-  async function play(){
-    const request=generation;
-    try{
-      if(!ctx&&window.AudioContext){
-        ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=512;
-        freq=new Uint8Array(analyser.frequencyBinCount);
-        const input=ctx.createMediaElementSource(audio);
-        filters=[['lowshelf',145],['peaking',1100],['highshelf',6500]].map(([type,hz])=>{
-          const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;return f;
-        });
-        gain=ctx.createGain();
-        balance=ctx.createStereoPanner?.();equalize();
-        filters.reduce((a,b)=>a.connect(b),input).connect(gain).connect(analyser);
-        if(balance)analyser.connect(balance).connect(ctx.destination);
-        else analyser.connect(ctx.destination);
-      }
-      if(ctx?.state==='suspended')await ctx.resume();
-      if(request!==generation)return;
-      await audio.play();return true;
-    }catch(err){emit();return request!==generation||err.name==='AbortError'?undefined:false;}
+  function connectGraph(){
+    // Keep native playback audible until the Web Audio output is running.
+    if(filters||ctx.state!=='running')return;
+    analyser=ctx.createAnalyser();analyser.fftSize=512;
+    freq=new Uint8Array(analyser.frequencyBinCount);
+    const input=ctx.createMediaElementSource(audio);
+    filters=[['lowshelf',145],['peaking',1100],['highshelf',6500]].map(([type,hz])=>{
+      const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;return f;
+    });
+    gain=ctx.createGain();
+    balance=ctx.createStereoPanner?.();equalize();
+    filters.reduce((a,b)=>a.connect(b),input).connect(gain).connect(analyser);
+    if(balance)analyser.connect(balance).connect(ctx.destination);
+    else analyser.connect(ctx.destination);
   }
+  function disarm(){
+    unlock?.abort();unlock=null;
+  }
+  function onInteraction(){
+    if(unlock)return;
+    unlock=new AbortController();
+    function retry(e){
+      // The sound button handles its own click. For 3D switches the
+      // pointerup handler has already run before this bubbling listener.
+      if(!e.isTrusted||e.target.closest?.('#sound,[data-id="play"]')||
+        e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.isPrimary===false)return;
+      disarm();
+      if(audio.paused)start(true);
+      else if(ctx?.state==='suspended')ctx.resume().catch(()=>{});
+    }
+    for(const event of ['pointerup','click','keydown']){
+      window.addEventListener(event,retry,{signal:unlock.signal});
+    }
+  }
+  async function start(automatic){
+    const request=++generation;
+    try{
+      // A suspended context may wait indefinitely for a gesture. Ask the
+      // media element for playback immediately, inside the activation event.
+      const playing=audio.play();
+      if(ctx?.state==='suspended')ctx.resume().catch(()=>{});
+      await playing;
+    }catch(err){
+      if(request!==generation||err.name==='AbortError')return;
+      if(automatic&&err.name==='NotAllowedError')onInteraction();
+      emit();return false;
+    }
+    if(request!==generation||audio.paused)return;
+    if(!ctx&&window.AudioContext){
+      try{
+        ctx=new AudioContext();
+        ctx.addEventListener('statechange',connectGraph);
+        connectGraph();
+      }catch{/* Native playback can continue without EQ. */}
+    }
+    if(ctx?.state==='suspended')onInteraction();
+    return true;
+  }
+  function play(){disarm();return start(false);}
+  function pause(){disarm();++generation;audio.pause();}
   function select(i,autoplay=!audio.paused){
     if(!Number.isInteger(i)||!records[i])return;
     ++generation;index=i;transition=performance.now();load();save();emit();
@@ -86,7 +125,7 @@ export function createAudio(){
   }
   const api={
     onUpdate(cb){apiListeners.add(cb);return ()=>apiListeners.delete(cb);},
-    play,pause:()=>audio.pause(),toggle:()=>audio.paused?play():audio.pause(),
+    autoplay:()=>start(true),play,pause,toggle:()=>audio.paused?play():pause(),
     next:()=>skip(1),prev:()=>skip(-1),select,
     currentName:()=>records[index].title,currentArtist:()=>records[index].artist,
     get record(){return records[index];},get tracks(){return records.map(t=>t.title);},get index(){return index;},

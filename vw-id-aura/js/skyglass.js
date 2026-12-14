@@ -137,9 +137,9 @@ export function installSkyglass(group,descriptor,canvases){
   const black=laminate(null);
   black.name='Fritted glass';
   parts.set(black,[]);
-  const edge=finish('Dark nickel',0x807f80,.84,.28,.64);
+  const edge=finish('Dark nickel',0xb9a28a,.84,.28,.64);
   const seal=finish('Velvet gasket',0x0a0e14,.02,.86,.22);
-  const pad=finish('Leather brow',0x242933,.04,.72,.38);
+  const pad=finish('Leather brow',0x3a251f,.04,.72,.38);
   if(leather){
     pad.normalMap=leather.normalMap;
     pad.normalScale.set(.35,.35);

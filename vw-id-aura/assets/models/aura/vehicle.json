@@ -52,11 +52,11 @@
       ]
     }
   ],
-  "version": "gt6-20261212",
+  "version": "gt6-20261214",
   "forward": "+X",
-  "length": 5.068,
+  "length": 5.058,
   "width": 2.1,
-  "widthWithMirrors": 2.34,
+  "widthWithMirrors": 2.374,
   "height": 1.392,
   "wheelRadius": 0.392,
   "wheels": [

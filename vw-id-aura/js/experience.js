@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import {createOptics} from './optics.js';
+import {createOptics} from './optics.js?v=gt6-1214';
 import {createAtelier} from './atelier.js?v=gt6-1212';
 import {createQuality} from './quality.js';
-import {createVehicle} from './vehicle.js?v=gt6-1212';
+import {createVehicle} from './vehicle.js?v=gt6-1214';
 import {createDemoState} from './demo-state.js';
 import {createPerception} from './perception.js';
-import {createAudio} from './audio.js';
+import {createAudio} from './audio.js?v=gt6-1214';
 import {preloadArt} from './art.js';
 import {skin} from './skin.js';
 import {widgets,lightByMode} from './panorama.js';
@@ -30,7 +30,17 @@ if(!quality.capture&&modes.includes(preview.get('mode'))){
 if(!quality.capture&&['day','night','auto'].includes(preview.get('theme')))s.theme=preview.get('theme');
 s.reducedMotion=reduced.matches;
 const views=['showroom','cluster','console','autonomous'];
+const mirrorViews=['mirror','leftMirror','rightMirror'];
+const trimViews=['craft','dial','doorTrim','seats',...mirrorViews];
+let priorCabin='center',priorTrim='craft';
 const presets={
+  mirror:[[-.122,1.215,-.135],[.333,1.26,0],24],
+  leftMirror:[[.019,1.205,-.422],[.69,1.075,-1.099],15],
+  rightMirror:[[.113,1.198,.559],[.69,1.075,1.099],18],
+  craft:[[-.243,1.227,-.364],[.218,.8,-.258],42],
+  dial:[[-.056,1.06,-.152],[.158,.713,-.01],30],
+  doorTrim:[[-.178,1.226,-.048],[.344,.838,.57],38],
+  seats:[[.477,1.177,.075],[-.454,.815,.041],72],
   skyline:[[-.314,1.201,-.043],[.756,1.076,.002],48],
   detail:[[-.173,1.047,-.02],[.56,.90,.118],27],
   front:[[6.85,1.36,6.18],[.394,.648,0],21.24],side:[[0,.998,9.6],[0,.669,0],21.2],
@@ -88,6 +98,8 @@ function status(){
   wheelStatus();
   document.body.dataset.reducedMotion=s.reducedMotion;
   document.body.dataset.camera=cameraName;
+  document.body.toggleAttribute('data-trim',trimViews.includes(cameraName));
+  document.body.toggleAttribute('data-mirrors',mirrorViews.includes(cameraName));
   document.body.dataset.view=s.view;
   document.body.dataset.scenario=s.scenario;
   for(const b of all('button[data-view]')){
@@ -158,6 +170,22 @@ function pose(name){
     else q.set(2.362,.611,.732);
     const halfWidth=wheel?.443:.397;
     fov=Math.max(fov+15,2*Math.atan(halfWidth/(p.distanceTo(q)*ratio))*180/Math.PI);
+  }else if(mirrorViews.includes(name)){
+    const halfSpan=name==='mirror'?.161:.138;
+    fov=Math.max(fov,2*Math.atan(halfSpan/(ratio*p.distanceTo(q)))*180/Math.PI);
+  }else if(name==='craft'){
+    if(ratio<1.14){
+      p.set(-.21,1.115,-.398);q.set(.245,.84,-.399);
+      fov=Math.max(48,2*Math.atan(.428/ratio)*180/Math.PI);
+    }else fov=Math.max(42,2*Math.atan(.66/ratio)*180/Math.PI);
+  }else if(name==='dial'){
+    fov=Math.max(30,2*Math.atan(.348/ratio)*180/Math.PI);
+  }else if(name==='doorTrim'&&ratio<1.1){
+    p.set(-.063,1.09,.075);q.set(.28,.789,.692);
+    fov=Math.max(46,2*Math.atan(.35/ratio)*180/Math.PI);
+  }else if(name==='seats'&&ratio<1.1){
+    p.set(.489,1.121,-.275);q.set(-.358,.858,-.401);
+    fov=Math.max(62,2*Math.atan(.366/ratio)*180/Math.PI);
   }else if(name==='keys'||name==='rightKeys'){
     const sign=name==='keys'?-1:1;
     const screen=vehicle.descriptor.screens.find(o=>o.kind==='console');
@@ -200,7 +228,10 @@ function finishCamera(){
 }
 function fly(name,{instant=false,entry=false}={}){
   if(!scene||!vehicle?.state.ready)return;
-  const old=cameraName;cameraName=name;
+  const old=cameraName;
+  if(trimViews.includes(name)&&!trimViews.includes(old))priorCabin=old;
+  if(mirrorViews.includes(name)&&!mirrorViews.includes(old))priorTrim=trimViews.includes(old)?old:priorCabin;
+  cameraName=name;
   inspectionSlot=s.focusSlot;inspectionMove=null;
   const to=pose(name);
   scene.controls.enabled=false;
@@ -327,6 +358,12 @@ function initControls(){
   for(const el of all('[data-command]'))el.onclick=()=>{
     command(el.dataset.command);if(el.dataset.command.startsWith('app:'))navigate('console');
   };
+  function backToCabin(){
+    fly(mirrorViews.includes(cameraName)?priorTrim:priorCabin);
+    world();
+  }
+  $('#trim-exit').onclick=backToCabin;
+  $('#mirror-exit').onclick=backToCabin;
   $('#motion').onclick=()=>command('motion');
   $('#sound').onclick=()=>command('play');
   $('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Full screen is unavailable in this browser.');}};
@@ -356,6 +393,7 @@ function initControls(){
     if(e.key==='Escape'){
       if(s.focusSlot>=0&&s.view==='cluster'){command('focus:exit');return;}
       if(!$('#mixer').hidden){mixer(false);return;}
+      if(s.view==='cluster'&&trimViews.includes(cameraName)){backToCabin();return;}
       if(s.view==='cluster'&&['keys','rightKeys','skyline'].includes(cameraName)){
         fly('detail');world();return;
       }
@@ -394,7 +432,7 @@ function advance(dt,fixed=false){
   s.beat=s.reactive?audio.levels(16)?.[0]||0:0;
   s.hudInView=s.view==='cluster'&&roadVisible()&&cameraName==='driver'&&!s.routeComplete&&s.hud&&scene.camera.position.length()<1.93;
   ui.draw(dt,fixed);wheelStatus();
-  vehicle.update(s,dt,fixed);
+  vehicle.update(s,dt,fixed,audio.playing);
   road.update(dt);
   refreshOptics();
 }
@@ -425,7 +463,7 @@ async function loadVehicle(){
   s.startedAt=s.time;advance(0,true);scene.render(0);
   if(!quality.capture&&!pendingView){
     const launch=new URLSearchParams(location.search).get('view');
-    if(['panorama','detail','keys','rightKeys','skyline'].includes(launch)){
+    if(['panorama','detail','keys','rightKeys','skyline',...trimViews].includes(launch)){
       navigate('cluster');fly(launch==='panorama'?'center':launch,{instant:true});status();
     }
     else if(launch==='cockpit')navigate('cluster');
@@ -450,6 +488,7 @@ try{
   command=createControls({demo,audio,storage,scenario,navigate,notify,changed,getMap:()=>ui?.map});
   ui=createCockpitUI({s,demo,audio,quality,command,notify,vehicle,scene});
   initControls();status();
+  if(!quality.capture)audio.autoplay();
   const ready=loadVehicle();
   if(!quality.capture)scene.renderer.setAnimationLoop(frame);
   window.__aura={ready,get state(){return structuredClone(s);},get camera(){return cameraName;},

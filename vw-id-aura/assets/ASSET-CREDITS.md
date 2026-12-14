@@ -8,6 +8,8 @@ Independent design study by Joey Zhao. No affiliation with or endorsement by Vol
 
 The four-door GT, wheels, seats, cabin controls and lights were built in Blender for this project. The [vehicle manifest](models/aura/vehicle.json) lists the runtime models. The material maps use ambientCG Leather 039, Fabric 004 and Metal 009. The gallery is built at runtime with a procedural sky, reflections and geometry. Concrete maps are from Painted Concrete 02. The three small traffic models are retained from the previous local GT study.
 
+The wheel hubs, steering wheel, nose and tail carry emblems modeled from the [monochrome Volkswagen SVG](https://www.vw.com/etc.clientlibs/clientlibs/vwa-ngw18/ngw18-frontend/apps/resources/statics/favicons/vw_bw.svg) supplied by Volkswagen. The dashboard, door cards and centre console use tinted diffuse and normal maps from [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) by Jenelle van Heerden for Poly Haven (CC0).
+
 The driving environment uses the local OpenStreetMap extract and route listed below. [street-world.json](map/street-world.json) is the derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Building exteriors, junction details, the crosswalk encounter, foliage, weather and lighting are artistic reconstructions. The pedestrian uses the rig listed below with new garment materials and procedural movement.
 
 ### Soundtrack

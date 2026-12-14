@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {skin} from './skin.js';
 import {installThermals} from './thermals.js';
-import {installSkyglass,skyPoint} from './skyglass.js';
+import {installSkyglass,skyPoint} from './skyglass.js?v=gt6-1214';
 import {consoleSize,consoleU,textureU,freecut} from './freecut.js';
 import {doors,parked} from './controls.js';
 
@@ -48,6 +48,26 @@ export function createVehicle(quality,onProgress=()=>{}){
   };
   // Leave clearance between the driver-side bevel and the panoramic cowl.
   const consoleOffset=.016;
+  function perforatedHide(m){
+    const panel=m.clone();
+    panel.customProgramCacheKey=()=>'aura-nappa';
+    panel.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        // The unwrapped wheel and inserts carry the same metric coordinates.
+        // Fade the staggered holes into their average colour at grazing angles.
+        vec2 grid=vNormalMapUv*89.;
+        float footprint=max(length(dFdx(grid)),length(dFdy(grid)));
+        grid.x+=.5*mod(floor(grid.y),2.);
+        float d=length(fract(grid)-.5);
+        float aa=clamp(footprint*.58,.022,.36);
+        float hole=1.-smoothstep(.158-aa,.158+aa,d);
+        float visibility=1.-smoothstep(.27,.86,footprint);
+        diffuseColor.rgb*=mix(.958,1.-.59*hole,visibility);
+      `);
+    };
+    return panel;
+  }
   function prepare(root){
     const oldHousing=[];
     root.traverse(o=>{
@@ -60,7 +80,7 @@ export function createVehicle(quality,onProgress=()=>{}){
       if(tags.steering)steering=o;
       if(tags.door&&doors.includes(tags.door))hinges.push({node:o,door:tags.door,
         angle:descriptor.doors.find(d=>d.id===tags.door).openAngle});
-      if(tags.action)actions.push({node:o,initial:o.position.clone()});
+      if(tags.action)actions.push({node:o,initial:o.position.clone(),bridge:tags.pressDown});
       if(!o.isMesh)return;
       if((tags.name||o.name).startsWith('Screen ')){o.visible=false;return;}
       const m=o.material,role=tags.materialRole||m.name;
@@ -79,6 +99,34 @@ export function createVehicle(quality,onProgress=()=>{}){
       }
       o.castShadow=role!=='Glass';o.receiveShadow=true;
       m.envMapIntensity=.66;
+      // Retain the measured grain, with a satin clear coat over the veneer.
+      // glTF exports the source texture without the Blender stain multiplier.
+      if(role==='American walnut'){
+        m.color.setRGB(.79,.304,.129);
+        m.envMapIntensity=.49;
+        m.normalScale.setScalar(.41);
+        m.map.anisotropy=quality.tier==='LOW'?2:4;
+      }
+      if(['Carpet','Felt','Weave','Wool inlay','Woven'].includes(role)){
+        m.roughnessMap=null;m.roughness=.89;m.envMapIntensity=.26;
+        m.normalScale.setScalar(.18);
+      }
+      if(role.includes('leather')||role.startsWith('Leather •')){
+        m.roughnessMap=null;m.roughness=.57;m.envMapIntensity=.48;
+        m.normalScale.setScalar(.41);
+        m.normalMap?.repeat.setScalar(3.8);
+        if(tags.perforated)o.material=perforatedHide(m);
+        // The wheel pad already carries local occlusion. The outdoor
+        // shadow map is too coarse to resolve the fine inset and thread.
+        if(role==='Porcelain leather'&&o.name.startsWith('Nappa')){
+          o.receiveShadow=false;
+          o.material=m.clone();
+          o.material.normalMap=m.normalMap.clone();
+          o.material.normalMap.repeat.setScalar(2.45);
+          o.material.normalScale.setScalar(.33);
+        }
+      }
+      if(role==='Roundel silver'){m.envMapIntensity=1.12;}
       if(role==='Paint'){
         paints.add(m);m.color.set(state.paint);m.metalness=.64;m.roughness=.267;
         m.clearcoat=.92;m.clearcoatRoughness=.128;m.envMapIntensity=1.09;
@@ -113,7 +161,7 @@ export function createVehicle(quality,onProgress=()=>{}){
       }
       if(tags.backlight){
         o.material=m.clone();o.material.toneMapped=false;
-        keyLights.push({key:tags.backlight,mat:o.material});
+        keyLights.push({key:tags.backlight,mat:o.material,node:o});
       }
       if(tags.ambient){
         o.material=m.clone();o.material.color.setHex(0x142233);
@@ -140,7 +188,7 @@ export function createVehicle(quality,onProgress=()=>{}){
         }
         if(z==='foot'){
           // Clear the lower bolster and illuminate both footwells past the tunnel.
-          o.position.x-=.070;o.position.y-=.021;
+          o.visible=false;
           light.position.set(.523,.427,.411);
           const opposite=light.clone();opposite.position.z*=-1;
           guides.push({node:o,id,z,light:opposite});
@@ -175,7 +223,7 @@ export function createVehicle(quality,onProgress=()=>{}){
   async function load(canvases){
     state.ready=false;state.error=null;
     try{
-      const r=await fetch('assets/models/aura/vehicle.json?v=gt6-1212');
+      const r=await fetch('assets/models/aura/vehicle.json?v=gt6-1214');
       if(!r.ok)throw Error('Vehicle manifest '+r.status);
       descriptor=await r.json();
       const progress=[0,0];
@@ -211,7 +259,7 @@ export function createVehicle(quality,onProgress=()=>{}){
   }
   const targetPaint=new THREE.Color();
   let lightAt=0;
-  function update(s,dt,instant=false){
+  function update(s,dt,instant=false,playing=false){
     if(!state.ready)return;
     thermals?.update(s,dt,instant);
     const direct=instant||s.reducedMotion;
@@ -220,15 +268,19 @@ export function createVehicle(quality,onProgress=()=>{}){
     for(const item of actions){
       if(item.at==null)continue;
       const phase=Math.min(1,(s.time-item.at)/.2);
-      item.node.position.x=item.initial.x+Math.sin(Math.PI*phase)*.004;
+      const stroke=Math.sin(Math.PI*phase);
+      if(item.bridge)item.node.position.y=item.initial.y-stroke*.0016;
+      else item.node.position.x=item.initial.x+stroke*.002;
       if(phase>=1)item.at=null;
     }
-    for(const {key,mat} of keyLights){
+    const legend=s.focusSlot>=0?'page':playing?'pause':'play';
+    for(const {key,mat,node} of keyLights){
+      if(node.userData.legend)node.visible=node.userData.legend===legend;
       const browsing=s.focusSlot>=0&&['previous','next','play','mode'].includes(key);
       const active=actions.some(a=>a.node.userData.action===key&&a.at!=null);
       const cue=browsing||key==='mode';
-      mat.emissive.lerp(probeColor.set(active?'#ffffff':cue?skin(s).glow:'#b5cbe4'),weight);
-      const power=s.pedestrian?.06:active?2:browsing?1.18:cue?.76:.33;
+      mat.emissive.lerp(probeColor.set(active?'#ffffff':cue?skin(s).glow:'#dae8f5'),weight);
+      const power=s.pedestrian?.06:active?1.32:browsing?.95:cue?.65:.58;
       mat.emissiveIntensity+=(power-mat.emissiveIntensity)*weight;
     }
     if(steering)steering.rotation.x=s.steer||0;
@@ -264,7 +316,7 @@ export function createVehicle(quality,onProgress=()=>{}){
       }
       if(s.pedestrian&&(z==='dash'||id==='FL'||id==='FR')){color='#ff9127';level=1;}
       light.color.lerp(probeColor.set(color),weight);
-      light.intensity=level*(z==='foot'?1:z==='doors'?.085:.10);
+      light.intensity=level*(z==='foot'?.32:z==='doors'?.041:.066);
       node.material.emissive.copy(light.color);
       node.material.emissiveIntensity=level*(z==='foot'?1.8:1.04);
       node.material.toneMapped=false;
@@ -290,7 +342,8 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     // At grazing angles the centre of a key body is behind its neighbour.
     // Project the illuminated legend on the face when the GLB provides one.
-    const o=(actions.find(a=>a.node.userData.action===name&&a.node.userData.materialRole?.startsWith('Switch '))||
+    const o=(actions.find(a=>a.node.visible&&a.node.userData.backlight===name)||
+      actions.find(a=>a.node.userData.action===name&&a.node.userData.materialRole?.startsWith('Switch '))||
       actions.find(a=>a.node.userData.action===name))?.node;
     if(!o)return;
     o.geometry.computeBoundingBox();o.geometry.boundingBox.getCenter(probe);
