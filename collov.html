@@ -14,11 +14,11 @@
   </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CollovGPT Pro Mode — AI Interior Design Case Study | Joey Zhao</title>
-    <meta name="description" content="Joey Zhao’s CollovGPT case study explains how Pro Mode combined floor plan import, precise layout control, and AI suggestions for professional interior design.">
+    <title>CollovGPT Pro Mode UX — From Floor Plan to 3D Room | Joey Zhao</title>
+    <meta name="description" content="See how I designed CollovGPT Pro Mode for interior designers. Follow a DWG or DXF floor plan through measurement, AI edits and a 3D room render, screen by screen.">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="CollovGPT Pro Mode — AI Interior Design Case Study | Joey Zhao">
-    <meta property="og:description" content="How I designed a dual-mode AI interior design workflow at Collov, and where I will and won’t claim credit for the numbers.">
+    <meta property="og:title" content="CollovGPT Pro Mode UX — From Floor Plan to 3D Room | Joey Zhao">
+    <meta property="og:description" content="Explore the CollovGPT interface from CAD import to 3D rendering, including the choices I left in the designer’s hands.">
     <meta property="og:url" content="https://joeyzhao.cc/collov">
     <meta property="og:image" content="https://joeyzhao.cc/images/page13_img1.jpeg">
     <meta name="twitter:card" content="summary_large_image">
@@ -363,6 +363,11 @@
             letter-spacing: -0.01em;
         }
 
+        .collov-steps { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:16px; }
+        .collov-steps a { color:#c7ccff; font-size:14px; line-height:1.7; text-underline-offset:4px; }
+        .collov-steps a:hover, .collov-steps a:focus-visible { color:#fff; }
+        .collov-img-frame[id] { scroll-margin-top:96px; }
+
         /* Collov Metrics */
         #modal-collov .modal-metrics {
             gap: 12px;
@@ -515,6 +520,7 @@
         }
         #modal-collov .collov-img-frame img {
             width: 100%;
+            height: auto;
             display: block;
             border-radius: 0;
             margin: 0;
@@ -760,6 +766,12 @@
                 <div class="modal-tldr">
                     <div class="modal-tldr-label" data-i18n="modal.collov.tldrLabel">TL;DR</div>
                     <div class="modal-tldr-text" data-i18n="modal.collov.tldrText">I led the design of CollovGPT’s Pro Mode, from research to engineering handoff. Casual users could start with style and room ideas. Professionals could import floor plans, control dimensions and layout, and use AI suggestions within that workflow. During the rollout, tracked subscription drop-off moved from 28.2% to 3.8% while pricing, acquisition mix, and market conditions also changed.</div>
+                    <div class="collov-steps">
+                        <a href="#pro-import" data-i18n="modal.collov.link3">Import a plan</a>
+                        <a href="#pro-measure" data-i18n="modal.collov.link5">Check dimensions</a>
+                        <a href="#pro-edit" data-i18n="modal.collov.link6">Edit with AI</a>
+                        <a href="#pro-render" data-i18n="modal.collov.link7">See the 3D room</a>
+                    </div>
                 </div>
 
                 <!-- Impact Metrics -->
@@ -892,7 +904,7 @@
                 <!-- Process Section -->
                 <div class="modal-section">
                     <h3 class="modal-section-title"><span class="modal-section-number">5</span><span data-i18n="modal.collov.section5Title">Design Process</span></h3>
-                    <p data-i18n="modal.collov.section5P1">The dual-mode approach: keep the simple “Home Mode” for casual users; add a “Pro Mode” on top for professionals.</p>
+                    <p data-i18n="modal.collov.section5P1">Home Mode starts with a room and a style. In Pro Mode, a designer can import a DWG or DXF plan, check dimensions in the floor plan editor, ask the assistant to change the layout and inspect the room in 3D.</p>
                     <div class="modal-process-enhanced">
                         <div class="modal-process-item">
                             <div class="modal-process-number">1</div>
@@ -927,53 +939,53 @@
 
                     <div class="collov-img-frame">
                         <span class="collov-img-label" data-i18n="modal.collov.img1">Before vs After</span>
-                        <img src="images/render_p10.jpg" alt="Why — Before vs Recommended" loading="lazy">
+                        <img src="images/render_p10.jpg" width="3840" height="2160" alt="Why — Before vs Recommended" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption1">Strategic recommendation: Home Page → Pro Mode migration</p>
 
                     <div class="collov-img-frame">
                         <span class="collov-img-label" data-i18n="modal.collov.img2">Home Page</span>
-                        <img src="images/render_p11.jpg" alt="Home Page & New Project" loading="lazy">
+                        <img src="images/render_p11.jpg" width="2940" height="1600" alt="Home Page & New Project" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption2">Home Page — project dashboard and new-project flow</p>
 
                     <div class="collov-showcase-label" style="margin-top: 32px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> <span data-i18n="modal.collov.group2">Core Workflow</span></div>
 
-                    <div class="collov-img-frame">
+                    <div class="collov-img-frame" id="pro-import">
                         <span class="collov-img-label" data-i18n="modal.collov.img3">Import</span>
-                        <img src="images/render_p12.jpg" alt="Import Floor Plan" loading="lazy">
+                        <img src="images/render_p12.jpg" width="2440" height="1540" alt="Floor plan import in CollovGPT Pro Mode with DWG, DXF and photo options" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption3">Import Floor Plan — CAD file upload (DWG/DXF) and room photo import</p>
 
                     <div class="collov-img-frame">
                         <span class="collov-img-label" data-i18n="modal.collov.img4">Room Types</span>
-                        <img src="images/render_p13.jpg" alt="Room Type Selection & Generation" loading="lazy">
+                        <img src="images/render_p13.jpg" width="3360" height="1590" alt="Room Type Selection & Generation" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption4">Pick a room type and generate it, with AI style options</p>
 
-                    <div class="collov-img-frame">
+                    <div class="collov-img-frame" id="pro-measure">
                         <span class="collov-img-label" data-i18n="modal.collov.img5">Floor Plan Editor</span>
-                        <img src="images/render_p14.jpg" alt="Floor Plan Editor" loading="lazy">
+                        <img src="images/render_p14.jpg" width="3300" height="1560" alt="CollovGPT floor plan editor with dimension controls" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption5">Pro floor-plan editor with precise measurement tools</p>
 
                     <div class="collov-showcase-label" style="margin-top: 32px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> <span data-i18n="modal.collov.group4">AI-Powered Features</span></div>
 
-                    <div class="collov-img-frame">
+                    <div class="collov-img-frame" id="pro-edit">
                         <span class="collov-img-label" data-i18n="modal.collov.img6">AI Assistant</span>
-                        <img src="images/render_p15.jpg" alt="AI Assistant" loading="lazy">
+                        <img src="images/render_p15.jpg" width="3300" height="1560" alt="Natural language editing in the CollovGPT AI assistant" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption6">AI Assistant — natural-language design edits</p>
 
-                    <div class="collov-img-frame">
+                    <div class="collov-img-frame" id="pro-render">
                         <span class="collov-img-label" data-i18n="modal.collov.img7">3D Rendering</span>
-                        <img src="images/render_p16.jpg" alt="3D Rendering View" loading="lazy">
+                        <img src="images/render_p16.jpg" width="3300" height="1560" alt="CollovGPT multi-view 3D interior rendering" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption7">3D rendering — multi-view, move and change</p>
 
                     <div class="collov-img-frame">
                         <span class="collov-img-label" data-i18n="modal.collov.img8">Multi-room</span>
-                        <img src="images/render_p17.jpg" alt="Multi-room Rendering" loading="lazy">
+                        <img src="images/render_p17.jpg" width="3300" height="1560" alt="Multi-room Rendering" loading="lazy">
                     </div>
                     <p class="modal-image-caption" data-i18n="modal.collov.caption8">Multi-room rendering — jump between room designs</p>
 
@@ -982,12 +994,12 @@
                     <div class="collov-grid-showcase">
                         <div class="collov-img-frame">
                             <span class="collov-img-label" data-i18n="modal.collov.img9">Shopping</span>
-                            <img src="images/render_p18.jpg" alt="Shopping Integration" loading="lazy">
+                            <img src="images/render_p18.jpg" width="3300" height="1560" alt="Shopping Integration" loading="lazy">
                             <p class="modal-image-caption" data-i18n="modal.collov.caption9">Shopping cart — buy furniture straight from the render</p>
                         </div>
                         <div class="collov-img-frame">
                             <span class="collov-img-label" data-i18n="modal.collov.img10">Products</span>
-                            <img src="images/render_p19.jpg" alt="Product Details" loading="lazy">
+                            <img src="images/render_p19.jpg" width="3300" height="1560" alt="Product Details" loading="lazy">
                             <p class="modal-image-caption" data-i18n="modal.collov.caption10">Product detail with similar-item recommendations</p>
                         </div>
                     </div>
@@ -1044,6 +1056,10 @@
         // i18n
         const translations = {
             en: {
+                'modal.collov.link7': 'See the 3D room',
+                'modal.collov.link6': 'Edit with AI',
+                'modal.collov.link5': 'Check dimensions',
+                'modal.collov.link3': 'Import a plan',
                 'nav.contactJoey': 'Contact Joey',
                 'nav.back': 'Back',
                 'nav.backToWork': 'All Work',
@@ -1118,7 +1134,7 @@
                 'modal.collov.tradeoff3Label': 'Cut from v1',
                 'modal.collov.tradeoff3Text': 'More pro controls could come later. v1 prioritized CAD/photo import, floor-plan precision, AI editing, and purchase continuity.',
                 'modal.collov.section5Title': 'Design Process',
-                'modal.collov.section5P1': 'The dual-mode approach: keep the simple “Home Mode” for casual users; add a “Pro Mode” on top for professionals.',
+                'modal.collov.section5P1': 'Home Mode starts with a room and a style. In Pro Mode, a designer can import a DWG or DXF plan, check dimensions in the floor plan editor, ask the assistant to change the layout and inspect the room in 3D.',
                 'modal.collov.process1': 'Import Floor Plan / Photo',
                 'modal.collov.process2': 'Generate Floor Plan',
                 'modal.collov.process3': '3D Space Generation',
@@ -1165,6 +1181,10 @@
 
             },
             zh: {
+                'modal.collov.link7': '查看三维效果',
+                'modal.collov.link6': '用 AI 修改',
+                'modal.collov.link5': '核对尺寸',
+                'modal.collov.link3': '导入户型图',
                 'nav.contactJoey': '联系赵越',
                 'nav.back': '返回',
                 'nav.backToWork': '返回所有作品',
@@ -1239,7 +1259,7 @@
                 'modal.collov.tradeoff3Label': 'v1 砍掉',
                 'modal.collov.tradeoff3Text': '更多专业控件可以以后再加。v1 优先保的是 CAD/照片导入、户型精度、AI 编辑、购买连续性。',
                 'modal.collov.section5Title': '设计流程',
-                'modal.collov.section5P1': '双模式方案是保留给普通用户的简单「家居模式」，再加一个面向专业人士的「Pro 模式」。',
+                'modal.collov.section5P1': '家居模式从房间类型和喜欢的风格开始。用 Pro 模式时，设计师可以先导入 DWG 或 DXF 户型图，在编辑器里核对尺寸，再让 AI 调整布局，最后从不同角度查看三维效果。',
                 'modal.collov.process1': '导入户型图 / 照片',
                 'modal.collov.process2': '生成户型图',
                 'modal.collov.process3': '3D 空间生成',
@@ -1297,6 +1317,7 @@
 
         function setLanguage(lang) {
             currentLang = lang;
+            document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
             localStorage.setItem('lang', lang);
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
@@ -1345,8 +1366,7 @@
             img.addEventListener('click', () => showImgLightbox(img.src));
         });
 
-        // Scroll to top on load
-        window.scrollTo(0, 0);
+        if (!location.hash) window.scrollTo(0, 0);
     </script>
     <script src="/assets/portfolio-contact.js" defer></script>
 </body>
