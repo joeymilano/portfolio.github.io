@@ -8,3 +8,4 @@ User-agent: Baiduspider
 Allow: /
 
 Sitemap: https://joeyzhao.cc/sitemap.xml
+Sitemap: https://joeyzhao.cc/sitemap.txt

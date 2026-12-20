@@ -203,9 +203,14 @@ const sitemap = read("sitemap.xml");
 if (/<\/(?:url|loc|lastmod|changefreq|priority)>\s*[^<\s]/.test(sitemap)) {
   failures.push("sitemap.xml: unexpected text between sitemap elements");
 }
-const sitemapUrls = new Set(
-  [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
-);
+const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+const sitemapUrls = new Set(locations);
+if (sitemapUrls.size !== locations.length) failures.push("sitemap.xml: duplicate URL");
+const textMap = locations.join("\n") + "\n";
+const writeTextMap = process.argv.includes("--write-text-sitemap");
+if (!writeTextMap && read("sitemap.txt").replace(/\r\n/g, "\n") !== textMap) {
+  failures.push("sitemap.txt: run npm run validate:seo -- --write-text-sitemap after changing sitemap URLs");
+}
 
 const validatedUrls = new Set(publicPages.map((page) => page.url));
 for (const url of sitemapUrls) {
@@ -432,6 +437,8 @@ requirePattern(
   "robots.txt",
 );
 
+requirePattern(robots, /^Sitemap: https:\/\/joeyzhao\.cc\/sitemap\.txt$/m, "text sitemap", "robots.txt");
+
 const llms = read("llms.txt");
 requirePattern(llms, /^# Joey Zhao/m, "site identity heading", "llms.txt");
 requirePattern(
@@ -450,6 +457,7 @@ requirePattern(
 const feed = read("feed.xml");
 for (const slug of articleSlugs) {
   const url = `${origin}/writing/${slug}`;
+  if (!llms.includes(origin + "/en/writing/" + slug)) failures.push("llms.txt: missing English article " + slug);
   if (!feed.includes(url)) failures.push(`feed.xml: missing ${url}`);
 }
 
@@ -462,6 +470,8 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
+
+if (writeTextMap) fs.writeFileSync(path.join(root, "sitemap.txt"), textMap);
 
 console.log(
   `SEO validation passed: ${publicPages.length} public pages, ${articleSlugs.length} bilingual article pairs.`,
