@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {plate,cropArt} from './art.js';
 import {createAssistView} from './assist-view.js';
+import {createSeatView} from './seat-view.js';
+import {createPowerView} from './power-view.js';
 import {skin} from './skin.js';
 
 // Eye, focus and vertical field of view in the vehicle's local coordinates.
@@ -16,7 +18,7 @@ const interior={
 // A second observation of the live scene. Vehicle and Lighting share the
 // main renderer, actual door transforms, light guides and material state.
 export function createMonitor(stage,vehicle,s,demo){
-  let assist;
+  const assist={},power={},seats={};
   function surface(w,h){
     const panel=document.createElement('canvas');
     panel.width=w;panel.height=h;
@@ -42,12 +44,14 @@ export function createMonitor(stage,vehicle,s,demo){
     }finally{renderer.setViewport(viewport);}
   }
   function snapshot(){
-    const key=[azimuth,s.paint,s.lights,s.environment,s.distance.toFixed(1),
+    const key=[vehicle.state.style,azimuth,s.paint,s.lights,s.environment,s.distance.toFixed(1),
       vehicle.state.displayPaint,...Object.values(vehicle.doorAngles).map(a=>a.toFixed(3))].join('/');
     if(stamp===key)return canvas;
     const angle=azimuth-vehicle.group.rotation.y;
     camera.position.set(7.86*Math.cos(angle),3.64,7.86*Math.sin(angle));
-    camera.lookAt(0,.79,0);
+    camera.fov=26.4;
+    camera.updateProjectionMatrix();
+    camera.lookAt(0,.865,0);
     observe(canvas,camera);stamp=key;
     return canvas;
   }
@@ -57,11 +61,12 @@ export function createMonitor(stage,vehicle,s,demo){
   const still=surface(512,256),wallpaper=new THREE.CanvasTexture(still);
   wallpaper.colorSpace=THREE.SRGBColorSpace;
   const guides=[];
-  let screen,artKey='',lastZone;
+  let screen,bodyStyle,artKey='',lastZone;
   function cabin(){
     if(!vehicle.state.ready)return null;
     const body=vehicle.group;
-    if(!screen){
+    if(!screen||bodyStyle!==s.bodyStyle){
+      bodyStyle=s.bodyStyle;
       guides.length=0;
       body.traverse(o=>{
         if(o.userData.panel==='console')screen=o;
@@ -78,7 +83,7 @@ export function createMonitor(stage,vehicle,s,demo){
     const zone=s.zone||'all',angles=vehicle.doorAngles;
     // Observe the real emitter colours, including their fade after a user
     // input, the welcome sequence and pulses from the audio analyser.
-    const key=[zone,id,artKey,s.environment,s.mode,s.lighting,s.brightness,s.pedestrian,s.clock,
+    const key=[bodyStyle,zone,id,artKey,s.environment,s.mode,s.lighting,s.brightness,s.pedestrian,s.clock,
       body.rotation.y,Math.round(s.distance/3),stage.renderer.domElement.width,
       ...Object.values(angles).map(a=>a.toFixed(2)),
       ...guides.map(m=>m.emissive.getHex()+'/'+m.emissiveIntensity.toFixed(2))].join('/');
@@ -113,9 +118,17 @@ export function createMonitor(stage,vehicle,s,demo){
     lastZone=zone;cabinStamp=key;lastRender=now;
     return inside;
   }
-  return {snapshot,cabin,assist(){
+  return {snapshot,cabin,seats(){
+    if(!vehicle.state.ready)return null;
+    seats[s.bodyStyle]??=createSeatView(stage,vehicle,s,observe);
+    return seats[s.bodyStyle]();
+  },power(){
+    if(!vehicle.state.ready)return null;
+    power[s.bodyStyle]??=createPowerView(stage,vehicle,s,observe);
+    return power[s.bodyStyle]();
+  },assist(){
     if(!vehicle.state.ready||!demo?.route)return null;
-    assist??=createAssistView(stage,vehicle,demo,observe);
-    return assist();
+    assist[s.bodyStyle]??=createAssistView(stage,vehicle,demo,observe);
+    return assist[s.bodyStyle]();
   },rotate(dx){azimuth+=dx*4;},reset(){azimuth=-1.025;}};
 }

@@ -3,6 +3,9 @@
 import {colours,presets,parked} from './controls.js';
 import {layout as standard,widgets,overview,recentTemperature} from './panorama.js';
 import {albumArt,cropArt} from './art.js';
+import {driver} from './instruments.js';
+import {skin} from './skin.js';
+import {contourArt} from './contour.js';
 import {roadFrame} from './route.js?v=gt4k';
 
 const W=1536,H=384,CELL=576;
@@ -83,48 +86,6 @@ function pedestrian(b,x,y,k,tint){
     shape('M-7 -42L9 -3L-20 35L-33 77 M9 -3L31 35L66 64 M42 -1L18 -32L-7 -42L-32 -7L-63 6',tint,14);
     shape('M-71 95H-35 M-16 95H17 M36 95H73',tint,7);
   });
-}
-
-// Clear driver axis. The scale is almost black at its crown, with two
-// machined-looking highlights at the spring points.
-function driver(b,s){
-  const {c,text,fill,shape,place,arc,gradient,line}=b;
-  const stopped=parked(s),speed=Math.max(0,Math.round(s.speed));
-  const open=Object.values(s.doors).filter(Boolean).length;
-  const center=817;
-  const axis=gradient(0,70,0,248,['#171d24','#374352','#626f7d']);
-  c.save();c.translate(center,249);c.scale(1.32,1);
-  arc(0,0,177,Math.PI+.02,tau-.02,axis,3.5);
-  for(let i=0;i<=28;i++){
-    const a=Math.PI+i*Math.PI/28;
-    const d=i%7===0?13:6;
-    line(Math.cos(a)*165,Math.sin(a)*165,Math.cos(a)*(165-d),Math.sin(a)*(165-d),axis,3);
-  }
-  c.restore();
-  const main=stopped?'P':String(speed);
-  text(main,center,stopped?201:180,stopped?142:137,263,'#f2f4f6','center','Manrope',500);
-  if(!stopped)text('km/h',center,267,43,162,silver,'center','Manrope',500);
-  const reserve=s.soc<15,ink=reserve?amber:'#c9d0d8';
-  place(194,195,.78,()=>{
-    c.beginPath();c.roundRect(-51,-26,98,52,10);b.stroke(ink,6.5);
-    line(57,-8,57,8,ink,7);
-    fill(-42,-17,80*clamp(s.soc/100),34,ink);
-  });
-  text(s.range+' km',265,194,63,245,ink,'left','Manrope',500);
-  if(reserve||!(s.slots||standard).includes('energy'))text(Math.round(s.soc)+'%',330,264,45,236,ink);
-  if(s.pedestrian){
-    pedestrian(b,1260,191,.62,amber);
-  }else if(open){
-    text(open===1?'Door open':open+' doors open',1285,193,61,327,amber);
-  }else if(s.charging){
-    place(1145,191,.6,()=>shape('M18 -67L-42 8H-7L-21 66L45 -13H5Z',cyan));
-    text(Math.round(s.soc)+'%',1304,193,72,203,white);
-  }else if(!stopped){
-    if(s.pinned&&!(s.hudInView===true&&s.mode!=='pure'&&s.nextTurnMeters<=160)){
-      bearing(b,1180,196,.365,s,cyan);
-      text(distance(s.nextTurnMeters),1355,195,69,212,white);
-    }else text('D',1274,193,71,89,silver);
-  }
 }
 
 // Reuse the same road centreline as the driving simulation. Fit the remaining
@@ -359,7 +320,7 @@ function clockSample(s){
   if(two(now.getHours())+':'+two(now.getMinutes())!==s.clock)return -1;
   return s.reducedMotion?-1:now.getSeconds();
 }
-function watch(b,s,page,second){
+function watch(b,s,page,second,analogueOnly=false){
   const {c,arc,dot,text,line,shape,place,gradient,glow}=b;
   if(page){
     const secs=parked(s)&&!s.charging&&!s.routeComplete?0:s.scenarioTime;
@@ -399,7 +360,7 @@ function watch(b,s,page,second){
     }
     dot(0,0,12,white);dot(0,0,6,'#154a6b');
   });
-  text(s.clock||'–:–',250,322,66,360);
+  if(!analogueOnly)text(s.clock||'–:–',250,322,66,360);
 }
 
 function assist(b,s,page,t){
@@ -504,21 +465,32 @@ function update(canvas,index,count,key,draw){
   return true;
 }
 
+// Mode previews always match the instrument software, including live speed,
+// state of charge and safety overrides. No separate illustration to maintain.
+export function drawInstruments(c,s,x,y,w){
+  c.save();c.translate(x,y);c.scale(w/W,w/W);
+  c.beginPath();c.rect(0,0,W,H);c.clip();
+  c.lineCap='round';c.lineJoin='round';
+  driver(brush(c),s,{bearing,pedestrian,distance});
+  c.restore();
+}
+
 export function paintHorizon(canvases,s,audio,demo){
   prepareRoute(demo);
   const tick=s.reducedMotion?0:Math.floor(s.time*15);
   const fonts=globalThis.document?.fonts;
   const fontReady=fonts?.check('600 32px Manrope');
-  const common=[fontReady,s.scenario,s.pedestrian,s.charging,s.routeComplete,s.reducedMotion].join('/');
+  const common=[fontReady,s.bodyStyle,s.finish,s.mode,s.scenario,s.pedestrian,s.charging,s.routeComplete,s.reducedMotion].join('/');
   const slots=s.slots||standard;
   const dashes=s.reducedMotion||parked(s)?0:(s.distance/8)%1;
-  const status=[common,s.paint,s.mode,slots.indexOf('energy'),s.focusSlot,s.focusPage,s.hudInView,s.lights,...Object.values(s.doors),s.trip.toFixed(1),
+  const blink=!parked(s)&&s.nextTurnMeters<50&&s.turnDirection!=='straight'&&s.time%1<.52;
+  const status=[common,s.clock,s.power,s.leadGap,blink,s.paint,s.mode,slots.indexOf('energy'),s.focusSlot,s.focusPage,s.hudInView,s.lights,...Object.values(s.doors),s.trip.toFixed(1),
     Math.round(s.speed),Math.round(s.soc),s.range,s.assistPhase,s.pinned,
     s.nextTurnMeters,s.roadName,s.turnTitle,s.turnKind,s.turnDirection,
     s.chargePower,s.chargeMinutes,s.chargeTarget,s.pinned?'':s.leadGap].join('/');
   const cluster=update(canvases.cluster,0,1,status,b=>{
-    b.fill(0,0,W,H,'#000000');
-    driver(b,s);
+    lounge(b,s,0,W);
+    driver(b,s,{bearing,pedestrian,distance});
   });
   const fields=overview(s,audio);
   if(fields)return {cluster,ribbon:paintOverview(canvases.ribbon,fields,s,audio,common)};
@@ -560,7 +532,21 @@ export function paintHorizon(canvases,s,audio,demo){
 
 // Draw the approach to the next junction using the same metre-based
 // centreline and heading as the moving car, with the vehicle at the origin.
-function approach(b,s){
+let junction;
+function approach(b,s,isolated=false){
+  if(!isolated&&parked(s)&&skin(s).id==='contour'){
+    if(!junction){
+      const canvas=document.createElement('canvas');canvas.width=824;canvas.height=312;
+      const c=canvas.getContext('2d');
+      c.lineCap='round';c.lineJoin='round';c.setTransform(1.25,0,0,1.24,412,209);
+      junction=brush(c);
+    }
+    junction.c.clearRect(-332,-170,664,255);
+    approach(junction,s,true);
+    b.c.save();b.c.globalCompositeOperation='lighter';
+    b.c.drawImage(junction.c.canvas,-329.6,-168.55,659.2,251.6);
+    b.c.restore();return;
+  }
   const {c,gradient,shape,place}=b;
   const path=route;
   if(path&&!s.routeComplete){
@@ -603,64 +589,97 @@ function approach(b,s){
   });
 }
 
+// At rest and in motion the passenger and navigation halves use a wider
+// format. Every warning pre-empts this layout, including a wheel selection.
 function field(b,key,s,audio,art){
-  const {text,place,fill,c}=b;
+  const {text,place,fill,c,glow,line}=b,tint=skin(s).glow;
   if(key==='nav'){
-    if(s.routeComplete){
-      text('Autostadt',864,158,88,750,white);
-      text('Arrived',864,249,52,440,silver);
-      return;
+    const inPark=parked(s),arrived=s.routeComplete;
+    const next=!inPark&&!arrived;
+    const name=next?s.roadName:'Autostadt';
+    const metres=next?s.nextTurnMeters:s.remainingKm*1000;
+    // Always measure the distance to the object named on this very line.
+    // Pinning a manoeuvre changes the instrument display, not this reference.
+    bearing(b,200,186,.77,s,inPark?tint:'#85dcff');
+    text(arrived?'Arrived':distance(metres),338,143,94,545,white,'left');
+    text(name,342,251,61,559,'#bbcbd9','left','Manrope',500);
+    if(!arrived)place(1217,234,1.17,()=>approach(b,s));
+    else{
+      text(elapsed(s.electric?.seconds||0),1268,150,91,452,white);
+      text('Drive time',1268,247,51,460,silver);
     }
-    const inPark=parked(s);
-    const pinned=!inPark&&s.pinned;
-    const name=inPark||pinned?'Autostadt':s.roadName;
-    const meters=inPark?Math.round(s.remainingKm*1000):s.nextTurnMeters;
-    const label=meters>=1000?(meters/1000).toFixed(1):meters<100?String(meters):String(Math.round(meters/10)*10);
-    place(869,232,1,()=>approach(b,s));
-    text(name,350,201,63,370,'#c2c9d1','center','Manrope',500);
-    // Pinned manoeuvres already own their distance at the wheel or HUD.
-    // In that case the shared display reports time to the destination.
-    text(pinned?s.etaMin:label,1432,194,90,217,'#aac9ee','right','Manrope',500);
-    text(pinned?'min':meters>=1000?'km':'m',1451,208,53,98,'#b7c0c9','left','Manrope',500);
   }else if(key==='time'){
-    text(s.clock,895,192,101,407,'#cbd1d6','center','Manrope',400);
+    place(240,35,1,()=>watch(b,s,0,clockSample(s),true));
+    text(s.clock,725,150,119,554,white,'left','Manrope',500);
+    const now=new Date();
+    const date=now.toLocaleDateString('en-GB',{weekday:'short',month:'short',day:'numeric'});
+    text(date,731,257,54,585,silver,'left','Manrope',500);
   }else if(key==='yield'){
-    pedestrian(b,502,189,.79,amber);
-    text(s.assistPhase==='braking'?'Slowing':'Yielding',902,146,74,703,amber);
-    text('Pedestrian crossing',901,236,59,712,white);
+    const metres=Math.max(0,s.crossingDistance);
+    glow(377,190,272,186,amber,.145);
+    pedestrian(b,342,188,1.08,amber);
+    text(s.assistPhase==='braking'?'Slowing':'Yielding',567,147,86,795,amber,'left');
+    text('Crosswalk   ·   '+metres.toFixed(metres<10?1:0)+' m',569,249,58,854,white,'left','Manrope',500);
   }else if(key==='media'){
-    cropArt(c,art,421,120,144,144,8);
-    text(audio?.currentName?.()||'Media',604,155,67,640,white,'left','Manrope',500);
-    text(audio?.currentArtist?.()||'',606,236,49,600,silver,'left','Manrope',500);
-    const fraction=clamp(audio?.progress||0);
-    b.line(420,290,1220,290,'#272e36',4);
-    if(fraction)b.line(420,290,420+800*fraction,290,'#9ba9b7',4);
+    const hue=audio.record?.lights?.[1]||tint,k=clamp(audio.progress||0);
+    glow(433,186,365,235,audio.record?.lights?.[0]||tint,.18);
+    cropArt(c,art,280,81,216,216,12);
+    text(audio.currentName(),548,125,76,708,white,'left');
+    text(audio.currentArtist(),551,216,55,680,'#b0bdca','left','Manrope',500);
+    line(552,286,1248,286,'#303944',6);
+    if(k)line(552,286,552+696*k,286,hue,6);
+    if(audio.muted||!audio.volume){
+      place(1375,183,.85,()=>b.shape('M-58 -23H-37L-7 -51V51L-37 23H-58ZM15 -22L56 21M56 -22L15 21',silver,7));
+    }else{
+      const bars=s.reducedMotion?null:audio.levels(7);
+      for(let i=0;i<7;i++){
+        const h=bars?10+bars[i]*105:[29,60,100,75,48,30,25][i];
+        line(1302+i*20,184-h/2,1302+i*20,184+h/2,hue,8);
+      }
+    }
   }else if(key==='climate'){
-    const seat=recentTemperature(s)?.seat||'driver';
-    const temp=s[seat+'Temp'];
-    text(s.sync?'Sync':seat==='passenger'?'Passenger':'Driver',758,196,60,407,silver,'right','Manrope',500);
-    text(temp.toFixed(1)+'°',828,187,106,370,white,'left','Manrope',500);
+    const pulse=recentTemperature(s);
+    for(const [x,seat] of [[529,'driver'],[1122,'passenger']]){
+      const on=pulse&&(s.sync||pulse.seat===seat);
+      const color=on?(pulse.warm?'#ff9967':'#76d6ff'):silver;
+      if(on)glow(x,174,281,183,color,.18);
+      text(s[seat+'Temp'].toFixed(1)+'°',x,157,114,452,on?white:silver);
+      text(seat==='driver'?'Driver':'Passenger',x,269,54,421,color);
+    }
+    if(s.sync)b.shape('M780 195H893L875 177M896 212H783L800 230',tint,7);
   }else if(key==='energy'&&s.charging){
-    text(s.chargePower?s.chargeMinutes+' min':'At limit',848,142,90,555,white);
-    text((s.chargePower?'To ':'')+s.chargeTarget+'%',848,240,60,570,silver);
-    fill(552,295,592,5,'#26313b');
-    fill(552,295,592*clamp(s.soc/s.chargeTarget),5,'#9ebcc9');
+    const active=s.chargePower>0;
+    text(active?s.chargeMinutes+' min':'At limit',621,146,89,529,white);
+    text((active?'To ':'')+s.chargeTarget+'%',621,244,56,478,silver);
+    text(Math.round(s.soc)+'%',1166,170,94,444,mint);
+    fill(922,241,489,10,'#26313b');
+    fill(922,241,489*clamp(s.soc/100),10,mint);
+    fill(921+489*s.chargeTarget/100,227,5,36,white);
   }else if(key){
-    // If the layout has no route or clock use the owner's available widget.
     place(864-CELL*.4,38,.8,()=>slot(b,s,audio,key,0,0,art,clockSample(s)));
   }
+}
+function lounge(b,s,offset,width){
+  b.fill(0,0,width,H,'#000000');
+  if(!parked(s)||s.pedestrian||s.charging||skin(s).id!=='contour')return;
+  b.c.save();
+  b.c.globalAlpha=.49;
+  b.c.drawImage(contourArt(true),-offset,0,W+6*CELL,H);
+  b.c.restore();
 }
 function paintOverview(canvas,fields,s,audio,common){
   let dirty=false;
   for(let i=0;i<2;i++){
     const key=fields[i];
     const art=key==='media'&&audio?albumArt(audio.index):null;
-    const token=[common,key,!!art,...cellData(key,0,s,audio,0)];
+    const tick=s.reducedMotion?0:Math.floor(s.time*10);
+    const token=[common,key,!!art,...cellData(key,0,s,audio,tick)];
+    if(key==='time')token.push(clockSample(s));
     if(key==='nav')token.push(!!route,!!roadMask,Math.round(s.distance),s.nextTurnMeters,s.roadName,s.etaMin);
     if(key==='energy')token.push(s.chargeMinutes);
-    if(key==='yield')token.push(s.assistPhase);
+    if(key==='yield')token.push(s.assistPhase,s.crossingDistance.toFixed(1));
     const changed=update(canvas,i,2,token.join('/'),b=>{
-      b.fill(0,0,3*CELL,H,'#000');
+      lounge(b,s,W+i*3*CELL,3*CELL);
       field(b,key,s,audio,art);
     });
     dirty=dirty||changed;

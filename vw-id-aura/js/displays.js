@@ -1,5 +1,6 @@
 // The physical touchscreen and the accessible focus view render the same
 // instrument drawing. Hit rectangles live in display coordinates, never world pixels.
+import {pictogram} from './symbols.js';
 import {drawSettings,drawQuick,drawPanorama,drawDropStrip} from './panels.js';
 import {drawChrome,drawHome,drawApps,drawAssist,drawClock} from './dashboard.js';
 import {drawLighting} from './lumina.js';
@@ -36,6 +37,8 @@ function glyph(name,color){
   }
   const src='assets/icons/'+(name.startsWith('auto-')?'auto/'+name.slice(5):'phosphor/'+name)+'.svg',key=name+color;
   if(!cache.has(key)){
+    const custom=pictogram(name,color);
+    if(custom){cache.set(key,custom);return custom;}
     const img=picture(src);if(!img)return;
     const stamp=document.createElement('canvas');stamp.width=stamp.height=128;
     const pen=stamp.getContext('2d');pen.drawImage(img,0,0,128,128);pen.globalCompositeOperation='source-in';pen.fillStyle=color;pen.fillRect(0,0,128,128);cache.set(key,stamp);

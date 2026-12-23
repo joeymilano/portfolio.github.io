@@ -37,7 +37,9 @@ export function initPanorama(s){
 }
 export function lightByMode(s,colours,zones){
   if(!s.linkMode)return;
-  zones.forEach((z,i)=>{s.lamps[z].colour=colours[profiles[s.mode][i]];});
+  const amber=s.bodyStyle==='touring'&&s.mode==='drive';
+  const shade=amber?['#ffd19b','#ffa550','#ffbd78','#ff9845']:null;
+  zones.forEach((z,i)=>{s.lamps[z].colour=amber?shade[i]:colours[profiles[s.mode][i]];});
 }
 export function setFocus(s,i,page=0){
   s.focusSlot=i;s.focusPage=page;s.focusTime=s.time;

@@ -12,6 +12,12 @@ The wheel hubs, steering wheel, nose and tail carry emblems modeled from the [mo
 
 The driving environment uses the local OpenStreetMap extract and route listed below. [street-world.json](map/street-world.json) is the derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Building exteriors, junction details, the crosswalk encounter, foliage, weather and lighting are artistic reconstructions. The pedestrian uses the rig listed below with new garment materials and procedural movement.
 
+### Touring and Fastback
+
+The original Fastback and the new Touring use a common wheelbase, door pivots and cockpit. The Touring has its own roof, backlight, rear quarter panels, three-layer rear light guides, low-profile rails and a floating rear spoiler. The [NIO ET5T](https://www.nio.com/et5t) informed the long roof and the illuminated door surfaces. The [Volkswagen ID. Polo cockpit](https://www.volkswagen-newsroom.com/en/press-releases/volkswagen-unveils-a-new-cockpit-generation-debuting-with-the-all-new-id-polo-20056), [Porsche Driver Experience](https://newsroom.porsche.com/christophorus/en/2025/417/cayenne-electric-driver-experience.html) and [ustwo’s instrumentation study](https://ustwo.com/blog/ustwo-reimagines-the-in-car-cluster/) informed the physical controls and the way the instruments change with context. The vehicle geometry, Contour wallpaper and instrument graphics are original work for this concept.
+
+The virtual battery, range, traffic, warnings and driver assistance are simulated. Changing views preserves the simulated journey. Starting another scenario loads that scenario’s starting conditions. The mirror and camera feeds show the local 3D scene.
+
 ### Soundtrack
 
 The in-car player uses the full recordings listed below. Waveform envelopes were measured from each recording. Tone, balance and gain are applied during playback only. The older in-car excerpts used a fade and MP3 transcode. The short film synchronizes a 30-second excerpt of Machina, starting at 00:33, with opening and closing fades.

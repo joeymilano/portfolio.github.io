@@ -1,3 +1,4 @@
+import {packKWh,resetMeter,sampleDrive} from './drivetrain.js';
 import {buildRouteIndex,indexManeuvers,roadFrame} from './route.js?v=gt4k';
 
 // Scenario selection is the only operation that starts a new trip.
@@ -9,7 +10,7 @@ export const SCENARIOS = {
   ARRIVING: {progress:.91, speed:24, soc:76, charging:false, night:false},
   NIGHT: {progress:.5, speed:44, soc:72, charging:false, night:true}
 };
-const DT=1/60, PACK=77, CHARGE_CURVE=[[55,148],[70,112],[100,72]];
+const DT=1/60, PACK=packKWh, CHARGE_CURVE=[[55,148],[70,112],[100,72]];
 const ARRIVAL_SPEED=SCENARIOS.ARRIVING.speed/3.6;
 const BRAKE_AT=4, STOP_AT=7.2, WALK_AT=7.3, CLEAR_AT=15;
 const FRONT=2.48, STOP_GAP=5.5, ARRIVAL_LEAD=80;
@@ -24,7 +25,7 @@ export function createDemoState() {
     chargeTarget:80,chargePower:0,chargeMinutes:0,chargedKwh:0,
     driverTemp:21.5,passengerTemp:21.5,sync:true,fan:2,
     driverHeat:0,passengerHeat:0,vent:'face',ambience:'#8db4c7',
-    lights:true,paint:'#075078',reducedMotion:false,
+    lights:true,paint:'#b69473',bodyStyle:'touring',reducedMotion:false,
     roadName:'Wolfsburg',turnTitle:'Continue',turnDirection:'straight',
     turnKind:'continue',remainingKm:4.2,nextTurnMeters:0,etaMin:9
   };
@@ -111,6 +112,7 @@ export function createDemoState() {
       assistPhase:config.speed?'cruise':config.charging?'charging':'parked',
       leadDistance:null
     });
+    resetMeter(state);
     if(config.night)state.environment=2;
     accumulator=0;ticks=0;
     locateStart();
@@ -159,14 +161,12 @@ export function createDemoState() {
     const distance=Math.min(remaining,(old+v)*.5*DT);
     s.distance+=distance;
     s.speed=v*3.6;
-    s.power=Math.round((v-old)/DT*v*2.15+v*.85);
     s.trip+=distance/1000;
-    s.soc=Math.max(0,s.soc-distance/5000);
-    s.range=Math.round(s.soc*5);
+    sampleDrive(s,old,v,distance,DT);
     s.leadDistance+=DT*(nominal+1.25+Math.sin(s.scenarioTime*.25)*.8);
     navigation();
     if(s.routeComplete){
-      s.speed=0;s.power=0;s.leadGap=null;s.assist='Arrived';s.assistPhase='arrived';
+      s.speed=0;s.power=0;s.electric.instant=0;s.leadGap=null;s.assist='Arrived';s.assistPhase='arrived';
     }
   }
   function tick(dt){

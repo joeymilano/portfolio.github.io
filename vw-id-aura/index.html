@@ -15,11 +15,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Volkswagen ID.AURA GT Interior | Interactive HMI Concept | Joey Zhao</title>
-  <meta name="description" content="Explore Joey Zhao’s independent Volkswagen ID.AURA GT concept in 3D. Enter the cockpit, try the touchscreen console and switch to the driver assistance view.">
+  <meta name="description" content="Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
   <meta name="theme-color" content="#11171b">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Volkswagen ID.AURA GT Interior | Interactive HMI Concept">
-  <meta property="og:description" content="Explore Joey Zhao’s independent Volkswagen ID.AURA GT concept in 3D. Enter the cockpit, try the touchscreen console and switch to the driver assistance view.">
+  <meta property="og:description" content="Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
   <meta property="og:url" content="https://joeyzhao.cc/vw-id-aura/">
   <meta property="og:image" content="https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -28,9 +28,9 @@
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-400.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-600.woff2" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="css/precision.css?v=gt6-1214">
+  <link rel="stylesheet" href="css/precision.css?v=gt7-1223">
 
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Explore Joey Zhao’s independent Volkswagen ID.AURA GT concept in 3D. Enter the cockpit, try the touchscreen console and switch to the driver assistance view.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg","dateModified":"2026-12-20"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg","dateModified":"2026-12-23"}</script>
 
   <script type="importmap">
   {
@@ -39,7 +39,40 @@
       "three/addons/": "./vendor/addons/",
       "gsap": "./vendor/gsap.module.js",
       "pmtiles": "./vendor/pmtiles.js",
-      "fflate": "./vendor/fflate.js"
+      "fflate": "./vendor/fflate.js",
+      "./js/route.js": "./js/route.js?v=gt4k",
+      "./js/road-actors.js": "./js/road-actors.js?v=gt4k",
+      "./js/art.js": "./js/art.js?v=gt7-1223",
+      "./js/atelier.js": "./js/atelier.js?v=gt7-1223",
+      "./js/audio.js": "./js/audio.js?v=gt7-1223",
+      "./js/cockpit-ui.js": "./js/cockpit-ui.js?v=gt7-1223",
+      "./js/comfort.js": "./js/comfort.js?v=gt7-1223",
+      "./js/console-map.js": "./js/console-map.js?v=gt7-1223",
+      "./js/contour.js": "./js/contour.js?v=gt7-1223",
+      "./js/controller.js": "./js/controller.js?v=gt7-1223",
+      "./js/controls.js": "./js/controls.js?v=gt7-1223",
+      "./js/dashboard.js": "./js/dashboard.js?v=gt7-1223",
+      "./js/demo-state.js": "./js/demo-state.js?v=gt7-1223",
+      "./js/displays.js": "./js/displays.js?v=gt7-1223",
+      "./js/drivetrain.js": "./js/drivetrain.js?v=gt7-1223",
+      "./js/gallery-floor.js": "./js/gallery-floor.js?v=gt7-1223",
+      "./js/garage.js": "./js/garage.js?v=gt7-1223",
+      "./js/horizon.js": "./js/horizon.js?v=gt7-1223",
+      "./js/instruments.js": "./js/instruments.js?v=gt7-1223",
+      "./js/light-guide.js": "./js/light-guide.js?v=gt7-1223",
+      "./js/lumina.js": "./js/lumina.js?v=gt7-1223",
+      "./js/monitor.js": "./js/monitor.js?v=gt7-1223",
+      "./js/optics.js": "./js/optics.js?v=gt7-1223",
+      "./js/panels.js": "./js/panels.js?v=gt7-1223",
+      "./js/panorama.js": "./js/panorama.js?v=gt7-1223",
+      "./js/power-view.js": "./js/power-view.js?v=gt7-1223",
+      "./js/seat-view.js": "./js/seat-view.js?v=gt7-1223",
+      "./js/skin.js": "./js/skin.js?v=gt7-1223",
+      "./js/stream.js": "./js/stream.js?v=gt7-1223",
+      "./js/studio.js": "./js/studio.js?v=gt7-1223",
+      "./js/symbols.js": "./js/symbols.js?v=gt7-1223",
+      "./js/touring.js": "./js/touring.js?v=gt7-1223",
+      "./js/vehicle.js": "./js/vehicle.js?v=gt7-1223"
     }
   }
   </script>
@@ -51,7 +84,7 @@
 <body data-view="showroom" data-camera="front">
   <div id="stage"></div>
   <div id="map-host" aria-hidden="true"></div>
-  <div id="model-fallback" hidden><img src="assets/models/aura/preview.jpg?v=gt6-1214" alt="Still rendering of ID.AURA GT"></div>
+  <div id="model-fallback" hidden><img src="assets/models/aura/preview.jpg?v=gt7-1223" alt="ID.AURA GT Touring in Sandstone"></div>
   <header class="chrome">
     <a class="brand" href="/#projects" aria-label="Back to Joey Zhao portfolio"><span class="brandmark"><i></i><i></i><i></i></span>ID.AURA</a>
     <nav aria-label="Experience">
@@ -63,6 +96,9 @@
     <div class="utilities">
       <button id="motion" aria-label="Reduce motion" title="Reduce motion"></button>
       <button id="sound" aria-label="Play music" title="Music"></button>
+      <button id="focus-view" aria-label="Hide controls" title="Hide controls (H)" aria-keyshortcuts="H">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/></svg>
+      </button>
       <button id="fullscreen" title="Full screen" aria-label="Full screen">⛶</button>
     </div>
   </header>
@@ -70,7 +106,17 @@
     <section id="showroom" aria-label="Gallery">
       <div id="signature">
         <p class="overline"><span></span> INDEPENDENT HMI CONCEPT</p>
-        <h1 aria-label="Volkswagen ID.AURA GT interior concept">ID.AURA <em>GT</em></h1>
+        <h1 aria-label="Volkswagen ID.AURA GT independent concept">ID.AURA <em>GT</em></h1>
+        <div id="coachwork" role="group" aria-label="Body style">
+          <button data-style="touring" aria-pressed="true">
+            <svg viewBox="0 0 54 19" aria-hidden="true"><path d="M2 13v-2l2-3 2-4h20q4 0 7.5 2l6 3L49 11l3 2v1M3 15h3m10 0h21m10 0h4"/><circle cx="11" cy="14" r="3.3"/><circle cx="42" cy="14" r="3.3"/></svg>
+            Touring
+          </button>
+          <button data-style="fastback" aria-pressed="false">
+            <svg viewBox="0 0 54 19" aria-hidden="true"><path d="M2 13v-3l6-1 10-4q2-1 5-1h3q4 0 7.5 2l6 3L49 11l3 2v1M3 15h3m10 0h21m10 0h4"/><circle cx="11" cy="14" r="3.3"/><circle cx="42" cy="14" r="3.3"/></svg>
+            Fastback
+          </button>
+        </div>
       </div>
       <div class="sky" aria-label="Time of day">
         <button data-command="environment:0">Blue hour</button>
@@ -95,16 +141,28 @@
         <button data-command="sync" id="link-temps" aria-label="Link driver and passenger temperatures">Sync</button>
       </div>
       <div id="inside-controls" class="dock">
-        <div class="view-keys"><button data-camera="driver">Driver</button><button data-camera="center">Center</button><button data-camera="detail">Display</button><button data-camera="rearCabin" aria-label="Rear seats">Rear</button><button data-camera="craft" aria-label="Inspect interior trim">Trim</button></div>
+        <div class="view-keys"><button data-camera="driver">Driver</button><button data-camera="gauges" aria-label="Instrument cluster">Dials</button><button data-camera="center">Center</button><button data-camera="detail">Display</button><button data-camera="rearCabin" aria-label="Rear seats">Rear</button><button data-camera="craft" aria-label="Inspect interior trim">Trim</button></div>
         <span class="divider"></span>
         <div class="cabin-keys"><button id="cabin-light" aria-controls="mixer" aria-expanded="false">Lighting</button><button data-command="app:climate">Climate</button>
         <button id="arrange" data-command="app:panorama">Panorama</button></div>
+      </div>
+      <div id="encoder-help" aria-label="Media volume">
+        <button data-command="volumeDown" aria-label="Volume down">−</button>
+        <button data-command="mute" id="encoder-mute" aria-label="Mute media">Mute</button>
+        <button data-command="volumeUp" aria-label="Volume up">+</button>
       </div>
       <div id="trim-controls" class="dock" role="group" aria-label="Interior details">
         <button data-camera="craft">Wheel</button><button data-camera="dial">Dial</button>
         <button data-camera="doorTrim">Door</button><button data-camera="seats">Seats</button>
         <button data-camera="mirror">Mirrors</button>
         <span class="divider"></span><button id="trim-exit">Back</button>
+      </div>
+      <div id="mirror-adjust" role="group" aria-label="Mirror settings">
+        <button data-command="mirrorMode:glass">Glass</button>
+        <button data-command="mirrorMode:camera">Camera</button>
+        <span id="aim-help">Drag glass to aim</span>
+        <button data-command="resetAim:left" id="aim-home" aria-label="Reset side mirror">Reset</button>
+        <button data-command="antiGlare" title="Reduce glare after dark">Auto-dim</button>
       </div>
       <div id="mirror-controls" class="dock" role="group" aria-label="Rear views">
         <button data-camera="leftMirror">Left</button><button data-camera="mirror">Rearview</button>
@@ -152,8 +210,12 @@
   </main>
   <footer><a href="assets/ASSET-CREDITS.md">Concept by Joey Zhao</a><span id="hint">Drag to orbit · Scroll to zoom</span>
     <span id="edition">01 / 04</span></footer>
+  <button id="restore-controls" aria-label="Show controls" title="Show controls (H)" aria-keyshortcuts="H Escape" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12ZM4 4L20 20"/><circle cx="12" cy="12" r="3.25"/></svg>
+  </button>
+  <div id="level-display" role="status" hidden><span aria-hidden="true"></span><i></i><output></output></div>
   <div id="notice" role="status" aria-live="polite" hidden></div>
   <div id="load" role="status"><span>Preparing the GT</span><progress value="0" max="1"></progress><button id="retry" hidden>Retry loading</button></div>
   <noscript>Enable JavaScript and WebGL 2 to enter the interactive GT.</noscript>
-  <script type="module" src="js/experience.js?v=gt6-1214"></script>
+  <script type="module" src="js/experience.js?v=gt7-1223"></script>
 </body></html>

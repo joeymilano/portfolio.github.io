@@ -153,6 +153,7 @@ function rearViews({scene,vehicle,quality,s}){
   camera.layers.enable(5);
   const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
   const mirrors=[],target=new THREE.Vector3();
+  let current;
   function mount(surface){
     const id=surface.userData.rearView,center=id==='center';
     const side=id==='left'?-1:1;
@@ -180,6 +181,13 @@ function rearViews({scene,vehicle,quality,s}){
   }
   return function refreshMirrors(cabin,driving){
     if(!vehicle.state.ready)return;
+    if(current!==vehicle.state.style){
+      for(const item of mirrors){
+        item.surface.material=item.original;
+        item.rt.dispose();item.image.dispose();
+      }
+      mirrors.length=0;current=vehicle.state.style;
+    }
     if(!mirrors.length)vehicle.group.traverse(o=>{if(o.isMesh&&o.userData.rearView)mount(o);});
     if(!cabin){
       for(const item of mirrors)item.surface.material=item.original;
@@ -190,7 +198,7 @@ function rearViews({scene,vehicle,quality,s}){
     vehicle.group.updateWorldMatrix(true,true);
     // A parked car only needs new rear views on a scene or geometry change.
     const angles=Object.values(vehicle.doorAngles).map(angle=>angle.toFixed(3));
-    const key=[s.scenario,s.environment,s.lights,vehicle.state.displayPaint,...angles].join('/');
+    const key=[current,s.mirrorMode,s.antiGlare,...s.mirrorAim.left,...s.mirrorAim.right,s.scenario,s.environment,s.lights,vehicle.state.displayPaint,...angles].join('/');
     const previous=renderer.getRenderTarget();
     try{
       for(const item of mirrors){
@@ -200,12 +208,22 @@ function rearViews({scene,vehicle,quality,s}){
         const interval=quality.tier==='LOW'?.16:center?.064:.1;
         if(!quality.capture&&key===item.key&&(!driving||s.time-item.stamp<interval))continue;
         item.key=key;item.stamp=s.time;
-        if(center){
+        // Optical glass sees the actual seatbacks and hatch from the
+        // mirror head. The optional camera clears both head restraints.
+        const optical=center&&s.mirrorMode==='glass';
+        const fov=optical?15.7:center?21:32;
+        if(lens.fov!==fov){lens.fov=fov;lens.updateProjectionMatrix();}
+        image.color.setHex(s.antiGlare&&(s.night||s.environment===2)?0x99c8d7:optical?0xf6f7f3:0xe3eff9);
+        if(optical){
+          lens.position.copy(origin).applyMatrix4(surface.matrixWorld);
+          target.set(-2.24,1.169,-.026).applyMatrix4(vehicle.group.matrixWorld);
+        }else if(center){
           lens.position.set(-2.576,1.024,0).applyMatrix4(vehicle.group.matrixWorld);
           target.set(-15,.47,0).applyMatrix4(vehicle.group.matrixWorld);
         }else{
           lens.position.copy(origin).applyMatrix4(surface.matrixWorld);
-          target.set(-1,-.092,side*.31).transformDirection(surface.matrixWorld);
+          const [pan,tilt]=s.mirrorAim[side===-1?'left':'right'];
+          target.set(-1,-.092+tilt*.16,side*.31+pan*.23).transformDirection(surface.matrixWorld);
           lens.position.addScaledVector(target,.023);
           target.add(lens.position);
         }

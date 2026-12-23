@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {skin} from './skin.js';
+import {dashGuide,cabinCue} from './light-guide.js';
+import {flutedInsert,upholstery} from './touring.js';
+import {installEncoder} from './controller.js';
 import {installThermals} from './thermals.js';
 import {installSkyglass,skyPoint} from './skyglass.js?v=gt6-1214';
 import {consoleSize,consoleU,textureU,freecut} from './freecut.js';
@@ -11,9 +14,12 @@ export function createVehicle(quality,onProgress=()=>{}){
   const group=new THREE.Group();group.name='AURA_GT';
   const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('assets/draco/'));
   const state={ready:false,error:null,paint:'#075078',lights:true};
-  let descriptor,source,steering,thermals;
-  const keyLights=[],actions=[],pivots=[],panels=[],hinges=[],guides=[],paints=new Set(),lamps=new Set();
-  const ray=new THREE.Raycaster();
+  let descriptor,source,steering,thermals,encoder,illuminateDash;
+  const bodies=new Map(),panels=[],upholster=upholstery();
+  const rig=()=>({actions:[],guides:[],keyLights:[],pivots:[],hinges:[],paints:new Set(),lamps:new Set()});
+  const inside=rig();
+  let cabinRoot,active,actions=[],guides=[],keyLights=[],hinges=[];
+  const ray=new THREE.Raycaster();ray.layers.enable(5);
   const ignition={value:1.5},direction={value:0};
   function opticalSequence(m,role){
     if(role==='Taillight')return;
@@ -33,11 +39,15 @@ export function createVehicle(quality,onProgress=()=>{}){
   const glass=new THREE.MeshPhysicalMaterial({color:0x101b29,roughness:.084,metalness:0,
     clearcoat:.68,clearcoatRoughness:.087,transparent:true,opacity:.27,depthWrite:false,
     side:THREE.DoubleSide,envMapIntensity:.79});
+  // Sort the laminate by its actual outward normal. Otherwise the far
+  // side window can be blended on top of the windshield in a quarter view.
+  glass.forceSinglePass=true;
   glass.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float fGlass=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       bool inside = cameraPosition.y<1.52 && cameraPosition.y>.42 && length(cameraPosition.xz)<1.37;
-      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.825,.98,fGlass);
+      if(!inside&&!gl_FrontFacing)discard;
+      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.808,.97,fGlass);
       // Tinted laminate. Roll off only the exterior reflection, leaving the
       // view from the driving position and the display untouched.
       if(!inside){
@@ -68,7 +78,8 @@ export function createVehicle(quality,onProgress=()=>{}){
     };
     return panel;
   }
-  function prepare(root){
+  function prepare(root,{hinges,actions,guides,keyLights,lamps,paints}){
+    const inserts=new Map();
     const oldHousing=[];
     root.traverse(o=>{
       const tags=o.userData;
@@ -80,10 +91,17 @@ export function createVehicle(quality,onProgress=()=>{}){
       if(tags.steering)steering=o;
       if(tags.door&&doors.includes(tags.door))hinges.push({node:o,door:tags.door,
         angle:descriptor.doors.find(d=>d.id===tags.door).openAngle});
+      if(tags.action==='mode'&&tags.pressDown){
+        tags.action='volumeDial';
+        if(tags.backlight)tags.backlight='volumeDial';
+      }
       if(tags.action)actions.push({node:o,initial:o.position.clone(),bridge:tags.pressDown});
       if(!o.isMesh)return;
       if((tags.name||o.name).startsWith('Screen ')){o.visible=false;return;}
-      const m=o.material,role=tags.materialRole||m.name;
+      const role=tags.materialRole||o.material.name;
+      if(tags.fluted)inserts.set(tags.fluted,flutedInsert(o));
+      if(tags.highStop)o.material=o.material.clone();
+      const m=o.material;
       // The original three vent bars share a batch with the console bridge
       // edge trim. Remove only the bars, keeping the side returns intact.
       if((tags.name||o.name).startsWith('Recessed console bridge')&&role==='Smoked chrome'){
@@ -152,12 +170,12 @@ export function createVehicle(quality,onProgress=()=>{}){
       if(role==='Crystal lens'){
         m.depthWrite=false;m.transparent=true;m.opacity=.135;o.renderOrder=2;o.castShadow=false;
       }
-      if(role==='Glass'){o.material=glass;o.renderOrder=3;}
+      if(role==='Glass'){o.material=glass;o.renderOrder=3;o.receiveShadow=false;}
       if(['Headlight','Taillight','Signal'].includes(role)&&!tags.ambient){
         if(role==='Taillight'){m.emissive.set('#ff041c');m.color.set('#710009');m.toneMapped=false;}
         if(role==='Signal'){m.color.set('#3c2413');m.emissive.set('#ff920d');}
         opticalSequence(m,role);
-        m.userData.strength=m.emissiveIntensity;m.userData.lampType=role;lamps.add(m);
+        m.userData.strength=m.emissiveIntensity;m.userData.lampType=tags.highStop?'High stop':role;lamps.add(m);
       }
       if(tags.backlight){
         o.material=m.clone();o.material.toneMapped=false;
@@ -178,13 +196,7 @@ export function createVehicle(quality,onProgress=()=>{}){
           light.position.set(.41,.868,.478);
           // Terminate emission just inside each end of the measured acrylic
           // return. Its solid cap remains visible when the door swings out.
-          const edge=o.geometry.boundingBox.max.z;
-          o.material.onBeforeCompile=shader=>{
-            shader.vertexShader='varying float trimEnd;\n'+shader.vertexShader.replace(
-              '#include <begin_vertex>','#include <begin_vertex>\ntrimEnd=smoothstep('+(edge-.022)+','+(edge-.008)+',abs(position.z));');
-            shader.fragmentShader='varying float trimEnd;\n'+shader.fragmentShader.replace(
-              '#include <opaque_fragment>','outgoingLight=mix(outgoingLight,vec3(.009,.014,.021),trimEnd);\n#include <opaque_fragment>');
-          };
+          illuminateDash=dashGuide(o.material,o.geometry.boundingBox.max.z);
         }
         if(z==='foot'){
           // Clear the lower bolster and illuminate both footwells past the tunnel.
@@ -198,8 +210,12 @@ export function createVehicle(quality,onProgress=()=>{}){
       }
     });
     for(const mesh of oldHousing){mesh.removeFromParent();mesh.geometry.dispose();}
+    for(const g of guides){
+      g.node.parent.add(g.light);
+      if(inserts.has(g.id))g.insert=inserts.get(g.id);
+    }
   }
-  function rigWheels(root){
+  function rigWheels(root,pivots){
     for(const wheel of descriptor.wheels){
       const pivot=new THREE.Group();pivot.position.fromArray(wheel.position);
       root.add(pivot);root.updateMatrixWorld(true);
@@ -220,37 +236,77 @@ export function createVehicle(quality,onProgress=()=>{}){
     thermals=installThermals(o);
     group.add(o);panels.push(o);
   }
-  async function load(canvases){
+  function stageBody(style,root){
+    const body=rig();
+    root.updateMatrixWorld(true);
+    prepare(root,body);rigWheels(root,body.pivots);
+    bodies.set(style,{root,...body});
+  }
+  function mount(style){
+    source?.removeFromParent();
+    active=bodies.get(style);
+    source=active.root;group.add(source);
+    actions=inside.actions.concat(active.actions);
+    guides=inside.guides.concat(active.guides);
+    keyLights=inside.keyLights.concat(active.keyLights);
+    hinges=active.hinges;
+    upholster(cabinRoot,style==='touring');
+    if(style==='touring')upholster(source,true);
+    group.updateMatrixWorld(true);
+    state.style=style;
+  }
+  // Keep the playing audio, cabin, displays and camera intact during a change.
+  // A failed download leaves the previous car fully usable.
+  const levels=style=>style==='touring'?descriptor.touring.levels:descriptor.levels;
+  async function changeBody(style,valid){
+    if(!bodies.has(style)){
+      const url=levels(style)[quality.tier];
+      const result=await loader.loadAsync(url+'?v='+descriptor.version);
+      stageBody(style,result.scene);
+    }
+    if(!valid())return false;
+    mount(style);return true;
+  }
+  async function load(canvases,style='touring'){
     state.ready=false;state.error=null;
     try{
-      const r=await fetch('assets/models/aura/vehicle.json?v=gt6-1214');
+      const r=await fetch('assets/models/aura/vehicle.json?v=gt7-1223');
       if(!r.ok)throw Error('Vehicle manifest '+r.status);
       descriptor=await r.json();
       const progress=[0,0];
-      const [outside,cabin]=await Promise.all([descriptor.levels[quality.tier],descriptor.cabin].map((url,i)=>
+      const [outside,cabin]=await Promise.all([levels(style)[quality.tier],descriptor.cabin].map((url,i)=>
         loader.loadAsync(url+'?v='+descriptor.version,e=>{progress[i]=e.total?e.loaded/e.total:0;onProgress((progress[0]+progress[1])/2);})));
-      source=outside.scene;
-      group.add(source,cabin.scene);group.updateMatrixWorld(true);
-      prepare(source);prepare(cabin.scene);
-      guides.forEach(({node,light})=>node.parent.add(light));
-      rigWheels(source);addPanels(canvases);
+      cabinRoot=cabin.scene;cabinRoot.updateMatrixWorld(true);
+      prepare(cabinRoot,inside);group.add(cabinRoot);
+      encoder=installEncoder(group,inside.actions);
+      stageBody(style,outside.scene);mount(style);
+      addPanels(canvases);
       state.ready=true;onProgress(1);return true;
     }catch(e){state.error=e.message;console.error(e);return false;}
   }
-  function pick(camera,x,y){
+  function pick(camera,x,y,cabin=false){
     ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
-    const hit=ray.intersectObject(group,true).find(i=>i.object.visible&&i.object.isMesh);
+    const hits=ray.intersectObject(group,true);
+    const visible=i=>i.object.visible&&i.object.isMesh;
+    let hit=hits.find(visible);
+    if(cabin&&hit?.object.material===glass){
+      // Only the side mirror is adjustable through a closed side window.
+      // An ordinary tap on the glazing still belongs to its hinged door.
+      const behind=hits.find(i=>visible(i)&&i.object.material!==glass);
+      if(behind?.object.userData.rearView)hit=behind;
+    }
     if(!hit)return null;
     const {object:o,uv}=hit;
     const {panel,action}=o.userData;
+    if(cabin&&o.userData.rearView)return {action:'rearView:'+o.userData.rearView};
     if(panel)return {panel,u:panel==='console'?consoleU(uv.x):uv.x,v:1-uv.y};
     if(o.userData.rocker)return thermals.pick(o.userData.rocker,hit.point);
-    if(action||o.userData.backlight)return {action:action||o.userData.backlight};
+    if(action||o.userData.backlight)return {action:action||o.userData.backlight,bridge:!!o.userData.pressDown};
     for(let parent=o;parent;parent=parent.parent)if(parent.userData.door)return {action:'door-'+parent.userData.door};
     return null;
   }
-  function press(action,time){
-    for(const a of actions)if(a.node.userData.action===action)a.at=time;
+  function press(action,time,bridge=false){
+    for(const a of actions)if(a.node.userData.action===action&&!!a.bridge===bridge)a.at=time;
   }
   function upload(changes){
     for(const o of panels)if(changes?.[o.userData.panel]!==false){
@@ -263,26 +319,30 @@ export function createVehicle(quality,onProgress=()=>{}){
     if(!state.ready)return;
     thermals?.update(s,dt,instant);
     const direct=instant||s.reducedMotion;
+    const {pivots,paints,lamps}=active;
     const weight=direct?1:1-Math.exp(-dt*12);
     for(const h of hinges)h.node.rotation.y=THREE.MathUtils.lerp(h.node.rotation.y,Number(s.doors[h.door])*h.angle,weight*.65+(direct?.35:0));
     for(const item of actions){
       if(item.at==null)continue;
       const phase=Math.min(1,(s.time-item.at)/.2);
-      const stroke=Math.sin(Math.PI*phase);
+      const stroke=s.reducedMotion?0:Math.sin(Math.PI*phase);
       if(item.bridge)item.node.position.y=item.initial.y-stroke*.0016;
       else item.node.position.x=item.initial.x+stroke*.002;
       if(phase>=1)item.at=null;
     }
-    const legend=s.focusSlot>=0?'page':playing?'pause':'play';
+    // Steering controls can browse the panorama while console keys stay
+    // dedicated to media. Only the button being pushed moves and brightens.
+    const mediaLegend=playing?'pause':'play';
     for(const {key,mat,node} of keyLights){
-      if(node.userData.legend)node.visible=node.userData.legend===legend;
-      const browsing=s.focusSlot>=0&&['previous','next','play','mode'].includes(key);
-      const active=actions.some(a=>a.node.userData.action===key&&a.at!=null);
+      const browsing=!node.userData.pressDown&&s.focusSlot>=0&&['previous','next','play','mode'].includes(key);
+      if(node.userData.legend)node.visible=node.userData.legend===(browsing?'page':mediaLegend);
+      const active=actions.some(a=>a.node===node&&a.at!=null);
       const cue=browsing||key==='mode';
       mat.emissive.lerp(probeColor.set(active?'#ffffff':cue?skin(s).glow:'#dae8f5'),weight);
       const power=s.pedestrian?.06:active?1.32:browsing?.95:cue?.65:.58;
       mat.emissiveIntensity+=(power-mat.emissiveIntensity)*weight;
     }
+    encoder?.(s,dt,direct,skin(s).glow);
     if(steering)steering.rotation.x=s.steer||0;
     for(const [i,p] of pivots.entries()){
       p.rotation.z=-(s.distance-s.startDistance)/descriptor.wheelRadius;
@@ -296,30 +356,35 @@ export function createVehicle(quality,onProgress=()=>{}){
     state.displayPaint=paints.values().next().value?.color.getHex();
     const welcome=direct?1:Math.min(1,(s.time-s.startedAt)*1.5);
     for(const m of lamps){
-      const signal=m.userData.lampType==='Signal',braking=m.userData.lampType==='Taillight'&&s.pedestrian;
+      const {lampType}=m.userData;
+      const signal=lampType==='Signal',stop=lampType==='High stop';
+      const braking=(lampType==='Taillight'||stop)&&!parked(s)&&(s.pedestrian||s.power<-14);
+      if(stop){m.emissiveIntensity=braking?3.8:0;continue;}
       const on=signal?!parked(s)&&s.turnDirection!=='straight'&&s.nextTurnMeters<50&&s.time%1<.52:s.lights||braking;
       m.emissiveIntensity=on?welcome*(signal?3:braking?4.9:m.userData.strength):0;
     }
+    const cue=cabinCue(s,direct,parked(s),skin(s).glow);
+    illuminateDash?.(cue);
     for(const item of guides){
       const {z,light,node,id}=item;
       const lamp=s.lamps[z];if(!lamp)continue;
       let color=lamp.colour,level=s.lighting?lamp.level:0;
-      const pulse=s.climatePulse,age=pulse?s.time-pulse.time:2;
-      const left=id==='FL'||id==='RL',right=id==='FR'||id==='RR';
+      const side=id.endsWith('L')?-1:id.endsWith('R')?1:0;
       if(!direct&&s.reactive&&parked(s)&&s.beat>0)level*=.58+s.beat*.85;
       if(!direct&&s.time-s.startedAt<1.8)level*=Math.max(0,Math.min(1,(s.time-s.startedAt)*2-(z==='dash'?0:z==='console'?.8:1.4)));
-      if(s.lighting&&age<1.3&&((left&&pulse.seat==='driver')||(right&&pulse.seat==='passenger'))){
-        color=pulse.warm?'#ff643f':'#2ab7ff';level=1;
+      if(cue&&!cue.welcome&&z==='doors'&&(!cue.side||cue.side===side)&&(!cue.warning||id.startsWith('F'))){
+        color=cue.color;level=cue.warning?1:Math.max(level,cue.level);
       }
-      if(!parked(s)&&s.nextTurnMeters<95&&(left&&s.turnDirection==='left'||right&&s.turnDirection==='right')){
-        color='#58dfff';level=direct?1:.7+.3*Math.sin(s.time*6);
-      }
-      if(s.pedestrian&&(z==='dash'||id==='FL'||id==='FR')){color='#ff9127';level=1;}
+      if(cue?.warning&&z==='dash'){color=cue.color;level=1;}
       light.color.lerp(probeColor.set(color),weight);
       light.intensity=level*(z==='foot'?.32:z==='doors'?.041:.066);
       node.material.emissive.copy(light.color);
       node.material.emissiveIntensity=level*(z==='foot'?1.8:1.04);
       node.material.toneMapped=false;
+      if(item.insert){
+        item.insert.emissive.copy(light.color);
+        item.insert.emissiveIntensity=1.05*level;
+      }
     }
     for(const o of panels)o.material.color.setScalar(s.brightness);
   }
@@ -334,7 +399,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     o.localToWorld(probe).project(camera);
     return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
   }
-  function actionPoint(name,camera){
+  function actionPoint(name,camera,bridge){
     const anchor=thermals?.anchors.get(name);
     if(anchor){
       anchor.node.localToWorld(probe.fromArray(anchor.point)).project(camera);
@@ -342,15 +407,19 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     // At grazing angles the centre of a key body is behind its neighbour.
     // Project the illuminated legend on the face when the GLB provides one.
-    const o=(actions.find(a=>a.node.visible&&a.node.userData.backlight===name)||
-      actions.find(a=>a.node.userData.action===name&&a.node.userData.materialRole?.startsWith('Switch '))||
-      actions.find(a=>a.node.userData.action===name))?.node;
-    if(!o)return;
-    o.geometry.computeBoundingBox();o.geometry.boundingBox.getCenter(probe);
-    o.localToWorld(probe).project(camera);
-    return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
+    const faces=actions.filter(a=>a.node.visible&&a.node.userData.action===name&&
+      (bridge==null||!!a.bridge===bridge)).map(a=>a.node);
+    const legends=faces.filter(o=>o.userData.backlight===name||o.name==='Audio · level indicator');
+    for(const o of legends.length?legends:faces){
+      const g=o.geometry;
+      if(!g.boundingBox)g.computeBoundingBox();
+      g.boundingBox.getCenter(probe);
+      o.localToWorld(probe).project(camera);
+      if(Math.max(Math.abs(probe.x),Math.abs(probe.y),Math.abs(probe.z))<=1)
+        return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
+    }
   }
-  async function drivingSource(){return (await loader.loadAsync(descriptor.levels[quality.tier==='LOW'?'LOW':'MID']+'?v='+descriptor.version)).scene;}
+  async function drivingSource(){return (await loader.loadAsync(levels(state.style)[quality.tier==='LOW'?'LOW':'MID']+'?v='+descriptor.version)).scene;}
   async function trafficSource(shape){return (await loader.loadAsync(descriptor.traffic[shape]+'?v=lumen12')).scene;}
   function cloneCar(root=source,perception=false,shape=null) {
     if(!root)return null;
@@ -373,7 +442,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     return {group:pivotGroup,wheelPivots,wheelRadius:shape?.375:descriptor.wheelRadius};
   }
-  return {group,state,load,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
+  return {group,state,load,changeBody,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
     instrumentPoint(kind,u,v){
       const mesh=panels.find(o=>o.userData.panel===kind);
       return skyPoint(mesh,u,v,new THREE.Vector3());

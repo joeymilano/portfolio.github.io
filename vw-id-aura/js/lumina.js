@@ -1,6 +1,6 @@
 // All input areas are in the physical display's coordinates. The enlarged
 // touchscreen and the in-car screen therefore use identical light controls.
-import {finishes,modeFinishes} from './skin.js';
+import {finishes,automaticFinish} from './skin.js';
 import {zones,colours,presets,lampHue,lampColour,parked} from './controls.js';
 
 const labels=['All','Dash','Doors','Console','Footwell'];
@@ -144,7 +144,7 @@ export function drawLighting(p){
   const uniform=same('colour'),on=s.lighting;
   const {colour,level}=current;
   const title=uniform?(presets[colours.indexOf(colour)]||'Custom'):
-    s.albumLight?'Album colours':s.linkMode?finishes[modeFinishes[s.mode]].name+' mix':'Cabin mix';
+    s.albumLight?'Album colours':s.linkMode?finishes[automaticFinish(s)].name+' mix':'Cabin mix';
   const width=portrait?w:Math.round(w*.55);
   const photoH=portrait?Math.round(width*.45):h-116;
   c.save();

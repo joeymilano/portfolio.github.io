@@ -1,6 +1,7 @@
 // Vehicle and energy are painted on the same touch surface in the cabin and
 // in full-screen mode. Positions stay in display coordinates for ray picking.
 import {doors, paints, parked, zones} from './controls.js';
+import {consumption,historySeconds,timeLabel,wattHours} from './drivetrain.js';
 import * as demo from './demo-state.js';
 
 const tau = Math.PI * 2;
@@ -38,7 +39,7 @@ function action(p,id,label,mark,x,y,w,h,primary=false) {
 
 function paintPalette(p,x,y,w) {
   const {c,s,text,area,accent,muted,ink,portrait}=p;
-  const step=portrait?77:86;
+  const step=Math.min(portrait?73:81,(w-174)/paintOptions.length);
   const first=x+w-step*(paintOptions.length-.5);
   text('Finish',x,y-18,portrait?23:21,muted,'left',550);
   text(paints[s.paint],x,y+15,portrait?28:30,ink,'left',650,first-x-49);
@@ -81,9 +82,9 @@ export function drawGarage(p) {
     rect(x,y,photoW,photoH,bg);
     text('Preparing 3D view',x+photoW/2,y+photoH/2,24,muted,'center');
   }
-  rect(x+15,y+13,215,46,'#161512a8',23);
+  rect(x+15,y+13,portrait?168:215,46,'#161512a8',23);
   icon('auto-rotate',x+42,y+36,32,'#ffffff');
-  text('Drag to rotate',x+67,y+36,22,'#ffffff','left',600);
+  text(portrait?'Rotate':'Drag to rotate',x+67,y+36,22,'#ffffff','left',600);
   c.restore();
   area('rotate','Rotate vehicle',x,y,photoW,photoH,undefined,'orbit');
   paintPalette(p,x,portrait?y+photoH+47:(y+photoH+foot-8)/2,photoW);
@@ -150,56 +151,15 @@ export function drawGarage(p) {
   c.restore();
 }
 
-function batteryDial(p,cx,cy,r) {
-  const {s,c,text,icon,ink,muted,accent,theme}=p;
-  const glow=theme?.glow||accent;
-  const start=.76*Math.PI, sweep=1.48*Math.PI;
-  c.save(); c.translate(cx,cy);
-  const gradient=c.createRadialGradient(0,0,r*.08,0,0,r);
-  gradient.addColorStop(0,glow+'04'); gradient.addColorStop(.71,glow+'0c');
-  gradient.addColorStop(1,glow+'24');
-  dot(c,0,0,r,gradient);
-  const tint=c.createLinearGradient(-r,0,r,0);
-  tint.addColorStop(0,accent); tint.addColorStop(.68,glow); tint.addColorStop(1,accent);
-  function ring(radius,fraction,color,width) {
-    c.beginPath(); c.arc(0,0,radius,start,start+sweep*fraction);
-    c.lineWidth=width; c.strokeStyle=color; c.lineCap='round'; c.stroke();
-  }
-  const f=Math.max(0,Math.min(1,s.soc/100));
-  ring(r-7,1,muted+'32',13);
-  if(f)ring(r-7,f,tint,13);
-  c.save();
-  for(let j=0;j<=50;j++){
-    c.save(); c.rotate(start+j*sweep/50);
-    c.fillStyle=j/50<=f?accent+'b7':muted+'51';
-    c.fillRect(r-31,-1,j%5?6:11,2); c.restore();
-  }
-  c.rotate(start+sweep*s.chargeTarget/100);
-  c.fillStyle=ink; c.fillRect(r-20,-2,24,4);
-  c.restore();
-  const live=s.charging&&s.chargePower>0;
-  if(live&&!s.reducedMotion) {
-    const t=(s.time*.47)%1;
-    const a=start+sweep*f*t;
-    dot(c,Math.cos(a)*(r-7),Math.sin(a)*(r-7),5,'#fff6e4');
-  }
-  icon(live?'auto-battery':s.charging?'auto-battery-full':'auto-energy',0,-r*.45,r*.28,accent);
-  text(Math.round(s.soc)+'%',0,0,r*.48,ink,'center',550,1.47*r,'Technor');
-  text(s.range+' km',0,r*.40,r*.218,ink,'center',600);
-  c.restore();
-}
-
 // The stepped power profile is also used by the driving simulation. The
 // tinted area ends at the selected limit while its outline shows all bands.
 function chargeProfile(p,x,y,w,h) {
-  const {c,s,accent,muted,ink,text,rect,icon,portrait}=p;
+  const {c,s,accent,muted,ink,text,rect,portrait}=p;
   const bands=demo.CHARGE_CURVE;
-  const lineY=y+h-37, top=y+76, max=bands[0][1];
+  const lineY=y+h-(portrait?25:32), top=y+(portrait?31:46), max=bands[0][1];
   const cx=n=>x+8+(w-16)*n/100;
   const cy=kw=>lineY-(lineY-top)*kw/max;
-  icon('auto-charge',x+19,y+21,35,accent);
-  text('DC charging curve',x+48,y+21,portrait?27:26,ink,'left',650);
-  text('kW',x+w,y+21,24,muted,'right',600);
+  text('DC · kW',x,y+8,18,muted,'left',600);
   c.save();
   for(const [end,kw] of bands){
     rect(cx(0),cy(kw),w-16,1.4,muted+'32');
@@ -237,63 +197,133 @@ function chargeProfile(p,x,y,w,h) {
   c.restore();
 }
 
-export function drawEnergy(p) {
-  const {c,s,x,y,w,h,portrait,text,icon,rect,area,ink,muted,accent}=p;
-  c.save();
-  const col=portrait?w:Math.round(w*.461);
-  const r=portrait?130:145;
-  const cx=x+r+5, cy=y+(portrait?134:157);
-  batteryDial(p,cx,cy,r);
-  const live=s.charging&&s.chargePower>0;
-  const state=s.charging?(live?'Charge rate':'Limit reached'):s.power<0?'Regenerating':parked(s)?'Parked':'Driving';
-  const statusX=x+2*r+34, side=col-2*r-34;
-  const top=y+(portrait?12:26);
-  icon(live?'auto-charge':s.charging?'auto-battery-full':s.power<0?'auto-regen':'auto-power',statusX+17,top+21,34,accent);
-  text(state,statusX+43,top+21,portrait?26:25,ink,'left',650,side-42);
-  text((s.charging?s.chargePower:Math.abs(s.power))+' kW',statusX,top+82,portrait?43:46,accent,'left',600,side,'Technor');
-  rect(statusX,top+121,side,1.5,muted+'42');
-  const details=s.charging
-    ? [['Time left',s.chargeMinutes+' min'],['Added',s.chargedKwh.toFixed(1)+' kWh']]
-    : [['Battery',demo.PACK+' kWh'],['Trip',s.trip.toFixed(1)+' km']];
-  details.forEach(([label,value],i)=>{
-    const ty=top+158+i*(portrait?46:56);
-    text(label,statusX,ty,portrait?23:22,muted,'left',550);
-    text(value,x+col,ty,portrait?26:24,ink,'right',650,side*.62);
-  });
-  const dx=portrait?x:x+col+68;
-  const width=x+w-dx, dy=portrait?y+277:y;
-  const rowH=portrait?77:80, presetY=y+h-(portrait?2*rowH+14:rowH);
-  const actionY=y+h-rowH;
-  const railY=presetY-(portrait?66:83), limitY=railY-57;
-  chargeProfile(p,dx,dy,width,limitY-dy-(portrait?33:52));
-  const rangeAtLimit=Math.round(s.chargeTarget*5);
-  if(!portrait){
-    rect(dx-35,y,1.4,h,muted+'35');
-    rect(x,y+321,col,1.5,muted+'40');
-    icon('auto-road',x+21,y+367,34,muted);
-    text('Range at limit',x+52,y+367,25,muted,'left',550);
-    text(rangeAtLimit+' km',x+col,y+367,30,ink,'right',650);
+// Use the most recent minute of measured power. Empty history is kept empty,
+// and the actual observation interval is shown until a minute has elapsed.
+function trip(p,x,y,w,h){
+  const {c,s,rect,text,ink,muted,theme}=p,m=s.electric;
+  const recovered=theme.day?'#067354':'#6aebba',used=theme.day?'#115ea6':'#8acbff';
+  const seconds=Math.min(historySeconds,Math.floor(m.seconds));
+  const values=m.samples,depth=historySeconds*2;
+  const max=Math.max(10,Math.ceil(Math.max(...values.map(Math.abs))/10)*10);
+  text('Power  ·  kW',x,y+15,23,muted,'left',600);
+  text(m.seconds?timeLabel(m.seconds):'Simulated trip',x+w,y+15,23,ink,'right',600);
+  const gx=x+52,gy=y+48,gw=w-55,gh=h-229,zero=gy+gh*.5;
+  for(const [k,label] of [[0,'+'+max],[.5,'0'],[1,'−'+max]]){
+    text(label,x+40,gy+gh*k,18,muted,'right',500,49);
+    rect(gx,gy+gh*k,gw,k===.5?1.8:1,muted+(k===.5?'86':'3d'));
   }
-  text('Charge limit',dx,limitY,portrait?28:27,ink,'left',650);
-  if(portrait)text(rangeAtLimit+' km',dx+width-113,limitY,24,muted,'right',600);
-  text(s.chargeTarget+'%',dx+width,limitY,32,accent,'right',650);
-  const railX=dx+14, length=width-28, fraction=(s.chargeTarget-50)/50;
-  rect(railX,railY-4,length,8,muted+'3e',4);
-  if(fraction)rect(railX,railY-4,length*fraction,8,accent,4);
-  for(let i=0;i<=10;i++)dot(c,railX+length*i/10,railY,2,i<=fraction*10?p.slab:muted);
-  const thumb=railX+length*fraction;
-  dot(c,thumb,railY,20,accent+'29'); dot(c,thumb,railY,13,accent);
-  dot(c,thumb,railY,5,p.slab);
-  area('limit','Charge limit',railX,railY-33,length,66,fraction,'range');
-  const cell=(width-36)/4;
-  limits.forEach((n,i)=>{
-    const px=dx+i*(cell+12), active=s.chargeTarget===n;
-    wash(p,px,presetY,cell,rowH,active);
-    text(n+'%',px+cell/2,presetY+rowH/2,portrait?28:26,active?accent:ink,'center',650);
-    area('limitPreset:'+n,'Set limit to '+n+'%',px,presetY,cell,rowH,undefined,'button',active);
+  for(let i=0;i<=6;i++)rect(gx+gw*i/6,gy,1,gh,muted+'13');
+  if(!values.length){
+    rect(gx+24,zero-23,gw-48,48,p.slab,8);
+    text('Start a drive to record power',gx+gw/2,zero,22,muted,'center',550,gw-55);
+  }else{
+    const path=new Path2D();
+    for(let i=0;i<values.length;i++){
+      const dx=gx+gw*(depth-values.length+i)/(depth-1);
+      const dy=zero-gh*values[i]/(max*2);
+      path.lineTo(dx,dy);
+      if(i===values.length-1)dot(c,dx,dy,5,values[i]<0?recovered:used);
+    }
+    const band=c.createLinearGradient(0,gy,0,gy+gh);
+    band.addColorStop(0,used);band.addColorStop(.499,used);
+    band.addColorStop(.501,recovered);band.addColorStop(1,recovered);
+    c.save();c.lineJoin='round';c.strokeStyle=band;c.lineWidth=3.5;c.stroke(path);
+    path.lineTo(gx+gw,zero);path.lineTo(gx+gw*(depth-values.length)/(depth-1),zero);
+    c.globalAlpha=.20;c.fillStyle=band;c.fill(path);c.restore();
+  }
+  text('−60 s',gx,gy+gh+23,18,muted);
+  text(seconds?(parked(s)?'End':'Now'):'0 s',gx+gw,gy+gh+23,18,muted,'right');
+  const avg=consumption(m);
+  const rows=[
+    ['Distance',m.km>=1?m.km.toFixed(2)+' km':Math.round(m.km*1000)+' m',ink],
+    ['Drawn',wattHours(m.used),used],
+    ['Recovered',wattHours(m.recovered),recovered],
+    ['Net per 100 km',avg===null?'—':avg.toFixed(1)+' kWh',ink]
+  ];
+  rows.forEach(([label,value,col],i)=>{
+    const xx=x+(i%2)*(w+24)/2,yy=y+h-117+(i>1?72:0);
+    text(label,xx,yy,21,muted,'left',550);
+    text(value,xx,yy+36,30,col,'left',600,(w-26)/2);
   });
-  action(p,s.charging?'scenario:PARKED':'scenario:CHARGING',
-    s.charging?'Disconnect':'Simulate charge from '+demo.SCENARIOS.CHARGING.soc+'%',
-    s.charging?'unplug':'plug',x,actionY,col,rowH,true);
+}
+
+function cutaway(p,x,y,w,h){
+  const {c,s,portrait:m,monitor,rect,text,icon,area}=p;
+  const light='#eff7ff',grey='#b7c9da',live=s.charging&&s.chargePower>0;
+  const tone=live||s.power<0?'#70e4be':'#9fd8fe';
+  const status=s.charging?(live?'DC charging':'Limit reached'):parked(s)?'Parked':s.power<0?'Regenerating':s.speed<.1?'Stopped':'Driving';
+  const label=s.powerDetail?'Show body':'View pack';
+  const power=s.charging?s.chargePower:s.power;
+  c.save();
+  c.beginPath();c.roundRect(x,y,w,h,17);c.clip();
+  rect(x,y,w,h,'#07101c');
+  const viewWidth=m?Math.min(535,w):w;
+  const vy=y+(h-viewWidth/2)/2+4;
+  if(monitor)c.drawImage(monitor,x+(w-viewWidth)/2,vy,viewWidth,viewWidth/2);
+  const sheen=c.createLinearGradient(0,y,0,y+h);
+  sheen.addColorStop(0,'#8fb4ce1c');sheen.addColorStop(.39,'#7795ae03');sheen.addColorStop(.74,'#7795ae00');sheen.addColorStop(1,'#162e4255');
+  rect(x,y,w,h,sheen);
+  const headline=y+(m?32:42);
+  text(Math.round(s.soc)+'%',x+22,headline,m?43:52,light,'left',600,164);
+  text(s.range+' km',x+(m?138:156),headline+4,25,grey,'left',550);
+  icon('auto-'+(s.powerDetail?'car-front':'battery'),x+w-155,headline,29,tone);
+  text(label,x+w-22,headline,22,tone,'right',600,111);
+  const barWidth=w-48,by=y+(m?63:83);
+  rect(x+24,by,barWidth,5,'#ffffff28',3);
+  rect(x+24,by,barWidth*s.soc/100,5,tone,3);
+  rect(x+22+barWidth*s.chargeTarget/100,by-5,4,15,light,2);
+  const fy=y+h-(m?32:39);
+  icon('auto-'+(s.charging?'charge':s.power<0?'regen':'power'),x+36,fy,32,tone);
+  text(status,x+63,fy,24,grey,'left',600,184);
+  text((power>0&&!s.charging?'+':'')+power+' kW',x+w-22,fy,33,tone,'right',600,177);
   c.restore();
+  stroke(c,x+.8,y+.8,w-1.6,h-1.6,17,'#c2e3ff24',1.6);
+  area('powerDetail',label+' or drag to rotate',x,y,w,h,undefined,'orbit',s.powerDetail);
+}
+
+export function drawEnergy(p){
+  const {s,x,y,w,h,portrait:m,rect,text,ink,bg,muted,accent,area,chip}=p;
+  const activeTrip=s.energyView==='trip';
+  const col=m?w:Math.round(w*.5),hh=m?333:h-84;
+  cutaway(p,x,y,col,hh);
+  const dx=m?x:x+col+39,dy=m?y+hh+14:y,dw=w-(dx-x);
+  const tabH=m?58:62,top=dy+tabH+20;
+  const foot=y+h-(m?66:0);
+  rect(dx,dy,dw,tabH,chip+'bf',12);
+  for(const [i,id] of ['charge','trip'].entries()){
+    const rx=dx+i*dw/2,on=s.energyView===id;
+    if(on)rect(rx+4,dy+4,dw/2-8,tabH-8,accent+'29',9);
+    const label=i?'Trip':'Charging';
+    text(label,rx+dw/4,dy+tabH/2,24,on?accent:muted,'center',600);
+    area('energyView:'+id,label,rx,dy,dw/2,tabH,undefined,'button',on);
+  }
+  if(activeTrip)trip(p,dx,top,dw,foot-top-(m?14:1));
+  else{
+    const row=m?59:70,py=foot-row-(m?12:0);
+    const ry=py-(m?42:57),ly=ry-(m?42:59);
+    chargeProfile(p,dx,top+(m?0:4),dw,ly-top-(m?69:96));
+    const desc=s.charging?wattHours(s.chargedKwh)+' added · '+s.chargeMinutes+' min':'Concept  ·  '+demo.PACK+' kWh  ·  '+Math.round(s.chargeTarget*5)+' km at limit';
+    text(desc,dx,m?ly-43:ly-49,m?23:22,muted,'left',550,dw);
+    text('Charge limit',dx,ly,26,ink,'left',600);
+    text(s.chargeTarget+'%',dx+dw,ly,31,accent,'right',600);
+    const fraction=(s.chargeTarget-50)/50;
+    const bx=dx+11,len=dw-22;
+    rect(bx,ry-3,len,6,muted+'42',3);
+    if(fraction>0)rect(bx,ry-3,len*fraction,6,accent,3);
+    for(let i=0;i<=10;i++)dot(p.c,bx+i*len/10,ry,1.8,i<=fraction*10?bg:muted);
+    dot(p.c,bx+len*fraction,ry,18,accent+'30');
+    dot(p.c,bx+len*fraction,ry,12,accent);dot(p.c,bx+len*fraction,ry,4,bg);
+    area('limit','Charge limit',bx,ry-32,len,64,fraction,'range');
+    const cell=(dw-30)/4;
+    limits.forEach((n,i)=>{
+      const px=dx+i*(cell+10),on=s.chargeTarget===n;
+      wash(p,px,py,cell,row,on);
+      text(n+'%',px+cell/2,py+row/2,25,on?accent:ink,'center',600);
+      area('limitPreset:'+n,'Set limit to '+n+'%',px,py,cell,row,undefined,'button',on);
+    });
+  }
+  const stop=s.charging||!parked(s),play=!stop&&activeTrip;
+  const id=stop?'PARKED':play?'ARRIVING':'CHARGING';
+  const title=s.charging?'Disconnect':stop?'Park':play?'Start drive':'Simulate charge from '+demo.SCENARIOS.CHARGING.soc+'%';
+  action(p,'scenario:'+id,title,s.charging?'unplug':stop?'park':play?'road':'plug',x,y+h-(m?62:68),col,m?62:68,true);
 }

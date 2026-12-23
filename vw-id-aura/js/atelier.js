@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createLens } from './lens.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createPavilion, createSky } from './pavilion.js?v=gt6-1212';
-import { createFloor } from './gallery-floor.js?v=gt4k1';
+import { createFloor } from './gallery-floor.js';
 
 const SCENES=[
   {
@@ -181,6 +181,45 @@ export function createAtelier(container,quality) {
     if(active===on)return;
     active=on;lighting();
   }
+  // Road lighting adds lamps and removes the studio softbox. Prepare its
+  // program variants during idle time, before the first drive. A read-only
+  // compilation scene keeps the live light rig and door hierarchy intact.
+  function prepareRoad(road){
+    if(quality.capture||!renderer.extensions.has('KHR_parallel_shader_compile'))return;
+    const idle=window.requestIdleCallback?.bind(window)??(fn=>setTimeout(fn,120));
+    async function warm(mirror){
+      if(!active||document.hidden||renderer.getContext().isContextLost())return;
+      const pass=new THREE.Scene();
+      pass.environment=scene.environment;pass.fog=scene.fog;
+      pass.children=scene.children.filter(o=>o!==showroom&&o!==broad&&o!==road);
+      for(const part of road.children){
+        if(part.isSpotLight){
+          const beam=part.clone();
+          beam.castShadow=part===road.children.find(o=>o.isSpotLight)&&quality.tier!=='LOW'&&sceneIndex!==1;
+          pass.add(beam);
+        }else pass.children.push(part);
+      }
+      // The rear-view camera uses a linear render target. Its fragment
+      // programs differ from the tone-mapped driver's view.
+      const previous=renderer.getRenderTarget();
+      const target=mirror?new THREE.WebGLRenderTarget(1,1):null;
+      let compiled;
+      try{
+        if(target)renderer.setRenderTarget(target);
+        compiled=renderer.compileAsync(pass,camera);
+      }finally{
+        if(target){renderer.setRenderTarget(previous);target.dispose();}
+      }
+      await compiled;
+    }
+    const prepare=async mirror=>{
+      try{
+        await warm(mirror);
+        if(!mirror&&active)idle(()=>prepare(true));
+      }catch(error){console.warn('Road preview unavailable',error);}
+    };
+    idle(()=>prepare(false));
+  }
   function getRenderSize(){
     const {drawingBufferWidth:width,drawingBufferHeight:height}=renderer.getContext();
     // Native output uses no intermediate colour target.
@@ -217,7 +256,7 @@ export function createAtelier(container,quality) {
     lens();
   }
   return {
-    scene,camera,controls,renderer,resize,setScene,setHeading,SCENES,setShowroomActive,render,getRenderSize,
+    scene,camera,controls,renderer,resize,setScene,setHeading,SCENES,setShowroomActive,prepareRoad,render,getRenderSize,
     ready:floor.ready,getScene:()=>sceneIndex,
     setIntro(on){showroom.userData.intro=on;}
   };

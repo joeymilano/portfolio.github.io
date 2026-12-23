@@ -1,6 +1,7 @@
 import {parked,modes} from './controls.js';
 import {widgets} from './panorama.js';
-import {finishes,modeFinishes} from './skin.js';
+import {finishes,profile,wallpapers} from './skin.js';
+import {drawInstruments} from './horizon.js';
 import {cropArt,plate,albumArt} from './art.js';
 const names={drive:'Drive',gt:'GT',energy:'Energy',pure:'Pure'};
 const pct=n=>Math.round(100*n)+'%';
@@ -54,7 +55,7 @@ function tools(p){
   return {panel,mist,label,ring,pill,speedline,accent};
 }
 function miniWidget(p,id,x,y,w,h,glow){
-  const {c,s,audio,text,icon,rect,arrow}=p;
+  const {c,s,audio,text,icon,arrow}=p;
   const cx=x+w*.5,cy=y+h*.46;
   const {ring,speedline}=tools(p);
   const [hour,minute]=(s.clock||'00:00').split(':').map(Number);
@@ -152,20 +153,19 @@ export function drawPanorama(p){
   }
 }
 // The same finish can be used independently of a drive mode in Display.
-function photograph(p,id,key,title,x,y,w,h,active,sub=''){
-  const {c,rect,text,area,icon,accent}=p;
+function photograph(p,id,key,title,x,y,w,h,active){
+  const {c,rect,text,area,icon}=p;
   c.save();c.beginPath();c.roundRect(x,y,w,h,6);c.clip();
   rect(x,y,w,h,'#15293e');
-  c.filter='grayscale(90%)';
+  c.filter='saturate(.76)';
   cropArt(c,plate(key),x,y,w,h,0,key==='jade'?.37:.56);
   c.filter='none';
   const shade=c.createLinearGradient(x,y,x,y+h);
   shade.addColorStop(0,active?'#12365e1f':'#0c193672');shade.addColorStop(1,'#060d1afa');
   rect(x,y,w,h,shade);
-  if(active)rect(x,y,7,h,'#58bdff');
-  const left=x+(sub?23:16);
-  if(sub)text(sub,left,y+h-36,20,'#bed5ed','left',520,w-38);
-  text(title,left,y+h-(sub?78:33),sub?35:25,ink,'left',560,w-28);
+  const tint=finishes[key].glow;
+  if(active)rect(x,y+h-4,w,4,tint);
+  text(title,x+w*.5,y+h-33,p.portrait?22:26,ink,'center',560,w-12);
   if(active)icon('check',x+w-34,y+29,32,ink);
   c.restore();
   area(id,title,x,y,w,h,undefined,'button',active);
@@ -178,8 +178,8 @@ export function drawSettings(p){
     p.area('app:clock','Preview wallpaper',x,y-3,211,63);
   }
   btn('finish:auto','Follow drive mode',x+w-232,y,232,54,'',s.finish==='auto','Follow mode');
-  const gap=12,step=(w+gap)/4,sy=y+71,sh=m?140:131;
-  for(const [i,key] of ['orchid','dune','jade','ember'].entries()){
+  const gap=m?8:12,step=(w+gap)/wallpapers.length,sy=y+71,sh=m?140:131;
+  for(const [i,key] of wallpapers.entries()){
     photograph(p,'finish:'+key,key,finishes[key].name,x+step*i,sy,step-gap,sh,theme.id===key);
   }
   const line=sy+sh+(m?26:22),col=m?w:(w-48)/2,rx=m?x:x+col+48,ry=m?line+155:line;
@@ -194,14 +194,32 @@ export function drawSettings(p){
   btn('pin','Pin navigation',x+cw+14,by,cw,64,'',s.pinned,s.pinned?'Route pinned':'Pin route');
   group('mode',modes,modes.map(k=>names[k]),x,by+(m?108:80),w,s.mode,64);
 }
+function modeWindow(p,id,x,y,w,h){
+  const {s,c,rect,text,icon,area,portrait:m}=p;
+  const active=s.mode===id;
+  const {glow,tint}=profile(id);
+  const g=c.createLinearGradient(x,y,x+w*.28,y+h);
+  g.addColorStop(0,'#010407');g.addColorStop(.51,'#080c12');
+  g.addColorStop(1,tint);
+  rect(x,y,w,h,g,15);
+  c.strokeStyle=active?glow:'#9da9be3d';c.lineWidth=active?2.6:1.4;c.stroke();
+  const inset=m?20:10;
+  drawInstruments(c,{...s,mode:id},x+inset,y+(m?4:17),w-2*inset);
+  const title=y+h-(m?48:68);
+  text(names[id],x+20,title,m?28:34,active?glow:ink,'left',600);
+  if(active)icon('check',x+w-34,title,31,glow);
+  const detail={pure:'Essentials',drive:'Route & assistance',energy:'Power & recovery',gt:'Twin dials'}[id];
+  text(detail,x+20,y+h-(m?20:28),m?19:21,'#c2cedb','left',500,w-32);
+  area('mode:'+id,names[id],x,y,w,h,undefined,'button',active);
+}
 export function drawQuick(p){
   const {W,s,rect,text,icon,area,slider,portrait:m,ink,bg,muted,chip}=p;
   const {accent,pill}=tools(p);
   const x=m?22:142,w=W-x-(m?22:91),y=m?95:98;
   const cell=(w+15)/(m?2:4),h=m?149:205;
   for(const [n,id] of modes.entries()){
-    const xx=x+n%(m?2:4)*cell,yy=y+Math.floor(n/(m?2:4))*(h+14),key=modeFinishes[id];
-    photograph(p,'mode:'+id,key,names[id],xx,yy,cell-15,h,id===s.mode,({pure:'Minimal display',drive:'Everyday',energy:'Range & efficiency',gt:'Power & torque'})[id]);
+    const xx=x+n%(m?2:4)*cell,yy=y+Math.floor(n/(m?2:4))*(h+14);
+    modeWindow(p,id,xx,yy,cell-15,h);
   }
   const r=y+(m?337:236);
   const ww=m?w:(w-26)/2;

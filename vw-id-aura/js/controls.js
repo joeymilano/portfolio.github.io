@@ -12,7 +12,7 @@ export const doors=['FL','FR','RL','RR'];
 export const zones=['dash','doors','console','foot'];
 export const colours=['#84e7fc','#86a8ff','#b8a1ff','#f098ba','#ffb376','#f9eacc','#87ebc5'];
 export const presets=['Glacier','Atlantic','Iris','Rose','Ember','Pearl','Jade'];
-export const paints={'#075078':'Ion blue','#bb6a42':'Fired copper','#232931':'Carbon','#a1b4be':'Glacier silver','#772733':'Garnet'};
+export const paints={'#b69473':'Sandstone','#075078':'Ion blue','#bb6a42':'Fired copper','#232931':'Carbon','#a1b4be':'Glacier silver','#772733':'Garnet'};
 // Hold luminance high enough for the perforated diffuser as the hue changes.
 export function lampColour(t){
   const h=t*359/60;
@@ -36,11 +36,19 @@ export function initCabin(s,storage) {
   Object.assign(s,{app:'home',pinned:true,doors:Object.fromEntries(doors.map(id=>[id,false])),
     zone:'all',lamps,lighting:true,reactive:false,brightness:1,theme:'auto',environment:0,
     lastApp:'home',conditioning:true,mapList:'',selectedPOI:null,climatePulse:null,personal:null,startedAt:0});
+  Object.assign(s,{mirrorMode:'glass',mirrorAim:{left:[0,0],right:[0,0]},antiGlare:true});
+  Object.assign(s,{energyView:'charge',powerDetail:false,powerAngle:0});
   initPanorama(s);s.finish='auto';s.albumLight=false;s.pins=['light','quick','energy'];s.editPin=-1;s.assistNear=false;
   lightByMode(s,colours,zones);
   try {
     const p=JSON.parse(storage?.getItem(storageKey));
     if(p){
+      if(['glass','camera'].includes(p.mirrorMode))s.mirrorMode=p.mirrorMode;
+      if(typeof p.antiGlare==='boolean')s.antiGlare=p.antiGlare;
+      for(const side of ['left','right']){
+        const aim=p.mirrorAim?.[side];
+        if(Array.isArray(aim)&&aim.length===2&&aim.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))s.mirrorAim[side]=aim;
+      }
       if(Object.hasOwn(finishes,p.finish))s.finish=p.finish;
       if(validPins(p.pins))s.pins=p.pins;
       if(validSlots(p.slots))s.slots=p.slots;
@@ -66,7 +74,7 @@ export function createControls({demo,audio,storage,notify,navigate,scenario,getM
     const {theme,mode,brightness,pinned,personal,slots,hud,hudHeight,deck}=s;
     // The temporary album palette must not replace the saved lighting policy.
     const {lighting,linkMode}=s.albumLight&&memory?memory:s;
-    try{storage?.setItem(storageKey,JSON.stringify({finish:s.finish,pins:s.pins,theme,mode,brightness,pinned,lighting,slots,linkMode,hud,hudHeight,deck,lamps:personal}));return !!storage;}
+    try{storage?.setItem(storageKey,JSON.stringify({mirrorMode:s.mirrorMode,mirrorAim:s.mirrorAim,antiGlare:s.antiGlare,finish:s.finish,pins:s.pins,theme,mode,brightness,pinned,lighting,slots,linkMode,hud,hudHeight,deck,lamps:personal}));return !!storage;}
     catch{return false;}
   }
   let memory,painted=-1;
@@ -93,6 +101,18 @@ export function createControls({demo,audio,storage,notify,navigate,scenario,getM
       audio.action(a,b);
     }else if(a==='eq'){
       audio.adjust(b,v);
+    }else if(a==='mirrorMode'&&['glass','camera'].includes(b)){
+      s.mirrorMode=b;persist();
+    }else if(a==='rearView'&&b==='center'){
+      s.mirrorMode=s.mirrorMode==='glass'?'camera':'glass';persist();
+    }else if(a==='antiGlare'){
+      s.antiGlare=!s.antiGlare;persist();
+    }else if(a==='aim'&&['left','right'].includes(b)){
+      if(!parked(s))return;
+      if(v)s.mirrorAim[b]=[clamp(v[0],-1,1),clamp(v[1],-1,1)];
+      else persist();
+    }else if(a==='resetAim'&&['left','right'].includes(b)){
+      s.mirrorAim[b]=[0,0];persist();
     }else if(a==='finish'&&(b==='auto'||Object.hasOwn(finishes,b))){
       s.finish=b;s.modeAt=s.time;persist();
     }else if(['pick','slot','put','remove','resetSlots','undo'].includes(a)){
@@ -132,10 +152,15 @@ export function createControls({demo,audio,storage,notify,navigate,scenario,getM
       if(i>=0)s.pins[i]=s.pins[s.editPin];
       s.pins[s.editPin]=b;
       s.editPin=(s.editPin+1)%3;persist();
+    }else if(a==='energyView'&&['charge','trip'].includes(b)){
+      s.energyView=b;
+    }else if(a==='powerDetail'){
+      s.powerDetail=!s.powerDetail;s.powerAngle=0;
     }else if(a==='assistZoom'){s.assistNear=!s.assistNear;
     }else if(a==='app'){
       s.selected=null;s.editPin=-1;
       if(b==='clock'&&!parked(s))return;
+      if(b==='energy'&&s.app!=='energy')s.energyView=parked(s)?'charge':'trip';
       if(b==='albums'||b==='sound'){
         const target=b==='albums'?'covers':'eq';
         audio.action('library','all');
@@ -181,13 +206,13 @@ export function createControls({demo,audio,storage,notify,navigate,scenario,getM
       result?.then(ok=>{if(ok===false)notify('Audio unavailable. Try another track.');});
     }else if(a==='seek')audio.seek(v);
     else if(a==='volume')audio.volume=v;
-    else if(a==='volumeUp'||a==='volumeDown'){audio.volume+=a==='volumeUp'?.05:-.05;notify('Volume  '+Math.round(audio.volume*100)+'%');}
+    else if(a==='volumeUp'||a==='volumeDown')audio.volume+=a==='volumeUp' ? .05 : -.05;
     else if(a.startsWith('door-')){
       if(!parked(s)){notify('Park first to open the doors.');return;}
       const id=a.slice(-2);s.doors[id]=!s.doors[id];
-    }else if(a==='closeAll')doors.forEach(id=>s.doors[id]=false);
+    }else if(a==='closeAll'){doors.forEach(id=>s.doors[id]=false);}
     else if(a==='lights')s.lights=!s.lights;
-    else if(a==='paint')s.paint=b;
+    else if(a==='paint'&&Object.hasOwn(paints,b)){s.paint=b;s.paintChosen=true;}
     else if(a==='environment'){s.environment=Number(b);}
     else if(a==='sync'){s.sync=!s.sync;if(s.sync)s.passengerTemp=s.driverTemp;}
     else if(a==='fan')s.fan=b?Number(b):(s.fan+1)%6;

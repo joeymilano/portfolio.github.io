@@ -9,7 +9,15 @@ export function createAudio(){
   let bands=presets.Studio.slice(),pan=0,layout='list';
   let index=3,repeat=false,shuffle=false,tone='Studio',liked=[],onlyLikes=false;
   let order=records.map((_,i)=>i),generation=0,transition=0;
-  audio.volume=.22;
+  // Some mobile engines keep media.volume at 1. The audio graph supplies
+  // the level there and EQ headroom everywhere, never amplifying the input.
+  let level=.22,softwareLevel=false;
+  function setLevel(v){
+    level=Math.max(0,Math.min(1,v));
+    try{audio.volume=level;}catch{/* Hardware volume is read-only. */}
+    softwareLevel=Math.abs(audio.volume-level)>.001;
+    if(gain)equalize();
+  }
   try{
     if(!new URLSearchParams(location.search).has('capture'))storage=localStorage;
     const old=JSON.parse(storage?.getItem(key)||'{}');
@@ -20,12 +28,13 @@ export function createAudio(){
     }
     if(Number.isFinite(old.pan)&&Math.abs(old.pan)<=1)pan=old.pan;
     if(Array.isArray(old.liked))liked=records.map((_,i)=>i).filter(i=>old.liked.includes(i));
-    if(Number.isFinite(old.volume))audio.volume=Math.max(0,Math.min(1,old.volume));
+    if(Number.isFinite(old.volume))level=Math.max(0,Math.min(1,old.volume));
     repeat=old.repeat===true;shuffle=old.shuffle===true;
   }catch{}
+  setLevel(level);
   const emit=()=>apiListeners.forEach(fn=>fn());
   function save(){
-    try{storage?.setItem(key,JSON.stringify({index,repeat,shuffle,tone,bands,pan,liked,volume:audio.volume}));}catch{}
+    try{storage?.setItem(key,JSON.stringify({index,repeat,shuffle,tone,bands,pan,liked,volume:level}));}catch{}
   }
   function setOrder(){
     order=records.map((_,i)=>i);
@@ -45,10 +54,12 @@ export function createAudio(){
         artwork:[{src:new URL('assets/mood/'+item.art+'.jpg',document.baseURI).href,type:'image/jpeg'}]});
     }
   }
-  function equalize(){
+  function equalize(initial=false){
     if(!filters)return;
     filters.forEach((f,i)=>f.gain.setTargetAtTime(bands[i],ctx.currentTime,.045));
-    gain.gain.setTargetAtTime(10**(-Math.max(0,...bands)/20),ctx.currentTime,.045);
+    const output=(softwareLevel?level:1)*10**(-Math.max(0,...bands)/20);
+    if(initial)gain.gain.value=output;
+    else gain.gain.setTargetAtTime(output,ctx.currentTime,.025);
     balance?.pan.setTargetAtTime(pan,ctx.currentTime,.045);
   }
   function connectGraph(){
@@ -61,7 +72,7 @@ export function createAudio(){
       const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;return f;
     });
     gain=ctx.createGain();
-    balance=ctx.createStereoPanner?.();equalize();
+    balance=ctx.createStereoPanner?.();equalize(true);
     filters.reduce((a,b)=>a.connect(b),input).connect(gain).connect(analyser);
     if(balance)analyser.connect(balance).connect(ctx.destination);
     else analyser.connect(ctx.destination);
@@ -130,7 +141,7 @@ export function createAudio(){
     currentName:()=>records[index].title,currentArtist:()=>records[index].artist,
     get record(){return records[index];},get tracks(){return records.map(t=>t.title);},get index(){return index;},
     get playing(){return !audio.paused;},get error(){return !!audio.error;},
-    get volume(){return audio.volume;},set volume(v){audio.volume=Math.max(0,Math.min(1,v));audio.muted=false;save();},
+    get volume(){return level;},set volume(v){if(!Number.isFinite(v))return;setLevel(v);audio.muted=false;save();emit();},
     get muted(){return audio.muted;},get progress(){return audio.duration?audio.currentTime/audio.duration:0;},
     get duration(){return audio.duration||0;},get elapsed(){return audio.currentTime;},
     get repeat(){return repeat;},get shuffle(){return shuffle;},get tone(){return tone;},

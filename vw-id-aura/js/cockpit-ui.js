@@ -28,10 +28,12 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
     command(id,v);invalidate();
   }
   function setTargets(list){
-    const next=list.map(r=>[r.id,r.label,r.x,r.y].join('|')).join(',');
+    const next=list.map(r=>[r.id,r.x,r.y,r.w,r.h,r.kind].join('|')).join(',');
     if(signature!==next){
       signature=next;
-      const focused=targets.contains(document.activeElement)?document.activeElement.dataset.id:null;
+      const active=document.activeElement;
+      const focused=targets.contains(active)?active.dataset.id:null;
+      const ordinal=focused?[...targets.children].filter(el=>el.dataset.id===focused).indexOf(active):0;
       const els=list.map(r=>{
         const range=r.kind==='range';
         const el=document.createElement(range?'input':'button');
@@ -51,12 +53,20 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
         return el;
       });
       targets.replaceChildren(...els);
-      if(focused)els.find(el=>el.dataset.id===focused)?.focus({preventScroll:true});
+      if(focused){
+        const matches=els.filter(el=>el.dataset.id===focused);
+        (matches[ordinal]||matches[0])?.focus({preventScroll:true});
+      }
     }
     list.forEach((r,i)=>{
       const el=targets.children[i];
       if(r.kind==='range'){el.value=Math.round(r.value*Number(el.max));el.setAttribute('aria-valuetext',r.id==='limit'?s.chargeTarget+'%':r.id.startsWith('temperature:')?(16+r.value*12).toFixed(1)+' degrees Celsius':r.id==='hue'?el.value+'°':r.id==='eq:pan'?(el.value==50?'Centred':Math.abs(el.value*2-100)+'% '+(el.value>50?'right':'left')):r.id.startsWith('eq:')?(el.value-6)+' dB':el.value+'%');}
+      if(el.getAttribute('aria-label')!==r.label){
+        el.setAttribute('aria-label',r.label);
+        if(el.title)el.title=r.label;
+      }
       if(r.active!=null)el.setAttribute('aria-pressed',r.active);
+      else el.removeAttribute('aria-pressed');
     });
   }
   function slotAt(p,full){
@@ -73,7 +83,7 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
     tickPanorama(s);
     const telemetry=[s.pedestrian,Math.round(s.speed),s.nextTurnMeters,s.assistPhase,s.focusSlot,s.mode].join('/');
     const immediate=force||lastTelemetry!==telemetry;
-    const animate=!s.reducedMotion&&(s.app==='climate'&&s.fan||['home','audio'].includes(s.app)&&audio.playing||s.app==='light'||s.app==='assist');
+    const animate=!s.reducedMotion&&(s.app==='climate'&&s.fan||['home','audio'].includes(s.app)&&audio.playing||s.app==='light'||s.app==='energy'&&(s.charging||s.speed||s.powerDetail)||s.app==='assist');
     if(!immediate&&!dirty&&acc<(animate ? .04 : .095)&&s.time-Math.max(s.appAt,s.deckAt,s.focusTime,s.slotFlash?.time??-1)>.65)return;
     if(!immediate&&acc<.032)return;
     lastTelemetry=telemetry;
@@ -82,7 +92,7 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
     const glassPreview=gesture?.moved&&gesture.key&&parked(s)?slotAt(gesture.last,gesture.full):-1;
     const updated=paintHorizon(canvases,gesture?.moved&&gesture.key?
       {...s,draggingWidget:true,focusSlot:glassPreview,focusPage:0}:s,audio,demo);
-    const monitor=s.app==='car'&&s.view!=='showroom'?preview.snapshot():s.app==='light'&&s.view!=='showroom'?preview.cabin():s.app==='assist'&&s.view!=='showroom'?preview.assist():null;
+    const monitor=s.app==='climate'&&s.view!=='showroom'?preview.seats():s.app==='energy'&&s.view!=='showroom'?preview.power():s.app==='car'&&s.view!=='showroom'?preview.snapshot():s.app==='light'&&s.view!=='showroom'?preview.cabin():s.app==='assist'&&s.view!=='showroom'?preview.assist():null;
     const drag=gesture?.moved&&gesture.hit?.kind==='pin'?gesture.last:null;
     const dragWidget=gesture?.moved&&gesture.key?{key:gesture.key,index:slotAt(gesture.last,gesture.full),
       u:gesture.last.panel==='ribbon' ? .5 : gesture.last.u,v:gesture.last.panel==='ribbon'?0:gesture.last.v}:null;
@@ -103,7 +113,7 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
     $('#cluster-text').textContent=Math.round(s.speed)+' km/h · '+s.assist+' · '+s.roadName+' '+s.nextTurnMeters+' m';
     $('#velocity').textContent=Math.round(s.speed);
     $('#assist-state').textContent=s.assist;
-    $('#assist-detail').textContent=s.pedestrian?'Crosswalk  ·  '+Math.round(s.crossingDistance)+' m':s.leadGap!=null?'Lead vehicle  ·  '+s.leadGap+' m':s.charging?'Connected  ·  '+Math.round(s.soc)+'%':s.routeComplete?'Autostadt':'Driver assistance simulation';
+    $('#assist-detail').textContent=s.pedestrian?'Crosswalk  ·  '+s.crossingDistance.toFixed(1)+' m':s.leadGap!=null?'Lead vehicle  ·  '+s.leadGap+' m':s.charging?'Connected  ·  '+Math.round(s.soc)+'%':s.routeComplete?'Autostadt':'Driver assistance simulation';
     document.body.dataset.warn=String(s.pedestrian);
     const drive=$('#drive'),start=parked(s)&&!s.charging;
     const label=s.charging?'Disconnect':start?(s.routeComplete?'Replay':'Start drive'):'Park';
@@ -114,7 +124,7 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
       const r=targets.getBoundingClientRect();
       return {panel:'console',u:(e.clientX-r.left)/r.width,v:(e.clientY-r.top)/r.height};
     }
-    return vehicle.pick(scene.camera,e.clientX,e.clientY);
+    return vehicle.pick(scene.camera,e.clientX,e.clientY,s.view==='cluster');
   }
   function pointer(el,full){
     let repeating,turns=0,lastWheel=0,lastSeat;
@@ -158,7 +168,12 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
         e.preventDefault();e.stopImmediatePropagation();el.setPointerCapture(e.pointerId);
       }
       if(!full&&s.view==='cluster'&&p.action){
-        if(p.action.endsWith('-roll')){
+        if(p.action.startsWith('rearView:')&&p.action!=='rearView:center'&&parked(s)){
+          const side=p.action.split(':')[1];
+          gesture.mirror={side,start:s.mirrorAim[side]};
+        }else if(p.action==='volumeDial'){
+          gesture.dial=audio.volume;
+        }else if(p.action.endsWith('-roll')){
           gesture.seat=p.action.split('-')[0];gesture.detent=e.clientY;
         }else if(/^(driver|passenger)-(up|down)$/.test(p.action)){
           gesture.spring=true;pressKey(p.action);
@@ -175,6 +190,21 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
       const {hit,id}=gesture;
       if(e.pointerId!==id)return;
       if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>6)gesture.moved=true;
+      if(gesture.mirror&&gesture.moved){
+        const {side,start}=gesture.mirror;
+        const span=Math.max(90,Math.min(innerWidth*.22,innerHeight*.27));
+        activate('aim:'+side,[start[0]+(e.clientX-gesture.x)/span,start[1]+(gesture.y-e.clientY)/span]);
+        return;
+      }
+      if(gesture.dial!=null){
+        if(!gesture.moved)return;
+        const dx=e.clientX-gesture.x,dy=gesture.y-e.clientY;
+        gesture.direction??=Math.abs(dx)>Math.abs(dy)?'across':'up';
+        const delta=gesture.direction==='across'?dx:dy;
+        const value=Math.max(0,Math.min(1,gesture.dial+Math.round(delta/4)*.02));
+        if(Math.abs(value-audio.volume)>.001||audio.muted)activate('volume',value);
+        return;
+      }
       if(gesture.spring){
         if(gesture.moved)releaseKey();
         return;
@@ -196,13 +226,24 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
       if(!hit)return;
       if(p?.panel!=='console')return;
       if(hit.kind==='range')activate(hit.id,Math.max(0,Math.min(1,(p.u-hit.x)/hit.w)));
-      if(hit.kind==='orbit'&&gesture.moved)preview.rotate((p.u-gesture.last.u)/hit.w);
+      if(hit.kind==='orbit'&&gesture.moved){
+        const step=(p.u-gesture.last.u)/hit.w;
+        if(hit.id==='powerDetail')s.powerAngle=Math.max(-1.45,Math.min(1.2,s.powerAngle-step*3.5));
+        else preview.rotate(step);
+      }
       if(hit.kind==='map'&&gesture.p.v>=.092&&gesture.moved)map?.pan((p.u-gesture.last.u)/hit.w,(p.v-gesture.last.v)/hit.h);
       gesture.last=p;invalidate();
     }
     function up(e){
       if(!gesture||gesture.id!==e.pointerId)return;
       const {hit,p,moved,at,key,deck,card}=gesture,end=locate(e,full),held=performance.now()-at>500;
+      if(gesture.dial!=null){
+        if(!moved)activate('mute');
+        cancel();return;
+      }
+      if(gesture.mirror&&gesture.moved){
+        activate('aim:'+gesture.mirror.side);cancel();return;
+      }
       if(gesture.seat||gesture.spring){
         if(gesture.seat&&!moved)turn(gesture.seat,p.direction);
         cancel();return;
@@ -210,9 +251,8 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
       gesture=null;invalidate();
       if(!moved){
         if(p.action){
-          const action=wheelCommand(s,p.action,held);
-          if(action!==p.action)vehicle.press(p.action,s.time);
-          activate(action);
+          vehicle.press(p.action,s.time,p.bridge);
+          activate(p.bridge?p.action:wheelCommand(s,p.action,held));
         }else if(p.panel==='ribbon'){
           const fields=overview(s,audio);
           const key=fields?.[p.u<.5?0:1];
@@ -225,7 +265,11 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
         }else if(p.panel==='cluster')activate('app:quick');
         else if(card&&held&&parked(s)){
           activate('app:panorama');activate('pick:'+card);
-        }else if(hit?.kind==='orbit'){preview.rotate(.195);invalidate();}
+        }else if(hit?.kind==='orbit'){
+          if(hit.id==='powerDetail')activate('powerDetail');
+          else preview.rotate(.195);
+          invalidate();
+        }
         else if(hit?.kind==='pin')activate('pin');
         else if(hit?.kind==='map'){
           const i=map?.pick?.((p.u-hit.x)/hit.w,(p.v-hit.y)/hit.h)??-1;
@@ -258,6 +302,16 @@ export function createCockpitUI({s,demo,audio,quality,command,notify,vehicle,sce
     el.addEventListener('pointerleave',()=>{hover='';invalidate();});
     el.addEventListener('wheel',e=>{
       const p=locate(e,full);
+      if(!full&&s.view==='cluster'&&p?.action==='volumeDial'){
+        e.preventDefault();e.stopImmediatePropagation();
+        const t=performance.now(),delta=-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1);
+        if(t-lastWheel>200||lastSeat!=='volume'||Math.sign(turns)!==Math.sign(delta))turns=0;
+        lastSeat='volume';lastWheel=t;
+        turns+=Math.max(-72,Math.min(72,delta));
+        const n=Math.trunc(turns/36);
+        if(n){activate('volume',audio.volume+.02*n);turns-=36*n;}
+        return;
+      }
       if(!full&&s.view==='cluster'&&/^(driver|passenger)-(roll|up|down)$/.test(p?.action)){
         e.preventDefault();e.stopImmediatePropagation();
         const t=performance.now(),seat=p.action.split('-')[0];

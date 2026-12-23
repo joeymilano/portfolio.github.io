@@ -1,7 +1,7 @@
 // Deterministic shots. The only output is the native WebGL drawing buffer.
 // All views share the interactive meshes, controller, lighting and simulation.
 import * as THREE from 'three';
-import {layout} from './panorama.js';
+import {layout,lightByMode} from './panorama.js';
 import {zones,colours} from './controls.js';
 const v=a=>new THREE.Vector3(...a),ease=t=>t*t*(3-2*t);
 const smooth=(t,a,b)=>ease(Math.max(0,Math.min(1,(t-a)/(b-a))));
@@ -35,6 +35,7 @@ export function createStudio({s,demo,vehicle,scene,ui,advance,world,applyPose,po
       s.slotFlash={time:12.48,index:3};
     }
     for(const z of zones){s.lamps[z].colour=colours[0];s.lamps[z].level=z==='foot'?.5:.84;}
+    if(still&&s.bodyStyle==='touring')lightByMode(s,colours,zones);
     if(still?.angle!=null){
       const a=still.angle*Math.PI/180;
       orbit(a,1.42,7.6,[.18*Math.cos(a),.73,.18*Math.sin(a)],29);
@@ -44,7 +45,8 @@ export function createStudio({s,demo,vehicle,scene,ui,advance,world,applyPose,po
       p=v([-.153,1.059,-.047]);q=v([.56,.929,.112]);f=26;
     }else if(still?.camera){
       look=still.camera;env=still.environment??0;
-      view=['driver','center','detail','rearCabin','keys','rightKeys','skyline'].includes(look)?'cluster':'showroom';
+      view=['driver','center','detail','rearCabin','keys','rightKeys','skyline','craft','dial','mirror','leftMirror','rightMirror','seats','doorTrim','gauges'].includes(look)?'cluster':'showroom';
+      if(still.doors)for(const d of Object.keys(s.doors))s.doors[d]=true;
       if(still.lighting===false)s.lighting=false;
       if(still.app)s.app=still.app;
       if(still.colours)zones.forEach((z,i)=>s.lamps[z].colour=colours[still.colours[i]]);
@@ -96,7 +98,7 @@ export function createStudio({s,demo,vehicle,scene,ui,advance,world,applyPose,po
     }
     setWorld(name,env,view,at);
     s.time=3+t;s.startedAt=0;
-    s.mode=t>=10.24&&t<11.75?'gt':'drive'; s.modeAt=s.mode==='gt'?13.24:-9;s.ignition=t<1?1.5*smooth(t,.09,1):1.5;
+    s.mode=still?.mode||(t>=10.24&&t<11.75?'gt':'drive'); s.modeAt=s.mode==='gt'?13.24:-9;s.ignition=t<1?1.5*smooth(t,.09,1):1.5;
     if(look){
       const a=pose(look);p=a.p;q=a.q;f=a.fov;
       if(name==='ARRIVING'){

@@ -52,7 +52,7 @@
       ]
     }
   ],
-  "version": "gt6-20261214",
+  "version": "gt7-20261223",
   "forward": "+X",
   "length": 5.058,
   "width": 2.1,
@@ -234,5 +234,16 @@
     "FR",
     "RL",
     "RR"
-  ]
+  ],
+  "touring": {
+    "levels": {
+      "HIGH": "assets/models/aura/aura-tour-high.glb",
+      "MID": "assets/models/aura/aura-tour-drive.glb",
+      "LOW": "assets/models/aura/aura-tour-mobile.glb"
+    },
+    "length": 5.058,
+    "width": 2.1,
+    "widthWithMirrors": 2.374,
+    "height": 1.46
+  }
 }

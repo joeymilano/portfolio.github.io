@@ -1,5 +1,4 @@
-// A section diagram communicates the HVAC state. Its graphics are drawn in the
-// same screen coordinates as the other apps and are projected by the console.
+// A live front-seat view and zone controls share the same HVAC state.
 const TAU = Math.PI * 2;
 const vents = [
   ['face', 'Face', 'M-16 -7H2M-3 -12L2 -7L-3 -2M-16 5H1M-4 0L1 5L-4 10M15 -12C8 -14 6 -7 6 -2L4 3H8L9 9H15'],
@@ -22,81 +21,67 @@ function outline(c, x, y, w, h, r, colour, thickness = 1.4) {
   c.lineWidth = thickness; c.strokeStyle = colour; c.stroke();
 }
 
-function airflow({c, s, ink, muted, accent, chip, bg}, x, y, w, h) {
-  c.save();
-  const scale = Math.min(w / 432, h / 274);
-  c.translate(x + w / 2 - 216 * scale, y + h / 2 - 137 * scale);
-  c.scale(scale, scale);
-  const {vent, fan, conditioning} = s;
-  const t = s.reducedMotion ? 0 : s.time;
-  // Air distribution is independent of the refrigeration switch.
-  const air = conditioning ? accent : muted;
-  const glass = vent === 'defrost' && fan ? air : muted;
-  const glow = c.createRadialGradient(204,140,0,204,140,195);
-  glow.addColorStop(0, air + (fan ? '23' : '07'));
-  glow.addColorStop(1, air + '00');
-  c.fillStyle = glow; c.fillRect(0,0,432,274);
-  // The windshield, fascia, seat and occupant are drawn in side elevation.
-  path(c, 'M26 139Q40 122 61 108L148 42Q182 17 224 17H365', muted+'44', 2);
-  path(c, 'M53 118L147 48Q165 35 182 30', glass+'a0', 4);
-  path(c, 'M19 151L46 129Q55 122 69 122H99Q113 122 117 135L126 167Q128 175 121 180L110 188V230Q110 250 135 253',
-    muted+'71', 2, chip+'7a');
-  path(c, 'M40 138H94L100 157H39M51 147H88', muted+'6e', 2);
-  for (const [target,d] of [['face','M108 133L115 157'],['feet','M94 187H108'],['defrost','M65 119H81']]) {
-    const open = fan && vent===target;
-    if(open)path(c,d,air+'40',10);
-    path(c,d,open?air:muted+'8c',open?4:2);
+function airflow({c,s,theme,monitor,area,rect,muted},x,y,w,h) {
+  if(!monitor)return;
+  const scale=Math.min(w/450,h/300),left=x+(w-450*scale)/2,top=y+(h-300*scale)/2;
+  const day=theme.day,feet=s.vent==='feet',glass=s.vent==='defrost';
+  c.save();c.translate(left,top);c.scale(scale,scale);
+  c.drawImage(monitor,0,0,450,300);
+  // Keep the air display aligned to the seat surfaces at both aspect ratios.
+  // All streams share the driver's vent setting, but their temperatures differ.
+  if(glass){
+    c.beginPath();c.moveTo(56,232);c.lineTo(90,80);
+    c.quadraticCurveTo(225,51,360,80);c.lineTo(394,232);
+    c.quadraticCurveTo(225,212,56,232);c.closePath();
+    c.fillStyle=day?'#e0ebeecc':'#122230dc';c.fill();
+    c.strokeStyle=day?'#486375':'#c5ebfb88';c.lineWidth=1.9;c.stroke();
+    path(c,'M70 225L197 192M236 216L363 185',day?'#51687b':'#aec1d5',3);
   }
-  path(c, 'M123 253H386', muted+'4b', 2);
-  path(c, 'M286 214L280 250H347L362 205', muted+'6b', 2, chip+'ad');
-  path(c, 'M233 194Q233 183 246 182L300 186Q319 188 323 171L343 95Q346 83 361 86L370 88Q380 90 377 104L355 198Q352 214 335 215L249 211Q233 210 233 194Z',
-    muted+'9e', 2.2, chip);
-  path(c, 'M348 82L354 58Q355 52 363 52L379 55Q388 57 385 66L379 87Z', muted+'9e', 2, chip);
-  path(c, 'M257 202L326 205Q339 205 343 190L366 101', muted+'7b', 1.8);
-  path(c, 'M258 206H297M353 103L346 125M323 233H288M323 239H288', muted+'6c', 1.6);
-  disc(c,332,196,6,muted+'a5'); disc(c,332,196,3,bg);
-  // A neutral, single-person symbol avoids misrepresenting either seat's heat level.
-  disc(c,304,61,22,ink+'e3');
-  path(c,'M288 96Q293 85 308 87Q327 89 322 110L307 164Q302 181 286 178L226 169L197 226L205 234Q209 240 201 242H166Q159 241 165 231L177 217L204 153Q209 139 223 141L268 146Z',
-    ink+'ee', 1.6, ink+'ac');
-  path(c, 'M296 107L272 134L242 130', bg+'7a', 15);
-  path(c, 'M296 104L270 130L242 126', ink, 10);
-  if (!fan) { c.restore(); return; }
-
-  // Every streamline starts at a real outlet in the diagram. Its width,
-  // travel speed and density are a function of the selected fan step.
-  const [endX,endY] = vent==='feet' ? [160,226] : vent==='defrost' ? [144,62] : [255,71];
-  const spreadLight = c.createRadialGradient(endX,endY,0,endX,endY,74);
-  spreadLight.addColorStop(0,air+(conditioning?'40':'24'));
-  spreadLight.addColorStop(1,air+'00');
-  c.fillStyle=spreadLight;
-  c.fillRect(endX-74,endY-74,148,148);
-  const count = fan * 2 + 3;
-  const spread = .55 + .09 * fan;
-  for (let i=0; i<count; i++) {
-    const n = (i / (count-1) * 2 - 1) * spread;
-    const phase = t * (.31 + fan * .086) + i * .347;
-    const wave = Math.sin(phase * 4.6) * 3;
-    const [x0,y0,x1,y1,x2,y2,x3,y3] = vent === 'feet'
-      ? [103+n*6,191,122+n*5,202+wave,137,224+n*31,167-n*16,227+n*19]
-      : vent === 'defrost'
-      ? [73+n*9,118,86+n*11,95+n*4,131+wave,67+n*13,182+n*16,47+n*17]
-      : [117+n*3,145+n*9,160,147+n*18+wave,183,54+n*39,271,66+n*38];
-    const band = c.createLinearGradient(x0,y0,x3,y3);
-    band.addColorStop(0, air+'30');
-    band.addColorStop(.43, air+(i%2 ? '82' : 'ba'));
-    band.addColorStop(1, air+'04');
-    c.beginPath(); c.moveTo(x0,y0); c.bezierCurveTo(x1,y1,x2,y2,x3,y3);
-    c.lineWidth = 1.5 + .18 * fan; c.strokeStyle = band; c.stroke();
-    // A moving highlight follows the same cubic as the filament.
-    const u = phase % 1, v = 1-u;
-    const point = (a,b,d,e) => v*v*v*a + 3*v*v*u*b + 3*v*u*u*d + u*u*u*e;
-    const px = point(x0,x1,x2,x3), py = point(y0,y1,y2,y3);
-    const alpha = Math.sin(u * Math.PI);
-    disc(c, px,py, 7*alpha,air+'23');
-    disc(c, px,py, 2.4*alpha,air);
+  for(const [seat,dir] of [['driver',-1],['passenger',1]]){
+    const cx=225+dir*99,heat=s[seat+'Heat'];
+    const tone=!s.conditioning?muted:s[seat+'Temp']>22?(day?'#c44410':'#ff9167'):(day?'#00689b':'#6ddfff');
+    if(!glass&&heat>0){
+      const b=c.createRadialGradient(cx,160,4,cx,160,101);
+      b.addColorStop(0,'#ff7747'+['00','22','33','52'][heat]);b.addColorStop(1,'#ff732500');
+      rect(cx-106,54,212,212,b);
+    }
+    if(!s.fan)continue;
+    const count=6+s.fan;
+    const t=s.reducedMotion ? .44:(s.time*(.42+s.fan*.13))%1;
+    const px=glass?225+dir*64:225+dir*193;
+    const py=glass?209:feet?225:132;
+    const ex=glass?225+dir*70:feet?cx-dir*23:cx-dir*19;
+    const ey=glass?86:feet?259:76;
+    const glow=c.createRadialGradient(px,py,0,px,py,83);
+    glow.addColorStop(0,tone+(day?'4e':'80'));glow.addColorStop(1,tone+'00');
+    rect(px-83,py-83,166,166,glow);
+    if(!glass){
+      rect(px-15,py-4,30,8,day?'#425365':'#192c3c',4);
+      rect(px-12,py-1,24,2,tone,2);
+    }
+    for(let i=0;i<count;i++){
+      const u=i/(count-1)-.5;
+      const sx=px+u*(glass?70:-19*dir),sy=py-(glass?0:u*5);
+      const fx=ex+u*(glass?105:-47*dir),fy=ey+(glass?0:u*46);
+      const flow=new Path2D();flow.moveTo(sx,sy);
+      const cx1=glass?sx+18:sx-55*dir,cy1=glass?sy-33:sy+(feet?53:67);
+      const cx2=glass?fx-19:fx+dir*58,cy2=glass?fy+28:fy+(feet?24:-1);
+      flow.bezierCurveTo(cx1,cy1,cx2,cy2,fx,fy);
+      const g=c.createLinearGradient(sx,sy,fx,fy);
+      g.addColorStop(0,tone+'e5');g.addColorStop(.57,tone+'c5');g.addColorStop(1,tone+'13');
+      c.strokeStyle=g;c.lineWidth=1.05;c.stroke(flow);
+      c.strokeStyle=tone+'1e';c.lineWidth=6;c.stroke(flow);
+      if(i%3)continue;
+      const a=(t+.811*i)%1,b=1-a;
+      const q=(p0,p1,p2,p3)=>p0*b*b*b+3*p1*b*b*a+3*p2*b*a*a+p3*a*a*a;
+      c.save();c.globalAlpha=Math.sin(a*Math.PI);
+      disc(c,q(sx,cx1,cx2,fx),q(sy,cy1,cy2,fy),2.2,day?tone:'#f1fdff');c.restore();
+    }
   }
   c.restore();
+  if(!glass)for(const [seat,dir] of [['driver',-1],['passenger',1]]){
+    area(seat+'-heat','Cycle '+seat+' seat heat',left+(225+dir*99-84)*scale,top+31*scale,168*scale,225*scale,undefined,'button',s[seat+'Heat']>0);
+  }
 }
 
 export function drawComfort(p) {
@@ -167,7 +152,7 @@ export function drawComfort(p) {
     const sy=y+zoneH-79;
     const heatColour = heat ? gold : muted;
     rect(left+9,sy,zoneW-18,70,heat?gold+'20':chip,19);
-    icon('seat',left+42,sy+36,36,heat?gold:ink);
+    icon(heat?'auto-seat-heat':'auto-seat',left+42,sy+36,36,heat?gold:ink);
     text('Seat heat',left+70,sy+36,portrait?25:24,heat?gold:ink,'left',600,zoneW-167);
     for(let i=0;i<3;i++){
       const ax=left+zoneW-80+i*20;
@@ -192,9 +177,13 @@ export function drawComfort(p) {
   const start = portrait ? x : x+193, span = x+w-start;
   const row2=baseY+controlH+rowGap;
   if(!portrait){
-    icon('wind',x+26,baseY+controlH/2,38,accent);
-    text('Airflow',x+60,baseY+controlH/2,25,ink,'left',600);
-    text('Fan',x+60,row2+controlH/2,25,ink,'left',600);
+    for(const [id,title,on,ty,picto] of [['conditioning','A/C',s.conditioning,baseY,'auto-ac'],['sync','Sync',s.sync,row2,'']]){
+      rect(x,ty,175,controlH,on?accent+'25':bg+'af',16);
+      if(picto)icon(picto,x+40,ty+controlH/2,36,on?accent:muted);
+      text(title,x+69,ty+controlH/2,24,on?accent:ink,'left',600,72);
+      disc(c,x+147,ty+controlH/2,5,on?accent:muted+'6a');
+      area(id,title,x,ty,175,controlH,undefined,'button',on);
+    }
   }
   function segment(id,label,l,t,width,selected){
     const pad=4;
@@ -220,8 +209,8 @@ export function drawComfort(p) {
   }
 
   const fx=portrait?x+25:x+26,fy=row2+controlH/2;
-  c.save(); c.translate(fx,fy); c.rotate(phase*s.fan*.56);
-  icon('fan',0,0,43,s.fan?accent:muted); c.restore();
+  c.save(); c.translate(fx,fy); c.rotate(s.reducedMotion?0:phase*s.fan*.56);
+  icon('auto-fan',0,0,39,s.fan?accent:muted); c.restore();
   const fanStart=portrait?x+59:start,fanWidth=(x+w-fanStart)/6;
   rect(fanStart,row2,fanWidth*6,controlH,bg+'af',22);
   for(let i=0;i<=5;i++){
@@ -238,7 +227,7 @@ export function drawComfort(p) {
   }
   if(portrait){
     const ty=row2+controlH+rowGap;
-    for(const [id,l,title,on,mark] of [['conditioning',x,'A/C',s.conditioning,'snowflake'],
+    for(const [id,l,title,on,mark] of [['conditioning',x,'A/C',s.conditioning,'auto-ac'],
       ['sync',x+w-zoneW,'Sync zones',s.sync,null]]){
       rect(l,ty,zoneW,controlH,chip,21);
       if(mark)icon(mark,l+43,ty+controlH/2,37,on?accent:muted);

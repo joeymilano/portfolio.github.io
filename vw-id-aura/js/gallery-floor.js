@@ -122,7 +122,11 @@ export function createFloor(renderer,quality) {
   const pass=floor.onBeforeRender;
   const visible={value:1},wet={value:0},sun={value:new THREE.Vector3()};
   floor.onBeforeRender=function(r,scene,camera) {
-    visible.value=quality.tier!=='LOW'&&camera.position.y>0?1:0;
+    // Only the main exterior lens sees the polished floor. A second
+    // pavilion render beneath the dashboard or in a mirror wastes a full
+    // scene pass and can feed the rear camera its own projection.
+    const outside=camera.position.lengthSq()>2.25*2.25;
+    visible.value=quality.tier!=='LOW'&&outside&&camera.layers.isEnabled(5)&&camera.position.y>0?1:0;
     if(visible.value)pass(r,scene,camera);
   };
   surface.onBeforeCompile=shader=>{

@@ -1,3 +1,5 @@
+import {contourArt} from './contour.js';
+
 // Art, audio and the four guide colours are keyed by the same recording.
 // Original cover provenance and the three ID.AURA sleeves are in ASSET-CREDITS.md.
 export const records=[
@@ -16,7 +18,7 @@ export function imageFor(src){
   }
   const img=images.get(src);return img.complete&&img.naturalWidth?img:null;
 }
-export function plate(key){return imageFor('assets/mood/'+key+'.jpg');}
+export function plate(key){return key==='contour'?contourArt():imageFor('assets/mood/'+key+'.jpg');}
 export function albumArt(i){return records[i]?plate(records[i].art):null;}
 export function cropArt(c,img,x,y,w,h,r=0,focus=.5){
   if(!img)return false;

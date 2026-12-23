@@ -11,18 +11,24 @@ function wave(p,x,y,w,h,ink,tint){
   rect(x+w*audio.progress-2,y-h*.54,4,h*1.08,tint,2);
   area('seek','Playback position',x,y-h/2-8,w,h+16,audio.progress,'range');
 }
-// Cover colour is confined to the record itself. The player shares the
-// same dark optical surface in both daylight and night settings.
+// Pull the primary and secondary light-guide colours from each recording.
+// Keep the waveform contrast stable across covers and the daylight finish.
 function well(p,x,y,w,h){
-  const {c,rect}=p;
-  const g=c.createLinearGradient(x,y,x+w,y+h);
-  g.addColorStop(0,'#182d46');g.addColorStop(.7,'#0b1523');g.addColorStop(1,'#10213a');
-  rect(x,y,w,h,g,8);
-  rect(x,y,5,h,'#509ee4',2);
+  const {c,rect,audio}=p;
+  const [a,b]=audio.record.lights;
+  c.save();c.beginPath();c.roundRect(x,y,w,h,16);c.clip();
+  rect(x,y,w,h,'#090f18');
+  const g=c.createRadialGradient(x+w*.21,y+h*.26,0,x+w*.21,y+h*.26,w*.65);
+  g.addColorStop(0,a+'90');g.addColorStop(.53,a+'34');g.addColorStop(1,a+'00');
+  rect(x,y,w,h,g);
+  const rim=c.createLinearGradient(x+w*.52,y+h,x+w,y);
+  rim.addColorStop(0,b+'00');rim.addColorStop(1,b+'38');
+  rect(x,y,w,h,rim);
+  c.restore();
 }
 function transport(p,x,y,w,r,compact=false){
   const {audio,icon,area,rect}=p;
-  const color='#7acaff';
+  const color=audio.record.lights[1];
   function ctl(id,name,g,cx,diam,active=false){
     const main=id==='play';
     if(main)rect(cx-diam/2,y-diam/2,diam,diam,'#f9fbff',diam/2);
@@ -40,11 +46,11 @@ function transport(p,x,y,w,r,compact=false){
   }
 }
 export function drawPlayer(p){
-  const {c,s,audio,rect,icon,text,area,portrait:m,ink,muted,accent,chip,slab,x,y,w,h}=p;
-  const a=audio.record,liked=audio.liked.includes(audio.index),clr='#82cfff';
+  const {c,s,audio,rect,icon,text,area,portrait:m,ink,muted,accent,chip,x,y,w,h}=p;
+  const a=audio.record,liked=audio.liked.includes(audio.index),clr=a.lights[1];
   const span=m?w:Math.floor(w*.657),cardH=m?428:h-70;
   const d=m?202:302,X=x+21,Y=y+21,tx=X+d+(m?20:30),tw=x+span-tx-26;
-  well(p,x,y,span,cardH,26);
+  well(p,x,y,span,cardH);
   const slide=audio.transition&&!s.reducedMotion?Math.max(0,1-(performance.now()-audio.transition)/400):0;
   c.save();c.translate(14*slide*slide,0);c.globalAlpha=1-slide*.8;
   c.shadowColor='#09030787';c.shadowBlur=16;c.shadowOffsetY=9;
@@ -62,8 +68,8 @@ export function drawPlayer(p){
   c.restore();
   area('play','Play or pause the record, swipe to change tracks',X,Y,d,d,undefined,'record',audio.playing);
   const col='#f8fbff';
-  text(audio.error?'Audio unavailable':audio.playing?'NOW PLAYING':'ON DEVICE',tx,Y+19,17,audio.error?'#ffd3ab':clr,'left',700);
-  icon(liked?'auto-heart':'auto-heart-outline',tx+tw-17,Y+19,36,liked?'#86d3ff':col);
+  text(audio.error?'Audio unavailable':audio.playing?(audio.muted||audio.volume===0?'Muted':'Now playing'):'Paused',tx,Y+19,21,audio.error?'#ffd3ab':clr,'left',600,tw-55);
+  icon(liked?'auto-heart':'auto-heart-outline',tx+tw-17,Y+19,36,liked?a.lights[0]:col);
   area('like',liked?'Remove from favourites':'Add to favourites',tx+tw-48,Y-9,60,58,undefined,'button',liked);
   text(a.title,tx,Y+75,m?41:47,col,'left',650,tw);
   text(a.artist,tx,Y+123,26,col,'left',600,tw);
@@ -94,15 +100,15 @@ export function drawPlayer(p){
   };
   const following=audio.tones[(audio.tones.indexOf(audio.tone)+1)%audio.tones.length];
   tool('tone:'+following,'Sound profile. Switch to '+following,audio.tone,'auto-tune',ex,audio.tone!=='Studio','#81c9ff');
-  tool('albumLight','Use the album colours in the cabin','Art light','auto-ambient',ex+ew+8,s.albumLight,'#86ccfb');
+  tool('albumLight','Use the album colours in the cabin','Art light','auto-ambient',ex+ew+8,s.albumLight,a.lights[0]);
   const listX=m?x:x+span+32,listY=m?y+522:y,sw=m?w:w-span-32;
   const headerH=m?55:66;
   const eq=audio.layout==='eq',covers=audio.layout==='covers';
   const side=m?84:64,tab=(sw-side*2)/2;
   for(const [i,k,label] of [[0,'all','Queue'],[1,'saved','Liked']]){
     const left=listX+i*tab,selected=!eq&&audio.savedOnly===!!i;
-    text(label,left+4,listY+23,24,selected?ink:muted,'left',selected?700:500);
-    text(String(i?audio.liked.length:records.length).padStart(2,'0'),left+(m?117:115),listY+24,18,selected?accent:muted,'right');
+    text(label,left+4,listY+23,m?26:24,selected?ink:muted,'left',selected?600:500);
+    if(m)text(String(i?audio.liked.length:records.length).padStart(2,'0'),left+115,listY+24,18,selected?accent:muted,'right');
     if(selected)rect(left+4,listY+47,i?64:74,3,accent,2);
     area('library:'+k,i?'Favourites':label,left,listY-(m?17:0),tab,m?72:51,undefined,'button',selected);
   }

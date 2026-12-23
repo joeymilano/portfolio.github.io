@@ -48,12 +48,12 @@ import {skin} from './skin.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const graphite={
   day:false,
-  bg:'#101d30',homes:'#142137',work:'#192a3d',rail:'#172638',retail:'#16243a',
-  park:'#18313a',field:'#1b333b',woods:'#142c36',water:'#153750',shore:'#2c5872',
-  edge:'#0b1828',highway:'#c9d2df',main:'#bfccd9',avenue:'#9db1c5',street:'#8da3b9',lane:'#5d748d',
-  roof:'#2c506f',tall:'#436d94',tower:'#577ea0',museum:'#4678a1',track:'#4c6075',
-  ink:'#f6fbff',minor:'#e1edf8',halo:'#0b182a',aqua:'#99cde6',
-  route:'#69deff',trim:'#0075cf',past:'#6886a5',window:'#ccedff'
+  bg:'#111923',homes:'#151e28',work:'#1b2530',rail:'#17202a',retail:'#212832',
+  park:'#1a3536',field:'#223939',woods:'#162d30',water:'#0e3645',shore:'#236372',
+  edge:'#0a121b',highway:'#cdd0d0',main:'#acb4ba',avenue:'#96a4b1',street:'#798896',lane:'#4e6273',
+  roof:'#35495b',tall:'#536577',tower:'#657386',museum:'#577891',track:'#525e6e',
+  ink:'#f8fafc',minor:'#dbe4ed',halo:'#08131e',aqua:'#a5ced6',
+  route:'#7de6ff',trim:'#0083cf',past:'#647788',window:'#ffe1ae'
 };
 const silver={
   day:true,
@@ -155,7 +155,7 @@ function buildStyle(p){
 const W=1440,H=960;
 function viewport(s,mode,w,h,selected){
   const home=s.app==='home',assist=s.app==='assist',portrait=w<800;
-  let u=home&&!portrait?.63:.5,v=home?.61:.54;
+  let u=home&&!portrait ? .65 : .5,v=home ? .575 : .54;
   if(assist){u=portrait?.61:.55;v=portrait?.66:.54;}
   if(mode==='overview'){u=.5;v=.5;}
   if(s.mapList&&(!home||selected)){u=portrait?.88:.26;v=portrait?.61:.54;}
@@ -163,10 +163,10 @@ function viewport(s,mode,w,h,selected){
   const left=W/2-w*u/scale,top=H/2-h*v/scale;
   const gutter=Math.max(0,(w-1440)/2);
   const rects=home?(portrait?
-    [[0,0,w,86],[0,h-143,w,143],[w-101,125,95,338]]:
-    [[0,0,w,72],[0,0,gutter+706,h],[w-gutter,0,gutter,h],[w-gutter-88,0,88,175],
+    [[0,0,w,86],[0,h-168,w,168],[w-101,125,95,338]]:
+    [[0,0,w,72],[0,0,gutter+748,h],[w-gutter,0,gutter,h],[w-gutter-88,0,88,175],
      [w-gutter-47,175,47,107],[w-gutter-106,282,140,292],
-     [gutter+781,h-228,570,97],[0,h-138,w,138]]):
+     [gutter+754,h-264,592,129],[0,h-138,w,138]]):
     [[14,15,portrait?464:514,136],[w-100,15,98,336],[0,h-117,w,117]];
   if(assist){
     // Coordinates relative to the left map, including the glass overhang.
