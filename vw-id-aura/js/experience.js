@@ -228,7 +228,25 @@ function pose(name){
     const portrait=ratio<.82;
     const halfWidth=name==='side'?(portrait?2.94:3.04):name==='top'?3.12:(portrait?2.54:2.87);
     if(name==='top'){p.set(0,8.65,.09);fov=29;}
-    fov=Math.max(fov,2*Math.atan(halfWidth/(p.distanceTo(q)*ratio))*180/Math.PI);
+    let halfHeight=halfWidth/ratio;
+    // Keep the projected silhouette between the controls. These spans
+    // include the mirrors and the overhangs of both bodies, in metres.
+    if(!quality.capture&&ratio>1&&innerHeight<=565){
+      const header=getComputedStyle($('.chrome'));
+      const inset=Math.max(parseFloat(header.paddingLeft),parseFloat(header.paddingRight))||0;
+      const rail=parseFloat(getComputedStyle($('.sky')).width)||100;
+      const freeWidth=Math.max(.48,1-2*(inset+rail+12)/innerWidth);
+      const dock=getComputedStyle($('#gallery-controls'));
+      const bottom=(parseFloat(dock.bottom)||8)+(parseFloat(dock.height)||43)+10;
+      const freeHeight=Math.max(.36,1-2*bottom/innerHeight);
+      const [x,y]={front:[2.42,.94],rear:[2.51,.99],side:[2.67,.83],top:[2.81,1.36]}[name];
+      halfHeight=Math.max(halfHeight,x/(freeWidth*ratio),y/freeHeight);
+    }else if(!quality.capture&&name==='top'&&ratio>1&&innerWidth<=1120&&innerHeight<725){
+      // Compact tablets have a second row of controls below the vehicle.
+      const freeHeight=1-2*(.068+123/innerHeight);
+      halfHeight=Math.max(halfHeight,1.145/freeHeight);
+    }
+    fov=Math.max(fov,2*Math.atan(halfHeight/p.distanceTo(q))*180/Math.PI);
     if(portrait&&name!=='top')q.y=.50;
   }else if(ratio<1.1&&(name==='wheel'||name==='signature')){
     // Keep the tyre clear of the scene selector, and centre the
