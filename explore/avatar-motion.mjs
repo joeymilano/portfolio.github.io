@@ -1,3 +1,4 @@
+import {keystrokes} from './keystrokes.mjs?v=20261228-desk1';
 import * as THREE from 'three';
 
 const ease=x=>{const v=Math.max(0,Math.min(1,x));return v*v*(3-2*v)};
@@ -8,10 +9,8 @@ export function idlePose(seconds,still=false){
  if(still)return {yaw:0,pitch:0,roll:0,left:0,right:0};
  const t=seconds%29;
  const glance=window(t,7,13,2.2),settle=window(t,22,27,1.8);
- const typing=window(t,0,6.5,.8)+window(t,14,21,.8);
  return {yaw:glance*.052-settle*.018,pitch:glance*.018+settle*.025,roll:glance*-.012,
-  left:typing*Math.pow(Math.max(0,Math.sin(seconds*17)),2)*.75,
-  right:typing*Math.pow(Math.max(0,Math.sin(seconds*19+1.8)),2)*.75};
+  ...keystrokes(t)};
 }
 
 // Brief closure on a work break, then a slower opening. Tied to the

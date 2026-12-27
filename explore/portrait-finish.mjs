@@ -288,26 +288,47 @@ const bodyColour=`
     vec2 q=mat2(.64279,-.76604,.76604,.64279)*(restPoint.xz-vec2(.825,.537))*1000.;
     float x=abs(q.x+6.5);
     float h=(restPoint.y-.8485)*1000.;
+    // The scan's atlas has a hard seam across the thumb web. Ease it
+    // into the surrounding skin while keeping a hint of the knuckle.
+    float web=(1.-smoothstep(94.,124.,x))*smoothstep(-8.,21.,q.y);
+    vec3 skin=vec3(.665,.411,.308)*vec3(.676,.588,.55);
+    diffuseColor.rgb=mix(diffuseColor.rgb,skin,hand*(.22*smoothstep(30.,62.,q.y)+.58*web));
     float joint=1.-smoothstep(3.,15.,abs(h-46.));
     float back=smoothstep(14.,66.,q.y);
     diffuseColor.rgb*=mix(vec3(.89,.84,.86),vec3(.84,.76,.77),joint*back);
-    diffuseColor.rgb*=.76+.24*smoothstep(-2.,22.,h);
-    #ifdef PORTRAIT_WEAVE
-      if(q.y>40.&&pixel<5.&&h<41.){
-        vec3 tip=x<97.?vec3(74.,19.,71.):x<137.?vec3(118.,25.8,101.):
-                 x<166.?vec3(154.,21.5,91.):x<188.?vec3(177.,14.8,76.):vec3(197.,12.3,57.);
-        float tilt=x>188.?.36:x>166.?.20:x>97.?.045:.17;
-        vec2 delta=vec2(x-tip.x-tilt*(h-tip.y),h-tip.y);
-        vec2 d=abs(delta)-vec2(x>188.?1.0:2.1,2.65);
-        float dist=length(max(d,vec2(0.)))+min(0.,max(d.x,d.y))-3.48;
-        float aa=clamp(pixel*.56,.39,2.1);
-        float front=smoothstep(-5.,-1.,q.y-tip.z)*(1.-smoothstep(2.,5.,pixel));
-        nail=(1.-smoothstep(-aa,aa,dist))*front;
-        float rim=1.-smoothstep(.0,.61+aa,abs(dist-.32));
-        float edge=1.-smoothstep(-5.5,-3.9+aa,delta.y);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(1.14,1.02,1.05)+edge*.24,nail)*(1.-.18*rim*front);
+    diffuseColor.rgb*=.86+.14*smoothstep(-2.,22.,h);
+    if(q.y>39.&&pixel<5.&&h<42.){
+      // Thumbnails face each other at a slant. Use the longitudinal
+      // and transverse axes of the digit instead of a front decal.
+      vec2 delta;
+      float front;
+      float width=5.4;
+      if(x<97.){
+        vec3 p=vec3(x,h,q.y)-vec3(78.,22.,49.);
+        float along=dot(p,vec3(-.322,-.508,.799));
+        float u=dot(p,vec3(.928,0.,.373))-2.;
+        float b=dot(p,vec3(-.190,.861,.471))-2.8;
+        delta=vec2(.866*u+.50*b,11.4-along);
+        front=smoothstep(2.5,7.2,-.50*u+.866*b);
+        width=6.35;
+      }else{
+        vec3 tip=x<137.?vec3(118.,28.,101.):x<166.?vec3(154.,24.,91.):
+                 x<188.?vec3(177.,17.,76.):vec3(197.,14.,57.);
+        float tilt=x>188.?.36:x>166.?.20:.045;
+        delta=vec2(x-tip.x-tilt*(h-tip.y),h-tip.y);
+        front=smoothstep(-5.,-1.,q.y-tip.z);
+        if(x>188.)width=4.65;
       }
-    #endif
+      float aa=clamp(pixel*.62,.48,2.1);
+      delta.y+=.024*delta.x*delta.x;
+      vec2 d=abs(delta)-vec2(width-4.1,2.4);
+      float dist=length(max(d,vec2(0.)))+min(0.,max(d.x,d.y))-4.1;
+      front*=1.-smoothstep(2.,5.,pixel);
+      nail=(1.-smoothstep(-aa,aa,dist))*front;
+      float rim=1.-smoothstep(.0,.55+aa,abs(dist-.16));
+      float edge=1.-smoothstep(-6.1,-4.8+aa,delta.y);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(1.135,1.035,1.085)+edge*.29,nail)*(1.-.074*rim*front);
+    }
   }
 `;
 const bodyLight=`
@@ -341,9 +362,11 @@ function tintSurface(material,head,restTransform,day,working,blink){
     shader.uniforms.portraitRest={value:restTransform};
     shader.uniforms.working=working;
     shader.uniforms.blink=blink;
-    shader.vertexShader='varying vec3 restPoint;\nuniform mat4 portraitRest;\n'+shader.vertexShader
+    const hands=material.defines?.STUDIO_HANDS;
+    shader.vertexShader=(hands?'attribute vec3 handRest;\n':'')+
+      'varying vec3 restPoint;\nuniform mat4 portraitRest;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-        restPoint=(portraitRest*vec4(position,1.)).xyz;`);
+        restPoint=(portraitRest*vec4(${hands?'handRest':'position'},1.)).xyz;`);
     shader.fragmentShader=common+shader.fragmentShader
       .replace('#include <map_fragment>','#include <map_fragment>\n'+(head?headColour+eyes:bodyColour))
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(head?headNormal:'roughnessFactor=mix(.81,.61,hand)-.18*nail;'))

@@ -1,19 +1,21 @@
-import {fitWorkbench} from './workbench.mjs?v=20261227-studio2';
+import {lampBase,lampShade,baseRadius,shadeRadius} from './desk-layout.mjs?v=20261228-desk1';
+import {fitWorkbench} from './workbench.mjs?v=20261228-desk1';
 import {createLivePanel} from './live-panel.mjs?v=20261212-computer1';
 import {readPrint,validPrint,drawCells} from './pixel-print.mjs?v=20261212-computer1';
-import {finishPortrait} from './portrait-finish.mjs?v=20261227-studio2';
+import {finishPortrait} from './portrait-finish.mjs?v=20261228-desk1';
 import {finishHiFi} from './hi-fi-finish.mjs?v=20261212-optics1';
-import {addKeycaps} from './keycaps.mjs?v=20261212-optics1';
+import {addKeycaps} from './keycaps.mjs?v=20261228-desk1';
+import {createTyping} from './typing.mjs?v=20261228-desk1';
 import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261227-studio2';
 import {finishInterior} from './interior-finish.mjs?v=20261227-studio2';
 import {createReefTank} from './reef-tank.mjs?v=20261212-optics1';
 import {arcadeArt} from './arcade-art.mjs?v=20261212';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
-import {createLighting} from './lighting.mjs?v=20261227-studio2';
+import {createLighting} from './lighting.mjs?v=20261228-desk1';
 import {shouldRender,renderClock,isIdle,qualityProfile,advanceQuality,compactRenderer,renderRatio,shadowDue} from './performance.mjs?v=20261212-optics1';
 import {bakedScales,lightmapUrls,patchLightChunks} from './baked-light.mjs?v=20261212';
 import {createSkyline} from './skyline.mjs?v=20261227-studio2';
-import {createAvatarMotion,lidClosure} from './avatar-motion.mjs?v=20261227-studio2';
+import {createAvatarMotion,lidClosure} from './avatar-motion.mjs?v=20261228-desk1';
 import {createDeskObjects} from './desk-objects.mjs?v=20261212-optics1';
 import {currentScreen} from './finfold-screen.mjs?v=20261212-optics1';
 import {applyMonitorImage,screenNormal,monitorFeed} from './screen-material.mjs?v=20261212-optics1';
@@ -83,7 +85,7 @@ const emit=(name,detail={})=>window.dispatchEvent(new CustomEvent(name,{detail})
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const anchors={finfold:[-.4443,1.25,1.3311],music:[-2,1,1.6],books:[-2.4,1.9,-2.05],about:[1.61,1.14,.20],photography:[-3.43,1.96,-.30],writing:[.72,.849,1.07],work:[1.08,.849,1.36],games:[-2.65,.84,-1.40]};
 let renderer,scene,camera,raf=0,selected=null,disposed=false,sceneReady=false,contextLost=false,last=0,record=null,recordBaseY=0,recordSpeed=0,tonearm=null,armBaseY=0,avatar=null,book=null,bookRest=null,bookRestRotation=0;
-const typingMeshes=[];let portraitUpdate=null,avatarMotion=null,lighting=null,skyline=null;
+let updateTyping=null,portraitUpdate=null,avatarMotion=null,lighting=null,skyline=null;
 const target=new THREE.Vector3(),desired=new THREE.Vector3(),look=new THREE.Vector3(),desiredLook=new THREE.Vector3();
 const clock=new THREE.Clock();
 // A close three-quarter shot of Joey at the desk, clear of the monitor and lamp.
@@ -210,10 +212,7 @@ function frame(ms=0){
   const working=selected!=='about';
   portraitUpdate?.(lighting.mix,working,damping,reduced.matches||selected?0:lidClosure(t));
   const pose=avatarMotion.update(t,damping,reduced.matches||!!selected,working);
-  for(const hand of typingMeshes){
-   hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left]=pose.left;
-   hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right]=pose.right;
-  }
+  updateTyping?.(pose);
  }
  // Invalidate on the return sweep as well, including low-quality devices
  // which otherwise freeze the shadow of a book after the panel closes.
@@ -319,13 +318,16 @@ try{
   if(suppressTankClick&&e.detail){e.preventDefault();e.stopPropagation();}
   suppressTankClick=false;
  });
- // The three working lamps. The packed lamp shares materials with other furniture,
- // so resolve just the shades from their measured world-space bounds.
+ // Only hits on the actual hardware count. The lamp base and shade
+ // share a draw with the mouse, rails and stationery.
  const picked=hit=>{
   if(!hit)return null;
   const {object,point:p}=hit;
-  if((Math.hypot(p.x-.646,p.z-.236)<.14&&p.y>1.327&&p.y<1.408)
-    ||(Math.abs(p.x-2.67)<.118&&Math.abs(p.z+1.9)<.118&&p.y>.909&&p.y<1.16)
+  if(object.name==='Workbench hardware'&&(
+   (Math.hypot(p.x-lampBase.x,p.z-lampBase.z)<baseRadius+.002&&p.y>.812)||
+   (Math.hypot(p.x-lampShade.x,p.z-lampShade.z)<shadeRadius+.002&&p.y>lampShade.y-.053)
+  ))return 'lamp';
+  if((Math.abs(p.x-2.67)<.118&&Math.abs(p.z+1.9)<.118&&p.y>.909&&p.y<1.16)
     ||(Math.abs(p.x+2.6)<.13&&Math.abs(p.z-1.48)<.13&&p.y>1.121&&p.y<1.433))return 'lamp';
   const n=object.name.toLowerCase();
   if(object.userData.item==='work'&&(n.includes('monitor')||object.parent?.name.includes('monitor')))return 'computer';
@@ -466,7 +468,7 @@ try{
   function pivot(name,position){const mesh=turntable.scene.getObjectByName(name);if(!mesh)return null;const group=new THREE.Group();group.name=name+'_pivot';group.position.set(...position);mesh.parent.add(group);group.updateWorldMatrix(true,false);group.attach(mesh);return group;}
   record=pivot('record_disc',[-.075,.133,.012]);recordBaseY=record?.position.y||0;tonearm=pivot('tonearm',[.272,.143,-.164]);armBaseY=tonearm?.position.y||0;
  }).catch(error=>console.warn('Turntable unavailable',error));
- avatarFile.then(person=>{if(!person)return;avatar=person.scene;avatar.position.set(1.244,.5976,.177);avatar.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.item='about';if(o.morphTargetDictionary?.Typing_Left!==undefined)typingMeshes.push(o);for(const m of Array.isArray(o.material)?o.material:[o.material])m.envMapIntensity=.35;}});scene.add(avatar);
+ avatarFile.then(person=>{if(!person)return;avatar=person.scene;avatar.position.set(1.244,.5976,.177);avatar.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.item='about';for(const m of Array.isArray(o.material)?o.material:[o.material])m.envMapIntensity=.35;}});scene.add(avatar);
  avatarMotion=createAvatarMotion(avatar);portraitUpdate=finishPortrait(avatar,{mobile:mobileHardware,day:lighting.mix});}).catch(error=>console.warn('Avatar unavailable',error));
  if(screenMesh){
   let material;
@@ -500,7 +502,8 @@ try{
  addShelfObjects(scene,mobileHardware);
  fitWorkbench(scene,room.scene,mobileHardware,lighting.daylight);
  hangPrintout();
- addKeycaps(scene,room.scene,mobileHardware);
+ const keyboard=addKeycaps(scene,room.scene,mobileHardware);
+ if(avatar)updateTyping=createTyping(avatar,keyboard);
  ktx2.dispose();
  if(!contextLost){
   await renderer.compileAsync(scene,camera);

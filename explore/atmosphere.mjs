@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mouse as pointer,keyboard,lampBase,lampShade,baseRadius,shadeRadius,lampAim,xz} from './desk-layout.mjs?v=20261228-desk1';
 
 // The packed atlas resolves broad bounce but loses the thin contact shadows
 // under the live books and desk feet. Restore them in the existing colour pass.
@@ -79,16 +80,16 @@ const timber=`
    vec2 v=point.xz;
    vec2 work=alongDesk(v-vec2(1.08,1.36));
    vec2 writing=alongDesk(v-vec2(.72,1.07));
-   vec2 keys=alongDesk(v-vec2(.825,.537));
+   vec2 keys=alongDesk(v-${xz(keyboard)});
    float occlusion=footprint(work,vec2(.20,.14),.019)+footprint(writing,vec2(.135,.12),.017);
-   occlusion+=footprint(keys,vec2(.26,.09),.019);
+   occlusion+=.72*footprint(keys,vec2(.257,.087),.014);
    occlusion+=footprint(v-vec2(1.18,1.),vec2(.033),.016);
    occlusion+=footprint(v-vec2(-.02,.17),vec2(.09),.046);
-   occlusion+=.87*falloff(vec2(max(0.,length(v-vec2(.5694,.2998))-.088)/.022,0.));
-   vec2 mouse=alongDesk(v-vec2(.512,.597));
+   occlusion+=.87*falloff(vec2(max(0.,length(v-${xz(lampBase)})-${(baseRadius-.020).toFixed(3)})/.022,0.));
+   vec2 mouse=alongDesk(v-${xz(pointer)});
    occlusion+=.96*(1.-smoothstep(.71,1.32,length(mouse/vec2(.037,.061))));
    occlusion+=footprint(v-vec2(.34,.85),vec2(.105,.085),.036);
-   outgoingLight+=vec3(.32,.137,.043)*falloff((v-vec2(.59,.42))/.34)*(1.-.9*bakedMix);
+   outgoingLight+=vec3(.32,.137,.043)*falloff((v-${xz(lampAim)})/.34)*(1.-.9*bakedMix);
    vec2 monitor=alongDesk(v-vec2(.212,.946));
    outgoingLight+=vec3(.009,.055,.091)*falloff(monitor/vec2(.29,.16))*(1.-.7*bakedMix);
    outgoingLight*=max(.12,1.-occlusion*.86);
@@ -233,7 +234,7 @@ export function addPracticalLights(scene,day,mobile){
  quad(2.67,1.02,-1.90,.63,.63,0,.12,[.46,.21,.065]);
  quad(-2.60,1.24,1.48,.58,.74,0,.226,[.27,.126,.036]);
  // The whole halo sits just ahead of the curved shade at oblique angles.
- quad(.646,1.326,.236,.225,.099,0,.184,[.196,.096,.022]);
+ quad(lampShade.x,lampShade.y-.054,lampShade.z,shadeRadius*1.64,.082,0,.184,[.196,.096,.022]);
  for(let i=0;i<3;i++)quad(-1.65,.96+i*.69,-1.88,1.25,.125,1,0,[.24,.111,.028]);
  quad(.078,1.697,-2.021,.52,.16,1,0,[.021,.27,.44]);
  quad(.078,1.715,-2.15,.77,.6,0,.01,[.0,.076,.13]);

@@ -55,8 +55,11 @@ const hooks=registerHooks({resolve(specifier,context,nextResolve){
 const THREE=await import(threeURL);
 const {GLTFLoader}=await import('../vw-id-aura/vendor/addons/loaders/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../explore/vendor/meshopt_decoder.mjs');
-const {createAvatarMotion,lidClosure}=await import('../explore/avatar-motion.mjs');
+const {createAvatarMotion,idlePose,lidClosure}=await import('../explore/avatar-motion.mjs');
 const {finishInterior}=await import('../explore/interior-finish.mjs');
+const {worldToDesk,mouse,switchTravel,shadeRadius,lampShade,lampBase,lampElbow}=await import('../explore/desk-layout.mjs');
+const {addKeycaps}=await import('../explore/keycaps.mjs');
+const {createTyping}=await import('../explore/typing.mjs');
 const {fitWorkbench}=await import('../explore/workbench.mjs');
 const {finishPortrait}=await import('../explore/portrait-finish.mjs');
 const {addShelfObjects,hangPrint}=await import('../explore/studio-fittings.mjs');
@@ -189,7 +192,7 @@ test('desk fittings replace the old props in one bounded draw and meet the deskt
   let base=Infinity,top=-Infinity;
   for(let i=0;i<p.count;i++){
     v.fromBufferAttribute(p,i);
-    if(Math.hypot(v.x-.512,v.z-.597)>.066)continue;
+    if(Math.hypot(v.x-mouse.x,v.z-mouse.z)>.066)continue;
     base=Math.min(base,v.y);top=Math.max(top,v.y);
   }
   assert.ok(Math.abs(base-.8125)<.0002&&top>.848&&top<.854);
@@ -211,6 +214,140 @@ test('desk fittings replace the old props in one bounded draw and meet the deskt
     pot.traverse(o=>{if(o.isMesh)count++});
     assert.equal(count,1,'only the original ceramic pot remains');
   }
+ }
+});
+
+function deskBounds(object,include=()=>true){
+ const bounds=new THREE.Box3(),v=new THREE.Vector3();
+ object.updateWorldMatrix(true,true);
+ object.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  const frame=worldToDesk.clone().multiply(mesh.matrixWorld),p=mesh.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(frame);
+   if(include(v))bounds.expandByPoint(v);
+  }
+ });
+ assert.ok(!bounds.isEmpty());
+ return bounds;
+}
+
+test('the tray stays on the desk with the mouse on the right and the lamp behind both',async()=>{
+ for(const mobile of [false,true]){
+  const room=await compactScene(mobile?'room-v2':'room-desktop-v1',1_160_000,200_000);
+  const scene=new THREE.Scene();
+  finishInterior(scene,room,{mobile});
+  fitWorkbench(scene,room,mobile,{value:0});
+  const desk=deskBounds(room.getObjectByName('desk'),v=>v.y>-.05);
+  const keys=deskBounds(room.getObjectByName('keyboard_keys'));
+  const trim=deskBounds(room.getObjectByName('room_detail_Brushed_warm_aluminum'),
+   v=>Math.abs(v.x)<.33&&Math.abs(v.z)<.22&&v.y<-.007&&v.y>-.05);
+  assert.ok(trim.min.x<keys.min.x&&trim.max.x>keys.max.x&&trim.min.z<keys.min.z&&trim.max.z>keys.max.z);
+  assert.ok(trim.min.z>desk.min.z+.045&&trim.max.z<desk.max.z);
+  const hardware=scene.getObjectByName('Workbench hardware');
+  const pointer=deskBounds(hardware,v=>v.y>-.04&&v.x>.25&&v.x<.42&&v.z<.13);
+  const lamp=deskBounds(hardware,v=>v.y>-.04&&v.x>.42);
+  const gap=pointer.min.x-trim.max.x;
+  assert.ok(gap>.012&&gap<.04,'mouse immediately to the right of the last keys');
+  assert.ok(pointer.min.z>desk.min.z+.02&&pointer.max.z<keys.max.z,'same reach as the home row');
+  assert.ok(lamp.min.x>pointer.max.x+.035&&lamp.min.z>pointer.max.z+.02);
+  assert.ok(lamp.max.x<desk.max.x&&lamp.max.z<desk.max.z);
+  const head=lampShade.clone().applyMatrix4(worldToDesk),closest=new THREE.Vector3();
+  const arm=[new THREE.Line3(lampBase,lampElbow),new THREE.Line3(lampElbow,lampShade)];
+  const shade=deskBounds(hardware,v=>v.y>head.y-.044);
+  const leaves=scene.getObjectByName('Planter foliage');
+  const p=leaves.geometry.attributes.position,v=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(leaves.matrixWorld);
+   const horizontal=Math.max(0,Math.hypot(v.x-lampShade.x,v.z-lampShade.z)-shadeRadius);
+   assert.ok(Math.hypot(horizontal,Math.max(0,lampShade.y-.043-v.y))>.02,'leaves clear the diffuser');
+   for(const part of arm)assert.ok(part.closestPointToPoint(v,true,closest).distanceTo(v)>.055);
+  }
+  assert.ok(shade.min.x>deskBounds(scene.getObjectByName('monitor_back')).max.x+.035);
+ }
+});
+
+// Inspect the actual posed vertices of each packed model, independently of
+// the target coordinates used by the rig. A sign change catches a folded
+// triangle at the thumb joint or the webs of the fingers.
+function inspectHand(mesh){
+ const {attributes:{position,handRest},index}=mesh.geometry;
+ const frame=worldToDesk.clone().multiply(mesh.matrixWorld);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+ const vertices=[],faces=[],include=new Uint8Array(position.count);
+ for(let i=0;i<position.count;i++){
+  a.fromBufferAttribute(handRest,i).applyMatrix4(frame);
+  if(a.z>-.015&&a.y>-.01&&a.y<.1&&Math.abs(a.x)<.26){
+   vertices.push(i);include[i]=1;
+  }
+ }
+ function normal(p,i,j,k){
+  a.fromBufferAttribute(p,i);
+  return b.fromBufferAttribute(p,j).sub(a).cross(c.fromBufferAttribute(p,k).sub(a));
+ }
+ for(let n=0;n<index.count;n+=3){
+  const i=index.array[n],j=index.array[n+1],k=index.array[n+2];
+  if(!include[i]&&!include[j]&&!include[k])continue;
+  const v=normal(handRest,i,j,k);
+  if(v.lengthSq()>0)faces.push([i,j,k,v.clone()]);
+ }
+ assert.ok(vertices.length>80&&faces.length>100);
+ return (key,pad,isThumb)=>{
+  for(const [i,j,k,rest] of faces)assert.ok(normal(position,i,j,k).dot(rest)>0,'finger surface stays outward');
+  const lowest=new THREE.Vector3(0,Infinity,0);
+  for(const i of vertices){
+   a.fromBufferAttribute(position,i).applyMatrix4(frame).multiplyScalar(1000);
+   if(a.y<lowest.y)lowest.copy(a);
+   if(Math.abs(a.x-pad.x)>14||Math.abs(a.z-pad.z)>12)assert.ok(a.y>0,'neighbour clears the keybed');
+  }
+  assert.ok(Math.abs(lowest.x-key.x)<(isThumb?40:8)&&Math.abs(lowest.z-key.z)<10);
+  assert.ok(Math.abs(lowest.y+switchTravel)<.65,'fingertip meets the dished switch top');
+ };
+}
+
+test('individual fingers press the matching switch and release without drift on both avatars',async()=>{
+ for(const mobile of [false,true]){
+  const room=await compactScene(mobile?'room-v2':'room-desktop-v1',1_160_000,200_000);
+  const bytes=readFileSync(new URL('../explore/assets/'+(mobile?'compact/avatar-v1':'avatar-v2-packed-ktx2')+'.glb',import.meta.url));
+  const {scene:avatar}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+  const scene=new THREE.Scene();
+  avatar.position.set(1.244,.5976,.177);scene.add(room,avatar);
+  createAvatarMotion(avatar);
+  finishPortrait(avatar,{mobile,day:0});fitWorkbench(scene,room,mobile,{value:0});
+  const saved=globalThis.document;
+  let kb;
+  try{
+   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+   kb=addKeycaps(scene,room,mobile);
+  }finally{globalThis.document=saved;}
+  const bind=createTyping(avatar,kb);
+  scene.updateMatrixWorld(true);
+  const hands=[];
+  for(const name of ['avatar_body','avatar_body_matched_hand']){
+   const mesh=avatar.getObjectByName(name).getObjectByProperty('isMesh',true);
+   const p=mesh.geometry.attributes.position;
+   hands.push({check:inspectHand(mesh),p,initial:p.array.slice()});
+  }
+  const keys=room.getObjectByName('keyboard_keys').getObjectByProperty('isMesh',true);
+  const caps=keys.geometry.attributes.position,initial=caps.array.slice(),pressed=new Set();
+  for(let frame=0;frame<29*60;frame++){
+   const pose=idlePose(frame/60);
+   for(const [i,tap] of [pose.left,pose.right].entries()){
+    if(!tap||tap.travel!==1||pressed.has(tap.key))continue;
+    pressed.add(tap.key);bind(pose);
+    const key=kb.keys.get(tap.key),pad=kb.pads[i*5+tap.finger];
+    const travel=(initial[key.start*3+1]-caps.getY(key.start))*keys.matrixWorld.elements[5]*1000;
+    assert.ok(Math.abs(travel-switchTravel)<.002);
+    hands[i].check(key,pad,tap.finger===0);
+   }
+  }
+  assert.equal([...pressed].sort().join(''),[...' ;ASDFERJKLUI'].sort().join(''));
+  bind(idlePose(1.98,true));
+  assert.deepEqual(caps.array,initial);
+  for(const hand of hands)assert.deepEqual(hand.p.array,hand.initial);
+  const versions=hands.map(h=>h.p.version);
+  bind(idlePose(10));
+  assert.deepEqual(hands.map(h=>h.p.version),versions,'no hand uploads while reading');
  }
 });
 

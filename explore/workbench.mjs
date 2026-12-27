@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mouse,lampBase,lampElbow,lampShade,baseRadius,shadeRadius,positionKeyboard,xz} from './desk-layout.mjs?v=20261228-desk1';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {batch} from './studio-fittings.mjs?v=20261227-studio2';
 
@@ -28,42 +29,43 @@ function fitMouse(frame,mobile){
  shell.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  shell.setIndex(indices);
  shell.computeVertexNormals();
- const mount=g=>g.rotateY(-50*Math.PI/180).translate(.512,.81255,.597);
+ const mount=g=>g.rotateY(-50*Math.PI/180).translate(mouse.x,mouse.y,mouse.z);
  frame.add(mount(shell),0x545962);
  const wheel=new T.CylinderGeometry(.009,.009,.006,mobile?16:24);
  frame.add(mount(wheel.rotateZ(Math.PI/2).translate(0,.023,.031)),0xb69a79);
 }
 
 // Replace the one-piece lamp with a spring-balanced arm and a spun
-// double shade. The table, its feet and the keyboard retain their baked UVs.
+// double shade. The case and tabletop retain their baked UVs.
 export function fitWorkbench(scene,room,mobile,day){
  const brass=0xd8a465,black=0x242a30,graphite=0x343a40,ivory=0xffedcd;
  const frame=batch(scene,'Workbench hardware',{metalness:.62,roughness:.32,envMapIntensity:.86});
  const count=mobile?24:40;
- function turn(x,z,profile,c){
-  frame.add(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),count).translate(x,0,z),c);
+ function turn(x,z,profile,c,scale=1){
+  frame.add(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r*scale,h)),count).translate(x,0,z),c);
  }
- function rod(a,b,r,c,n=mobile?8:12){
+ function rod(a,b,r,c,n=mobile?8:12,open=false){
   const v=b.clone().sub(a);
-  const tube=new T.CylinderGeometry(r,r,v.length(),n);
+  const tube=new T.CylinderGeometry(r,r,v.length(),n,1,open);
   tube.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()));
   frame.add(tube.translate(...a.clone().lerp(b,.5).toArray()),c);
  }
- const base=new T.Vector3(.5694,.844,.2998);
- const elbow=new T.Vector3(.464,1.188,.293);
- const top=new T.Vector3(.646,1.38,.236);
+ // Struts have buried ends. Skip their caps inside the pivots.
+ const strut=(a,b,r,c)=>rod(a,b,r,c,mobile?8:12,true);
+ const base=lampBase,elbow=lampElbow,top=lampShade;
+ positionKeyboard(room);
  room.getObjectByName('mouse')?.removeFromParent();
  fitMouse(frame,mobile);
  room.getObjectByName('task_lamp')?.removeFromParent();
- turn(base.x,base.z,[[.102,.813],[.107,.817],[.107,.831],[.102,.836],[.036,.84],[.026,.844],[0,.844]],black);
- turn(base.x,base.z,[[.108,.821],[.108,.827],[.107,.829]],brass);
- turn(.57,.365,[[.014,.835],[.014,.85],[.011,.853],[0,.853]],brass);
+ turn(base.x,base.z,[[.102,.813],[.107,.817],[.107,.831],[.102,.836],[.036,.84],[.026,.844],[0,.844]],black,baseRadius/.108);
+ turn(base.x,base.z,[[.108,.821],[.108,.827],[.107,.829]],brass,baseRadius/.108);
+ turn(base.x+.055,base.z-.019,[[.014,.835],[.014,.85],[.011,.853],[0,.853]],brass);
  const axis=new T.Vector3(.61,0,.792);
  const shift=(v,d)=>v.clone().addScaledVector(axis,d);
  for(const sign of [-1,1]){
   const d=sign*.018;
-  rod(shift(base,d),shift(elbow,d),.007,brass);
-  rod(shift(elbow,d),shift(top,d),.007,black);
+  strut(shift(base,d),shift(elbow,d),.007,brass);
+  strut(shift(elbow,d),shift(top,d),.007,black);
  }
  for(const p of [base,elbow]){
   rod(shift(p,-.029),shift(p,.029),.027,black,20);
@@ -71,15 +73,16 @@ export function fitWorkbench(scene,room,mobile,day){
   rod(shift(p,-.033),shift(p,.033),.008,black);
  }
  const lower=base.clone().lerp(elbow,.77),upper=elbow.clone().lerp(top,.36);
- rod(lower,upper,.004,brass);
+ for(const p of [lower,upper])rod(shift(p,-.018),shift(p,.018),.005,black,8,true);
+ strut(lower,upper,.004,brass);
  for(let i=0;i<12;i++)rod(lower.clone().lerp(upper,.1+i*.06),lower.clone().lerp(upper,.126+i*.06),.006,black,6);
  // Shallow turned-aluminium shade. The stepped lip hides the upper arm
  // joint and shields the bulb from a seated viewer.
- const shade=(points,c)=>turn(top.x,top.z,points,c);
- shade([[.119,1.342],[.134,1.345],[.137,1.349],[.137,1.369],[.134,1.375],
-  [.124,1.380],[.092,1.391],[.050,1.399],[.028,1.401],[0,1.401]],graphite);
- shade([[.124,1.345],[.135,1.346],[.136,1.349],[.136,1.351]],black);
- shade([[0,1.337],[.096,1.337],[.123,1.339],[.128,1.342],[.128,1.346]],ivory);
+ const shade=(points,c)=>turn(top.x,top.z,points.map(([r,h])=>[r,top.y+h]),c,shadeRadius/.137);
+ shade([[.119,-.038],[.134,-.035],[.137,-.031],[.137,-.011],[.134,-.005],
+  [.124,0],[.092,.011],[.050,.019],[.028,.021],[0,.021]],graphite);
+ shade([[.124,-.035],[.135,-.034],[.136,-.031],[.136,-.029]],black);
+ shade([[0,-.043],[.096,-.043],[.123,-.041],[.128,-.038],[.128,-.034]],ivory);
  // A stepped aluminium subframe is set just inside the slab. Match the
  // measured long edge, so its reflected light never spills past the bevel.
  function rail(x,y,z,w,h,d,c,r=0){
@@ -119,19 +122,19 @@ export function fitWorkbench(scene,room,mobile,day){
   s.fragmentShader='varying vec3 fitting;uniform float workDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    if(vColor.r>.98){
      vec3 phosphor=vec3(1.,.50,.15);
-     float luminous=fitting.y>1.3?1.65:.69;
+     float luminous=fitting.y>${(lampShade.y-.055).toFixed(4)}?1.65:.69;
      outgoingLight=mix(phosphor*luminous,outgoingLight*.48+vec3(.21,.115,.05),workDay);
-   }else if(fitting.y>1.341&&distance(fitting.xz,vec2(.646,.236))<.14){
+   }else if(fitting.y>${(lampShade.y-.039).toFixed(4)}&&distance(fitting.xz,${xz(lampShade)})<${shadeRadius+.002}){
      vec3 n=inverseTransformDirection(normal,viewMatrix);
      float glint=max(.0,dot(n,vec3(.78,.53,.33)));
-     float edge=1.-smoothstep(.0,.012,abs(fitting.y-1.346));
+     float edge=1.-smoothstep(.0,.012,abs(fitting.y-${(lampShade.y-.034).toFixed(4)}));
      float reflection=max(0.,dot(n,vec3(-.79,.37,.48)));
      outgoingLight=vec3(.012,.015,.019)+vec3(.024,.026,.029)*max(0.,n.y);
      outgoingLight+=vec3(.039,.026,.019)*pow(reflection,5.);
      outgoingLight+=vec3(.038,.074,.11)*glint*glint+vec3(.074,.033,.011)*edge;
-   }else if(distance(fitting.xz,vec2(.512,.597))<.066){
-     vec2 p=mat2(.643,-.766,.766,.643)*(fitting.xz-vec2(.512,.597))*1000.;
-     float h=(fitting.y-.81255)*1000.;
+   }else if(distance(fitting.xz,${xz(mouse)})<.066){
+     vec2 p=mat2(.643,-.766,.766,.643)*(fitting.xz-${xz(mouse)})*1000.;
+     float h=(fitting.y-${mouse.y})*1000.;
      float aa=max(.16,fwidth(p.x)*.54);
      if(vColor.r<.24){
        float slit=(1.-smoothstep(.23,.58+aa,abs(p.x)))*smoothstep(-1.,4.,p.y);

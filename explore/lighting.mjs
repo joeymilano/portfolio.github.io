@@ -1,5 +1,6 @@
+import {lampShade,lampAim} from './desk-layout.mjs?v=20261228-desk1';
 import * as THREE from 'three';
-import {addPracticalLights,finishSurface} from './atmosphere.mjs?v=20261227-studio2';
+import {addPracticalLights,finishSurface} from './atmosphere.mjs?v=20261228-desk1';
 
 const {lerp}=THREE.MathUtils;
 const nightSky=new THREE.Color(0xaccaff), daySky=new THREE.Color(0xdceeff);
@@ -46,8 +47,8 @@ export function createLighting(scene,renderer,mobile,initialDay){
   return {light,night,day};
  });
  const taskLight=new THREE.SpotLight(0xffc98e,1.4,2.5,.69,.87,2);
- taskLight.position.set(.646,1.38,.236);
- taskLight.target.position.set(.70,.81,.55);
+ taskLight.position.copy(lampShade);
+ taskLight.target.position.copy(lampAim);
  scene.add(taskLight,taskLight.target);
  accents.push({light:taskLight,night:1.4,day:.15});
  let atmosphere,dirty=true;

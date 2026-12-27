@@ -1,5 +1,5 @@
 import {currentScreen} from './finfold-screen.mjs?v=20261212-optics1';
-import {initLightMode} from './light-mode.mjs?v=20261227-studio2';
+import {initLightMode} from './light-mode.mjs?v=20261228-desk1';
 import {initAmbient} from './ambient.mjs?v=20261201-dive2';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
