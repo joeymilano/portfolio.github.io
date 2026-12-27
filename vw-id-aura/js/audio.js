@@ -1,5 +1,8 @@
 import {records} from './art.js';
-// Local library. The analyser and EQ sit on the actual playback graph.
+import {createStream} from './soundcloud.js';
+// A single queue and transport. Only local recordings pass through Web Audio.
+const featured=records.findIndex(r=>r.soundcloud);
+const defaultOrder=[featured,...records.map((_,i)=>i).filter(i=>i!==featured)];
 const presets={Studio:[0,0,0],Bass:[5,0,1],Voice:[-3,4,-1],Air:[-1,1,4]};
 const key='aura.music.3';
 export function createAudio(){
@@ -7,8 +10,8 @@ export function createAudio(){
   audio.preload='metadata';
   let ctx,analyser,freq,filters,gain,storage,balance,unlock;
   let bands=presets.Studio.slice(),pan=0,layout='list';
-  let index=3,repeat=false,shuffle=false,tone='Studio',liked=[],onlyLikes=false;
-  let order=records.map((_,i)=>i),generation=0,transition=0;
+  let stream,station,index=featured,repeat=false,repeatFeature=true,shuffle=false,tone='Studio',liked=[],onlyLikes=false;
+  let order,generation=0,transition=0;
   // Some mobile engines keep media.volume at 1. The audio graph supplies
   // the level there and EQ headroom everywhere, never amplifying the input.
   let level=.22,softwareLevel=false;
@@ -17,11 +20,16 @@ export function createAudio(){
     try{audio.volume=level;}catch{/* Hardware volume is read-only. */}
     softwareLevel=Math.abs(audio.volume-level)>.001;
     if(gain)equalize();
+    stream?.setLevel();
   }
   try{
     if(!new URLSearchParams(location.search).has('capture'))storage=localStorage;
     const old=JSON.parse(storage?.getItem(key)||'{}');
-    if(Number.isInteger(old.index)&&records[old.index])index=old.index;
+    // Start the new soundtrack once on upgrade. Subsequent visits keep the
+    // listener's selection, even if the library order changes.
+    const selected=records.findIndex(r=>r.id===old.track);
+    if(selected>=0)index=selected;
+    repeat=old.repeat===true;repeatFeature=old.repeatFeature!==false;
     if(Object.hasOwn(presets,old.tone)){tone=old.tone;bands=presets[tone].slice();}
     if(old.tone==='Custom'&&Array.isArray(old.bands)&&old.bands.length===3&&old.bands.every(n=>Number.isInteger(n)&&Math.abs(n)<=6)){
       tone='Custom';bands=old.bands;
@@ -29,17 +37,17 @@ export function createAudio(){
     if(Number.isFinite(old.pan)&&Math.abs(old.pan)<=1)pan=old.pan;
     if(Array.isArray(old.liked))liked=records.map((_,i)=>i).filter(i=>old.liked.includes(i));
     if(Number.isFinite(old.volume))level=Math.max(0,Math.min(1,old.volume));
-    repeat=old.repeat===true;shuffle=old.shuffle===true;
+    shuffle=old.shuffle===true;
   }catch{}
   setLevel(level);
   const emit=()=>apiListeners.forEach(fn=>fn());
   function save(){
-    try{storage?.setItem(key,JSON.stringify({index,repeat,shuffle,tone,bands,pan,liked,volume:level}));}catch{}
+    try{storage?.setItem(key,JSON.stringify({track:records[index].id,index,repeat,repeatFeature,shuffle,tone,bands,pan,liked,volume:level}));}catch{}
   }
   function setOrder(){
-    order=records.map((_,i)=>i);
+    order=defaultOrder.slice();
     if(shuffle){
-      order.splice(index,1);
+      order.splice(order.indexOf(index),1);
       for(let i=order.length-1;i>0;i--){
         const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];
       }
@@ -48,7 +56,23 @@ export function createAudio(){
   }
   function load(){
     const item=records[index];
-    audio.src='assets/audio/library/'+item.id+'.mp3';audio.load();
+    // Retain the authorised player when changing tracks. Replacing the
+    // frame would make the browser require another user activation.
+    if(stream){
+      const previous=stream;stream=null;
+      previous.pause();previous.seek(0);
+    }
+    if(item.soundcloud){
+      if(audio.hasAttribute('src')){audio.pause();audio.removeAttribute('src');audio.load();}
+      station??=createStream(item,{
+        active:()=>!!stream,
+        update(){if(stream?.phase==='playing')disarm();emit();},
+        ended,volume:()=>audio.muted?0:level
+      });
+      stream=station;stream.setLevel();
+    }else{
+      audio.src='assets/audio/library/'+item.id+'.mp3';audio.load();
+    }
     if('mediaSession' in navigator&&window.MediaMetadata){
       navigator.mediaSession.metadata=new MediaMetadata({title:item.title,album:item.collection,artist:item.artist,
         artwork:[{src:new URL('assets/mood/'+item.art+'.jpg',document.baseURI).href,type:'image/jpeg'}]});
@@ -86,10 +110,15 @@ export function createAudio(){
     function retry(e){
       // The sound button handles its own click. For 3D switches the
       // pointerup handler has already run before this bubbling listener.
-      if(!e.isTrusted||e.target.closest?.('#sound,[data-id="play"]')||
+      if(!e.isTrusted||e.target.closest?.('#sound,#score-panel,#score-toggle,[data-id="play"],a')||
         e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.isPrimary===false)return;
+      // A tap during the initial download cannot activate an iframe
+      // that has not yet connected. Keep the next gesture available.
+      if(stream?.phase==='loading')return;
       disarm();
-      if(audio.paused)start(true);
+      if(stream){
+        if(!api.playing)stream.play();
+      }else if(audio.paused)start(true);
       else if(ctx?.state==='suspended')ctx.resume().catch(()=>{});
     }
     for(const event of ['pointerup','click','keydown']){
@@ -98,6 +127,11 @@ export function createAudio(){
   }
   async function start(automatic){
     const request=++generation;
+    if(stream){
+      if(automatic)onInteraction();
+      stream.play();
+      return;
+    }
     try{
       // A suspended context may wait indefinitely for a gesture. Ask the
       // media element for playback immediately, inside the activation event.
@@ -121,10 +155,10 @@ export function createAudio(){
     return true;
   }
   function play(){disarm();return start(false);}
-  function pause(){disarm();++generation;audio.pause();}
-  function select(i,autoplay=!audio.paused){
+  function pause(){disarm();++generation;if(stream)stream.pause();else audio.pause();}
+  function select(i,autoplay=api.playing||api.pending){
     if(!Number.isInteger(i)||!records[i])return;
-    ++generation;index=i;transition=performance.now();load();save();emit();
+    disarm();++generation;index=i;transition=performance.now();load();save();emit();
     if(autoplay)return play();
   }
   function skip(step,autoplay){
@@ -136,15 +170,19 @@ export function createAudio(){
   }
   const api={
     onUpdate(cb){apiListeners.add(cb);return ()=>apiListeners.delete(cb);},
-    autoplay:()=>start(true),play,pause,toggle:()=>audio.paused?play():pause(),
-    next:()=>skip(1),prev:()=>skip(-1),select,
+    autoplay:()=>start(true),play,pause,toggle:()=>api.playing?pause():play(),
+    next:()=>skip(1),prev:()=>skip(-1),select,feature:()=>select(featured,true),
     currentName:()=>records[index].title,currentArtist:()=>records[index].artist,
     get record(){return records[index];},get tracks(){return records.map(t=>t.title);},get index(){return index;},
-    get playing(){return !audio.paused;},get error(){return !!audio.error;},
-    get volume(){return level;},set volume(v){if(!Number.isFinite(v))return;setLevel(v);audio.muted=false;save();emit();},
-    get muted(){return audio.muted;},get progress(){return audio.duration?audio.currentTime/audio.duration:0;},
-    get duration(){return audio.duration||0;},get elapsed(){return audio.currentTime;},
-    get repeat(){return repeat;},get shuffle(){return shuffle;},get tone(){return tone;},
+    get playing(){return stream?stream.phase==='playing':!audio.paused;},
+    get pending(){return stream?.phase==='starting'||stream?.phase==='loading';},
+    get source(){return stream?'SoundCloud':'Library';},
+    get phase(){return stream?.phase||(audio.error?'unavailable':audio.paused?'paused':'playing');},
+    get error(){return api.phase==='unavailable';},
+    get volume(){return level;},set volume(v){if(!Number.isFinite(v))return;audio.muted=false;setLevel(v);save();emit();},
+    get muted(){return audio.muted;},get progress(){return api.duration?Math.min(1,api.elapsed/api.duration):0;},
+    get duration(){return stream?.duration||audio.duration||0;},get elapsed(){return stream?.elapsed??audio.currentTime;},
+    get repeat(){return stream?repeatFeature:repeat;},get shuffle(){return shuffle;},get tone(){return tone;},
     get tones(){return Object.keys(presets);},get liked(){return [...liked];},get savedOnly(){return onlyLikes;},
     get queue(){return onlyLikes?order.filter(i=>liked.includes(i)):order.slice();},
     get transition(){return transition;},
@@ -169,22 +207,29 @@ export function createAudio(){
         tone='Studio';pan=0;bands=presets.Studio.slice();equalize();
       }
       else if(name==='shuffle'){shuffle=!shuffle;setOrder();}
-      else if(name==='repeat')repeat=!repeat;
-      else if(name==='mute')audio.muted=!audio.muted;
+      else if(name==='repeat'){
+        if(stream)repeatFeature=!repeatFeature;else repeat=!repeat;
+      }
+      else if(name==='mute'){audio.muted=!audio.muted;stream?.setLevel();}
       else if(name==='tone'&&Object.hasOwn(presets,value)){tone=value;bands=presets[tone].slice();equalize();}
       save();emit();
     },
-    seek(value){if(audio.duration)audio.currentTime=audio.duration*Math.max(0,Math.min(1,value));},
+    seek(value){
+      if(!api.duration||!Number.isFinite(value))return;
+      const time=api.duration*Math.max(0,Math.min(1,value));
+      if(stream)stream.seek(time);else audio.currentTime=time;
+    },
     levels(n){
-      if(!analyser||audio.paused||audio.muted)return null;
+      if(stream||!analyser||audio.paused||audio.muted)return null;
       analyser.getByteFrequencyData(freq);
       return Array.from({length:n},(_,i)=>freq[Math.round(i*(freq.length*.65/n))]/255);
     }
   };
-  audio.addEventListener('ended',()=>{if(repeat){audio.currentTime=0;play();}else skip(1,true);});
+  function ended(){if(api.repeat){api.seek(0);play();}else skip(1,true);}
+  audio.addEventListener('ended',()=>{if(!stream)ended();});
   for(const event of ['play','pause','loadedmetadata','error','volumechange'])audio.addEventListener(event,emit);
   if('mediaSession' in navigator)for(const [a,fn] of Object.entries({play,pause:api.pause,
-    previoustrack:()=>skip(-1,true),nexttrack:()=>skip(1,true),seekto:e=>api.seek(e.seekTime/audio.duration)})){
+    previoustrack:()=>skip(-1,true),nexttrack:()=>skip(1,true),seekto:e=>api.seek(e.seekTime/api.duration)})){
     try{navigator.mediaSession.setActionHandler(a,fn);}catch{}
   }
   setOrder();load();return api;

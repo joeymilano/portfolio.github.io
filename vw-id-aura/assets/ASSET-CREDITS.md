@@ -14,13 +14,21 @@ The driving environment uses the local OpenStreetMap extract and route listed be
 
 ### Touring and Fastback
 
-The original Fastback and the new Touring use a common wheelbase, door pivots and cockpit. The Touring has its own roof, backlight, rear quarter panels, three-layer rear light guides, low-profile rails and a floating rear spoiler. The [NIO ET5T](https://www.nio.com/et5t) informed the long roof and the illuminated door surfaces. The [Volkswagen ID. Polo cockpit](https://www.volkswagen-newsroom.com/en/press-releases/volkswagen-unveils-a-new-cockpit-generation-debuting-with-the-all-new-id-polo-20056), [Porsche Driver Experience](https://newsroom.porsche.com/christophorus/en/2025/417/cayenne-electric-driver-experience.html) and [ustwo’s instrumentation study](https://ustwo.com/blog/ustwo-reimagines-the-in-car-cluster/) informed the physical controls and the way the instruments change with context. The vehicle geometry, Contour wallpaper and instrument graphics are original work for this concept.
+The Fastback and Touring share a common wheelbase, door pivots and cockpit. The Touring has a longer roof, low rails and a floating rear spoiler. Both bodies have a convex tailgate below the lamps, twin light guides, a recessed registration plate and a two-level diffuser. Fixed calipers sit behind five pairs of swept spokes. The [NIO ET5T](https://www.nio.com/et5t) informed the rear shoulders, roof silhouette, light signature and illuminated door surfaces. The [Volkswagen ID. GTI Concept](https://www.volkswagen-newsroom.com/en/the-new-id-gti-concept-world-premiere-17587/gti-exterior-design-17591) informed the wheel study.
+
+The [Volkswagen ID. Polo cockpit](https://www.volkswagen-newsroom.com/en/press-releases/volkswagen-unveils-a-new-cockpit-generation-debuting-with-the-all-new-id-polo-20056), [Porsche Driver Experience](https://newsroom.porsche.com/christophorus/en/2025/417/cayenne-electric-driver-experience.html) and [ustwo’s instrumentation study](https://ustwo.com/blog/ustwo-reimagines-the-in-car-cluster/) informed the physical controls and the way the instruments change with context. The vehicle geometry, Contour wallpaper and instrument graphics are original work for this concept.
 
 The virtual battery, range, traffic, warnings and driver assistance are simulated. Changing views preserves the simulated journey. Starting another scenario loads that scenario’s starting conditions. The mirror and camera feeds show the local 3D scene.
 
 ### Soundtrack
 
-The in-car player uses the full recordings listed below. Waveform envelopes were measured from each recording. Tone, balance and gain are applied during playback only. The older in-car excerpts used a fade and MP3 transcode. The short film synchronizes a 30-second excerpt of Machina, starting at 00:33, with opening and closing fades.
+**[A Moment Apart](https://soundcloud.com/odesza/a-moment-apart) by ODESZA** is the default recording. [Forza lists the track](https://forza.net/news/forza-horizon-5-celebrates-horizon-10-year-anniversary/) on Horizon Bass Arena in Forza Horizon 4. The [artist’s official audio](https://www.youtube.com/watch?v=xarC5jAiO7w) is © 2017 ODESZA, LLC. This independent design study has no affiliation with ODESZA, Forza or SoundCloud.
+
+The [SoundCloud widget](https://developers.soundcloud.com/docs/api/html5-widget) streams the recording from the artist’s account. The browser contacts SoundCloud when the track loads. Playback depends on connectivity, availability and browser permissions. Select the speaker if autoplay is blocked. The site and the Blender models contain no copy of this recording. The in-car display pairs the track with the existing Orchid landscape and a time ruler.
+
+### Local library
+
+The six local recordings use measured waveforms. Their tone, balance and gain are applied during playback only. The older in-car excerpts used a fade and MP3 transcode. The short film synchronizes a 30-second excerpt of Machina, starting at 00:33, with opening and closing fades.
 
 * [‘Machina’](https://www.scottbuckley.com.au/library/machina/) by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
 * [‘Signal to Noise’](https://www.scottbuckley.com.au/library/signal-to-noise/) by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au

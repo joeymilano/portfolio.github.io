@@ -8,8 +8,11 @@ export const records=[
   ['solstice','Solstice','Scott Buckley','Cinematic','solstice',189,['#ffbf85','#6ad0c5','#fc8a84','#8ed1ff']],
   ['night','Night Life','HoliznaCC0','Waves of Nostalgia II','night',224,['#ef8fc2','#89d5fc','#de85ff','#81cefc']],
   ['still','Still Life','HoliznaCC0','Public Domain Lo-Fi','still',135,['#f09dba','#d29dff','#ffd385','#ae96ff']],
-  ['pop','Retro Synths','HoliznaCC0','Power Pop!','pop',223,['#fd7885','#a57cff','#ff99c1','#ef7bfa']]
-].map(([id,title,artist,collection,art,duration,lights])=>({id,title,artist,collection,art,duration,lights}));
+  ['pop','Retro Synths','HoliznaCC0','Power Pop!','pop',223,['#fd7885','#a57cff','#ff99c1','#ef7bfa']],
+  // Keep existing on-device IDs and favourite indices stable. The display
+  // uses the gallery's landscape photo. Cover art stays in the widget.
+  ['apart','A Moment Apart','ODESZA','Forza Horizon 4 · Bass Arena','orchid',234,['#f8a597','#92c7f5','#aba8ff','#ffa890'],341471474]
+].map(([id,title,artist,collection,art,duration,lights,soundcloud])=>({id,title,artist,collection,art,duration,lights,soundcloud}));
 const images=new Map();
 export function imageFor(src){
   if(!src||typeof Image==='undefined')return null;

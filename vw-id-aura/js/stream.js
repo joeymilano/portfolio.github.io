@@ -3,8 +3,19 @@ import {peaks} from './peaks.js';
 const elapsed=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
 function wave(p,x,y,w,h,ink,tint){
   const {rect,audio,area}=p;
-  const bins=peaks[audio.record.id],span=w/bins.length;
-  bins.forEach((v,i)=>{
+  const bins=peaks[audio.record.id];
+  if(!bins){
+    // The embedded player supplies time, never raw samples. Use a ruled
+    // timeline with major ticks every half-minute for the external track.
+    const seconds=audio.duration;
+    rect(x,y-1.5,w,3,ink+'44',2);
+    rect(x,y-1.5,w*audio.progress,3,tint,2);
+    for(let i=0;i<=seconds;i+=5){
+      const half=i%30===0?13:5;
+      rect(x+w*i/seconds,y-half,2,2*half,i/seconds<=audio.progress?tint:ink+'99',1);
+    }
+  }else bins.forEach((v,i)=>{
+    const span=w/bins.length;
     const height=Math.max(2,h*v/255);
     rect(x+i*span,y-height*.5,Math.max(1,span*.62),height,i/bins.length<=audio.progress?tint:ink+'66',1.5);
   });
@@ -68,7 +79,7 @@ export function drawPlayer(p){
   c.restore();
   area('play','Play or pause the record, swipe to change tracks',X,Y,d,d,undefined,'record',audio.playing);
   const col='#f8fbff';
-  text(audio.error?'Audio unavailable':audio.playing?(audio.muted||audio.volume===0?'Muted':'Now playing'):'Paused',tx,Y+19,21,audio.error?'#ffd3ab':clr,'left',600,tw-55);
+  text(audio.error?'Audio unavailable':audio.pending?'Connecting':audio.phase==='waiting'?'Press play':audio.playing?(audio.muted||audio.volume===0?'Muted':'Now playing'):'Paused',tx,Y+19,21,audio.error?'#ffd3ab':clr,'left',600,tw-55);
   icon(liked?'auto-heart':'auto-heart-outline',tx+tw-17,Y+19,36,liked?a.lights[0]:col);
   area('like',liked?'Remove from favourites':'Add to favourites',tx+tw-48,Y-9,60,58,undefined,'button',liked);
   text(a.title,tx,Y+75,m?41:47,col,'left',650,tw);
@@ -99,7 +110,8 @@ export function drawPlayer(p){
     area(id,title,left,cy-(m?37:28),ew,m?74:56,undefined,'button',active);
   };
   const following=audio.tones[(audio.tones.indexOf(audio.tone)+1)%audio.tones.length];
-  tool('tone:'+following,'Sound profile. Switch to '+following,audio.tone,'auto-tune',ex,audio.tone!=='Studio','#81c9ff');
+  if(a.soundcloud)tool('player','Open SoundCloud player','Player','auto-music',ex,false);
+  else tool('tone:'+following,'Sound profile. Switch to '+following,audio.tone,'auto-tune',ex,audio.tone!=='Studio','#81c9ff');
   tool('albumLight','Use the album colours in the cabin','Art light','auto-ambient',ex+ew+8,s.albumLight,a.lights[0]);
   const listX=m?x:x+span+32,listY=m?y+522:y,sw=m?w:w-span-32;
   const headerH=m?55:66;
@@ -121,13 +133,14 @@ export function drawPlayer(p){
     area('layout:'+k,caption,mid-side/2,base-(m?37:30),side,m?74:60,undefined,'button',active);
   }
   if(eq)return drawSound(p,listX,listY+headerH,sw,m?228:h-headerH);
-  const list=audio.queue,rh=m?76:(h-headerH)/6,cw=m?(sw-8)/2:sw;
+  const list=audio.queue,rows=Math.ceil(Math.max(6,list.length)/(m?2:1));
+  const rh=(m?228:h-headerH)/rows,cw=m?(sw-8)/2:sw;
   if(!list.length){
     icon('auto-heart-outline',listX+sw/2,listY+headerH+74,56,accent);
     text('Tap a heart to save a track',listX+sw/2,listY+headerH+140,23,muted,'center',500,sw);
   }
   if(covers&&list.length){
-    const cols=m?3:2,step=sw/cols,row=m?113:(h-headerH)/3;
+    const cols=m&&list.length>6?4:m?3:2,step=sw/cols,row=(m?226:h-headerH)/Math.ceil(Math.max(6,list.length)/cols);
     list.forEach((id,i)=>{
       const left=listX+(i%cols)*step,top=listY+headerH+Math.floor(i/cols)*row;
       const tw=step-8,th=row-9,playing=id===audio.index;
@@ -170,6 +183,15 @@ export function drawPlayer(p){
 
 function drawSound(p,x,y,w,h){
   const {audio,portrait:m,rect,icon,text,area,ink,chip,accent,muted}=p;
+  if(audio.record.soundcloud){
+    const left=x+w/2,mid=y+h/2;
+    text('SoundCloud',left,mid-63,25,ink,'center',650);
+    text('EQ is available for local tracks.',left,mid-23,21,muted,'center',500,w-12);
+    rect(x+8,mid+12,w-16,56,chip,15);
+    text('Open player',left,mid+40,23,ink,'center',600);
+    area('player','Open SoundCloud player',x+8,mid+12,w-16,56);
+    return;
+  }
   const bars=audio.levels(35);
   if(!m){
     rect(x,y+3,w,78,chip,18);

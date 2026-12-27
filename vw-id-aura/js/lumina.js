@@ -119,12 +119,13 @@ function actions(p,x,y,w,h){
   const list=[
     ['save','Save scene','heart-outline',true],
     ['recall','My scene','heart',!!s.personal],
-    ['reactive',sync?'Music sync':'Park to sync','music',sync]
+    p.audio.record.soundcloud?['albumLight','Art light','ambient',true]:
+      ['reactive',sync?'Music sync':'Park to sync','music',sync]
   ];
   const col=w/list.length;
   rect(x,y,w,1,muted+'34');
   list.forEach(([id,label,mark,enabled],i)=>{
-    const active=id==='reactive'&&s.reactive&&sync;
+    const active=id==='albumLight'?s.albumLight:id==='reactive'&&s.reactive&&sync;
     const mid=x+col*(i+.5),color=active?accent:enabled?ink:muted;
     c.save();
     if(!enabled)c.globalAlpha=.58;

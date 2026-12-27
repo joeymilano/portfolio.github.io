@@ -28,9 +28,9 @@
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-400.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-600.woff2" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="css/precision.css?v=gt7-1223b">
+  <link rel="stylesheet" href="css/precision.css?v=gt8-1227">
 
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg","dateModified":"2026-12-23"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg","dateModified":"2026-12-28"}</script>
 
   <script type="importmap">
   {
@@ -42,9 +42,9 @@
       "fflate": "./vendor/fflate.js",
       "./js/route.js": "./js/route.js?v=gt4k",
       "./js/road-actors.js": "./js/road-actors.js?v=gt4k",
-      "./js/art.js": "./js/art.js?v=gt7-1223",
-      "./js/atelier.js": "./js/atelier.js?v=gt7-1223",
-      "./js/audio.js": "./js/audio.js?v=gt7-1223",
+      "./js/art.js": "./js/art.js?v=gt8-1227",
+      "./js/atelier.js": "./js/atelier.js?v=gt8-1227",
+      "./js/audio.js": "./js/audio.js?v=gt8-1227",
       "./js/cockpit-ui.js": "./js/cockpit-ui.js?v=gt7-1223",
       "./js/comfort.js": "./js/comfort.js?v=gt7-1223",
       "./js/console-map.js": "./js/console-map.js?v=gt7-1223",
@@ -60,7 +60,7 @@
       "./js/horizon.js": "./js/horizon.js?v=gt7-1223",
       "./js/instruments.js": "./js/instruments.js?v=gt7-1223",
       "./js/light-guide.js": "./js/light-guide.js?v=gt7-1223",
-      "./js/lumina.js": "./js/lumina.js?v=gt7-1223",
+      "./js/lumina.js": "./js/lumina.js?v=gt8-1227",
       "./js/monitor.js": "./js/monitor.js?v=gt7-1223",
       "./js/optics.js": "./js/optics.js?v=gt7-1223",
       "./js/panels.js": "./js/panels.js?v=gt7-1223",
@@ -68,11 +68,12 @@
       "./js/power-view.js": "./js/power-view.js?v=gt7-1223",
       "./js/seat-view.js": "./js/seat-view.js?v=gt7-1223",
       "./js/skin.js": "./js/skin.js?v=gt7-1223",
-      "./js/stream.js": "./js/stream.js?v=gt7-1223",
+      "./js/soundcloud.js": "./js/soundcloud.js?v=gt8-1227",
+      "./js/stream.js": "./js/stream.js?v=gt8-1227",
       "./js/studio.js": "./js/studio.js?v=gt7-1223",
       "./js/symbols.js": "./js/symbols.js?v=gt7-1223",
       "./js/touring.js": "./js/touring.js?v=gt7-1223",
-      "./js/vehicle.js": "./js/vehicle.js?v=gt7-1223"
+      "./js/vehicle.js": "./js/vehicle.js?v=gt8-1227"
     }
   }
   </script>
@@ -84,7 +85,7 @@
 <body data-view="showroom" data-camera="front">
   <div id="stage"></div>
   <div id="map-host" aria-hidden="true"></div>
-  <div id="model-fallback" hidden><img src="assets/models/aura/preview.jpg?v=gt7-1223" alt="ID.AURA GT Touring in Sandstone"></div>
+  <div id="model-fallback" hidden><img src="assets/models/aura/preview.jpg?v=gt8-1227" alt="ID.AURA GT Touring in Sandstone"></div>
   <header class="chrome">
     <a class="brand" href="/#projects" aria-label="Back to Joey Zhao portfolio"><span class="brandmark"><i></i><i></i><i></i></span>ID.AURA</a>
     <nav aria-label="Experience">
@@ -94,14 +95,32 @@
       <button data-view="autonomous">Assist</button>
     </nav>
     <div class="utilities">
-      <button id="motion" aria-label="Reduce motion" title="Reduce motion"></button>
+      <button id="score-toggle" aria-label="Music details" aria-expanded="false" aria-controls="score-panel">
+        <img width="20" height="20" alt="">
+        <span><strong></strong><small></small></span>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg>
+      </button>
       <button id="sound" aria-label="Play music" title="Music"></button>
+      <button id="motion" aria-label="Reduce motion" title="Reduce motion"></button>
       <button id="focus-view" aria-label="Hide controls" title="Hide controls (H)" aria-keyshortcuts="H">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/></svg>
       </button>
       <button id="fullscreen" title="Full screen" aria-label="Full screen">⛶</button>
     </div>
   </header>
+  <section id="score-panel" aria-label="Music" inert>
+      <div class="score-row"><span id="score-status" role="status"></span>
+        <button id="score-close" aria-label="Close music">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M3 13 13 3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        </button>
+      </div>
+      <div id="score-widget"></div>
+      <button id="score-retry" hidden>Play A Moment Apart</button>
+      <div class="score-row">
+        <button id="score-library">Open media</button>
+        <a id="score-film" href="https://www.youtube.com/watch?v=xarC5jAiO7w" target="_blank" rel="noopener noreferrer">ODESZA on YouTube ↗</a>
+      </div>
+  </section>
   <main>
     <section id="showroom" aria-label="Gallery">
       <div id="signature">
@@ -128,7 +147,7 @@
       <div class="dock" id="gallery-controls">
         <button data-camera="front">Front</button><button data-camera="side">Profile</button><button data-camera="rear">Rear</button>
         <button data-camera="top">Above</button><button data-camera="wheel">Wheel</button><button data-camera="signature">Optics</button>
-        <span class="divider"></span><button data-command="lights" aria-label="Headlights" title="Headlights"></button>
+        <span class="divider"></span><button data-command="lights" aria-label="Headlights and tail lamps" title="Headlights and tail lamps"></button>
         <button data-command="app:car" aria-label="Doors and paint" title="Doors and paint">Doors</button>
       </div>
     </section>
@@ -217,5 +236,5 @@
   <div id="notice" role="status" aria-live="polite" hidden></div>
   <div id="load" role="status"><span>Preparing the GT</span><progress value="0" max="1"></progress><button id="retry" hidden>Retry loading</button></div>
   <noscript>Enable JavaScript and WebGL 2 to enter the interactive GT.</noscript>
-  <script type="module" src="js/experience.js?v=gt7-1223b"></script>
+  <script type="module" src="js/experience.js?v=gt8-1227"></script>
 </body></html>

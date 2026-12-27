@@ -21,18 +21,21 @@ export function createVehicle(quality,onProgress=()=>{}){
   let cabinRoot,active,actions=[],guides=[],keyLights=[],hinges=[];
   const ray=new THREE.Raycaster();ray.layers.enable(5);
   const ignition={value:1.5},direction={value:0};
+  // Offset along the axle, independent of the car's showroom/road yaw.
+  // In road mode world Z runs down the road, not across the light bar.
+  const lateral={value:new THREE.Vector2(0,1)};
   function opticalSequence(m,role){
-    if(role==='Taillight')return;
-    m.customProgramCacheKey=()=>role+'-optics-v2';
+    m.customProgramCacheKey=()=>role+'-optics-v3';
     m.onBeforeCompile=shader=>{
       shader.uniforms.ignition=ignition;
+      shader.uniforms.lateral=lateral;
       shader.uniforms.directionSign=direction;
-      shader.vertexShader='varying vec3 ledPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\nledPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
-      shader.fragmentShader='uniform float ignition,directionSign;varying vec3 ledPosition;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      shader.vertexShader='uniform vec2 lateral;varying float ledSpan;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nledSpan=dot(lateral,(modelMatrix*vec4(transformed,1.)).xz);');
+      shader.fragmentShader='uniform float ignition,directionSign;varying float ledSpan;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n'+(role==='Signal'
-          ?'totalEmissiveRadiance*=step(.0,ledPosition.x*directionSign);'
-          :'totalEmissiveRadiance*=smoothstep(-.11,.08,ignition-abs(ledPosition.z));'));
+          ?'totalEmissiveRadiance*=step(.0,ledSpan*directionSign);'
+          :'totalEmissiveRadiance*=smoothstep(-.11,.08,ignition-abs(ledSpan));'));
     };
   }
   const probe=new THREE.Vector3();
@@ -146,8 +149,8 @@ export function createVehicle(quality,onProgress=()=>{}){
       }
       if(role==='Roundel silver'){m.envMapIntensity=1.12;}
       if(role==='Paint'){
-        paints.add(m);m.color.set(state.paint);m.metalness=.64;m.roughness=.267;
-        m.clearcoat=.92;m.clearcoatRoughness=.128;m.envMapIntensity=1.09;
+        paints.add(m);m.color.set(state.paint);m.metalness=.68;m.roughness=.239;
+        m.clearcoat=.97;m.clearcoatRoughness=.09;m.envMapIntensity=1.13;
         // Subtle sub-pixel metallic flake. Limit the derivative to prevent
         // high-frequency sparkle when the camera pulls away from the paint.
         m.onBeforeCompile=shader=>{
@@ -174,7 +177,7 @@ export function createVehicle(quality,onProgress=()=>{}){
       if(['Headlight','Taillight','Signal'].includes(role)&&!tags.ambient){
         if(role==='Taillight'){m.emissive.set('#ff041c');m.color.set('#710009');m.toneMapped=false;}
         if(role==='Signal'){m.color.set('#3c2413');m.emissive.set('#ff920d');}
-        opticalSequence(m,role);
+        if(!tags.highStop)opticalSequence(m,role);
         m.userData.strength=m.emissiveIntensity;m.userData.lampType=tags.highStop?'High stop':role;lamps.add(m);
       }
       if(tags.backlight){
@@ -217,10 +220,19 @@ export function createVehicle(quality,onProgress=()=>{}){
   }
   function rigWheels(root,pivots){
     for(const wheel of descriptor.wheels){
-      const pivot=new THREE.Group();pivot.position.fromArray(wheel.position);
-      root.add(pivot);root.updateMatrixWorld(true);
-      const members=[];root.traverse(o=>{if(o.userData.wheel===wheel.name&&o.isMesh)members.push(o);});
-      members.forEach(o=>pivot.attach(o));pivots.push(pivot);
+      // The calliper hangs from the upright. Only the disc, rim and tyre
+      // turn around the axle as distance accumulates.
+      const upright=new THREE.Group(),rolling=new THREE.Group();
+      upright.position.fromArray(wheel.position);
+      upright.add(rolling);root.add(upright);root.updateMatrixWorld(true);
+      const parts=[];
+      root.traverse(o=>{
+        if(!o.isMesh)return;
+        if(o.userData.wheel===wheel.name)parts.push([rolling,o]);
+        if(o.userData.upright===wheel.name)parts.push([upright,o]);
+      });
+      for(const [parent,part] of parts)parent.attach(part);
+      pivots.push({upright,rolling});
     }
   }
   function addPanels(canvases){
@@ -270,7 +282,7 @@ export function createVehicle(quality,onProgress=()=>{}){
   async function load(canvases,style='touring'){
     state.ready=false;state.error=null;
     try{
-      const r=await fetch('assets/models/aura/vehicle.json?v=gt7-1223');
+      const r=await fetch('assets/models/aura/vehicle.json?v=gt8-1227');
       if(!r.ok)throw Error('Vehicle manifest '+r.status);
       descriptor=await r.json();
       const progress=[0,0];
@@ -344,12 +356,13 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     encoder?.(s,dt,direct,skin(s).glow);
     if(steering)steering.rotation.x=s.steer||0;
-    for(const [i,p] of pivots.entries()){
-      p.rotation.z=-(s.distance-s.startDistance)/descriptor.wheelRadius;
-      p.rotation.y=i<2?(s.steer||0)/7:0;
+    for(const [i,{upright,rolling}] of pivots.entries()){
+      rolling.rotation.z=-(s.distance-s.startDistance)/descriptor.wheelRadius;
+      upright.rotation.y=i<2?(s.steer||0)/7:0;
     }
     if(s.lights&&!state.lights)lightAt=s.time;
     ignition.value=s.ignition??(direct||!parked(s)?1.5:Math.min(1.5,Math.max(0,s.time-Math.max(s.startedAt,lightAt))*1.85));
+    lateral.value.set(Math.sin(group.rotation.y),Math.cos(group.rotation.y));
     direction.value=s.turnDirection==='left'?-1:1;
     state.paint=s.paint;state.lights=s.lights;
     targetPaint.set(s.paint);for(const m of paints)m.color.lerp(targetPaint,weight);

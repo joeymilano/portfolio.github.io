@@ -108,14 +108,37 @@ export function createAtelier(container,quality) {
         panel.lookAt(0,0,0);panel.rotateZ(roll);
         cards.push(panel);shot.add(panel);
       };
-      card(-1,3,5.1,11,1.17,[3.6,4.6,5.5],-.07);
-      card(-.8,.98,5.6,10,.51,[1.34,1.68,2.04],.018);
-      card(.6,.86,-4.4,9.6,.56,[1.41,1.82,2.34],-.018);
-      card(5.2,.6,1,6.3,1.44,[.42,.68,1.03],.013);
-      card(.1,2.15,-5.9,12,1.25,[5.6,6.2,7.3],.08);
-      card(-4.3,2.4,1,6.1,1.74,[1.65,2.41,3.56],-.35);
+      card(-1,3,5.1,15,1.18,[3.13,3.89,4.43],-.057);
+      card(.1,2.15,-5.9,16,1.25,[4.17,4.39,5.11],.073);
+      card(-4.7,3.02,1.1,8.7,1.12,[1.5,1.93,2.45],-.171);
       card(5.1,2.7,-1.5,6.7,.69,[3.2,3.41,3.63],-.15);
       card(1,5.8,.3,8.3,2.6,[1.55,1.84,2.25],.8);
+      // Feathered light from the curved walls. Bake once into the same
+      // probe as the softboxes, outside the real-time render path.
+      const cove=new THREE.Mesh(new THREE.CylinderGeometry(6,6,4.8,128,1,true),new THREE.ShaderMaterial({
+        uniforms:{power:{value:power}},
+        side:THREE.BackSide,
+        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+        vertexShader:`varying vec3 local;
+          void main(){local=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`uniform float power;varying vec3 local;
+          float grad(float v,float center,float fall){ float q=(v-center)/fall;return exp(-q*q); }
+          void main(){
+            vec3 dir=normalize(local);
+            float h=local.y/6.;float side=abs(dir.z);
+            float az=atan(dir.z,dir.x);
+            float slope=.026*sin(az*2.-1.92)+.061;
+            float bar=grad(h,slope,.073)*.56+grad(h,slope+.052,.016)*.81;
+            float gradient=grad(h,.212,.22)*.53;
+            float crest=grad(h,.397-.049*dir.z,.041)*.82;
+            float longwall=grad(dir.x,.56,.215)+grad(dir.x,-.68,.29);
+            vec3 led=vec3(.82,.92,1.)*(bar+gradient)*(side*(.61+longwall*1.16)+.077);
+            led+=vec3(1.,.933,.842)*crest*(.09+.45*side);
+            led+=vec3(.8,.86,1.)*grad(h,.22,.285)*grad(dir.z,-.546,.194)*.44*max(0.,-dir.x);
+            gl_FragColor=vec4(led*power,1.);
+          }`
+      }));
+      cove.position.y=1.36;cards.push(cove);shot.add(cove);
     }
     const result=pmrem.fromScene(shot,.008,.1,425);
     for(const card of cards){card.geometry.dispose();card.material.dispose();}
@@ -139,13 +162,13 @@ export function createAtelier(container,quality) {
     scene.fog=new THREE.Fog(p.fog,active?29:65,active?185:p.rain?180:235);
     hemi.color.set(p.bounce);hemi.intensity=active?(sceneIndex===1?1.04:.72):p.roadAmbient;
     broad.visible=active;
-    broad.intensity=.67;
-    key.color.set(p.key);key.intensity=active?(sceneIndex===1?2.38:1.46):p.roadKey;
+    broad.intensity=.41;
+    key.color.set(p.key);key.intensity=active?(sceneIndex===1?1.78:1.02):p.roadKey;
     key.target.position.set(0,0,active?0:-7.5);
-    if(active)key.position.set(-.65,9.8,4.2);
+    if(active)key.position.set(-2.08,10.85,1.22);
     else key.position.fromArray(p.sun).normalize().multiplyScalar(56).add(key.target.position);
-    fill.color.set(p.fill);fill.intensity=active?.88:.42;
-    rim.color.set(p.rain?'#ffc58a':'#e8f5ff');rim.intensity=active?.44:.23;
+    fill.color.set(p.fill);fill.intensity=active?.75:.42;
+    rim.color.set(p.rain?'#ffc58a':'#e8f5ff');rim.intensity=active?.49:.23;
     const extent=active?5.7:31;
     const size=quality.tier==='LOW'?1024:2048;
     if(key.shadow.mapSize.x!==size){
@@ -158,8 +181,8 @@ export function createAtelier(container,quality) {
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.autoUpdate=!active;
     key.shadow.needsUpdate=true;
-    key.shadow.bias=active?-.000065:-.00016;
-    key.shadow.normalBias=active?.004:.026;
+    key.shadow.bias=active?-.00043:-.00016;
+    key.shadow.normalBias=active?.022:.026;
     scene.environment=environment();
     setHeading(heading);
   }

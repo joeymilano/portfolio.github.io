@@ -170,7 +170,7 @@ body[data-reduced-motion=true] *{transition:none!important;animation:none!import
 }
 
 /* Visibility of the chrome follows the active lens. */
-body:is([data-camera=wheel],[data-camera=signature]) #signature{display:none}
+body:is([data-camera=wheel],[data-camera=rearWheel],[data-camera=signature],[data-camera=taillight],[data-camera=sill]) #signature{display:none}
 body[data-camera=top] #signature{display:flex}
 body[data-camera=top] #signature :is(h1,.overline){display:none}
 body[data-camera=top] #coachwork{margin:0}
@@ -567,3 +567,37 @@ body[data-view=cluster][data-mirrors] #mirror-adjust{display:flex}
   #mirror-adjust{top:var(--h);font-size:11px}
   #mirror-adjust button{min-height:31px}
 }
+
+/* The track title opens the native player. The speaker is a separate
+   one-touch control so the music stays in reach throughout the gallery. */
+.utilities #score-toggle{width:auto;display:flex;gap:.55rem;align-items:center;justify-content:center;text-align:right;padding:0 .6rem;border-radius:.7rem;font-weight:500;line-height:1.3;text-shadow:0 1px 6px #0006}
+#score-toggle img{display:none;width:20px;height:20px;border-radius:4px;object-fit:cover;box-shadow:0 0 0 1px #ffffff47}
+#score-toggle span{display:grid;gap:.11rem}
+#score-toggle strong{font-size:clamp(12px,.81rem,22px);font-weight:600}
+#score-toggle small{color:#c5d4de;font-size:clamp(10px,.65rem,19px);letter-spacing:.08em}
+#score-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+#score-panel{pointer-events:auto;position:fixed;z-index:7;top:var(--h);right:max(var(--edge),env(safe-area-inset-right));width:min(376px,calc(100vw - 24px));max-height:calc(100dvh - var(--h) - 10px);overflow:auto;overscroll-behavior:contain;background:#0b141ff5;border:1px solid #a5bbcf40;border-radius:16px;box-shadow:0 13px 52px #03061065;backdrop-filter:blur(24px);font-size:13px;padding:3px 15px;color:#f7f9fb}
+#score-widget iframe{display:block;border:none;border-radius:8px}
+.score-row{display:flex;align-items:center;justify-content:space-between;gap:.55rem}
+#score-status{font-weight:600}
+#score-close{display:grid;place-items:center;margin-right:-11px}
+.score-row a{display:flex;align-items:center;min-height:44px;font-size:12px;color:#c4d3e0}
+#score-library{color:var(--accent);font-weight:600}
+#score-retry{display:block;background:#e2edf4;color:#152131;padding:0 1em;border-radius:10px;width:100%}
+#score-panel button:hover,#score-panel a:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1180px),(max-height:565px){
+  .utilities #score-toggle{min-width:34px;padding:0}
+  #score-toggle span,#score-toggle svg{display:none}
+  #score-toggle img{display:block}
+}
+@media(max-width:720px) and (orientation:portrait){
+  #score-panel{right:12px}
+}
+@media(max-width:369px) and (orientation:portrait),(max-height:565px) and (max-width:714px){
+  .utilities #score-toggle{display:none}
+}
+@media(max-height:565px){#score-panel{top:8px;max-height:calc(100dvh - 16px)}}
+/* Preserve the intrinsic width for the native waveform during a resize,
+   including transitions into presentation mode. */
+#score-panel[inert],#score-widget[inert]{visibility:hidden;pointer-events:none}
+#score-widget[inert]{position:absolute;width:calc(100% - 30px)}

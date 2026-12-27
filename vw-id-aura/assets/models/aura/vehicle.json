@@ -52,12 +52,12 @@
       ]
     }
   ],
-  "version": "gt7-20261223",
+  "version": "gt8-20261227",
   "forward": "+X",
-  "length": 5.058,
+  "length": 5.075,
   "width": 2.1,
   "widthWithMirrors": 2.374,
-  "height": 1.392,
+  "height": 1.418,
   "wheelRadius": 0.392,
   "wheels": [
     {
@@ -241,9 +241,9 @@
       "MID": "assets/models/aura/aura-tour-drive.glb",
       "LOW": "assets/models/aura/aura-tour-mobile.glb"
     },
-    "length": 5.058,
+    "length": 5.075,
     "width": 2.1,
     "widthWithMirrors": 2.374,
-    "height": 1.46
+    "height": 1.457
   }
 }
