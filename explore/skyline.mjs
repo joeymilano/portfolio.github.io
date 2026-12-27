@@ -41,9 +41,14 @@ void main(){
   vec3 river=mix(vec3(.008,.014,.026),vec3(.092,.135,.194),daylight);
   outside=mix(outside,upper,1.-exp(-max(0.,uv.y-1.)*1.35));
   outside=mix(outside,river,1.-exp(-water*3.3));
-  // A thin veil of sun over the river. Leave the night exposure alone.
+  // Gradient in the air above the city. Keep waterfront details sharp
+  // and reserve the strongest cobalt tint for the dark upper sky.
+  float haze=smoothstep(.30,.85,uv.y)*(1.-daylight);
+  outside+=vec3(.001,.014,.052)*haze;
+  outside*=mix(vec3(.85,1.03,1.14),vec3(.99,1.,1.03),daylight);
+  // A thin veil of sun over the river.
   vec2 sun=(uv-vec2(.945,.56))*vec2(1.6,1.);
-  outside+=daylight*vec3(.44,.28,.09)*smoothstep(.01,.48,uv.y)/(1.+dot(sun,sun)*3.5);
+  outside+=daylight*vec3(.35,.23,.081)*smoothstep(.01,.48,uv.y)/(1.+dot(sun,sun)*3.5);
   gl_FragColor=vec4(mix(mix(river,upper,smoothstep(0.,1.,uv.y)),outside,photographs),1.);
   #include <colorspace_fragment>
 }`;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {collections} from './collections-data.mjs?v=turntable1';
-import {addFittings} from './studio-fittings.mjs?v=20261212-optics1';
+import {addFittings} from './studio-fittings.mjs?v=20261227-studio2';
 
 // One small, mipmapped tile for the room. R contains broad mottling, G individual
 // fibres, B fine dust. Different cuts of the same stock share this single sampler.
@@ -163,16 +163,6 @@ const linen=`
  vec3 canvas=fabric*light*(1.+.34*(weave.g-.5)+.19*(weave.b-.5)+.064*rib-.38*hems);
  outgoingLight=mix(canvas,fabric*mix(1.62,.72,bakedMix)*(1.05-3.*length(delta)),cap);
 `;
-const leaves=`
- vec3 speck=texture2D(stockTex,p.xz*2.).rgb;
- float top=smoothstep(.0,1.,n.y);
- diffuseColor.rgb=mix(vec3(.019,.065,.036),vec3(.084,.200,.067),speck.r)*(.71+.34*top);
- roughnessFactor=.57;
-`;
-const foliage=`
- float wrap=.24+.27*abs(dot(normal,normalize(vViewPosition)));
- outgoingLight+=diffuseColor.rgb*mix(.19,.43,bakedMix)*wrap;
-`;
 // The packed library combines all three shelves by material. Undo the nine
 // rolls from build-room.py (seed 23) about each volume's original centre.
 // Height in metres, roll in degrees. Other books have a 30 mm half-width.
@@ -283,15 +273,42 @@ const swatches={
  'Chair woven':[wool,''],
  'Graphite mineral':[limewash,''],
  'Parchment linen':['',linen],
- 'Leaves':[leaves,foliage],
  // Keep the type legible directly under the middle shelf's strip light.
  'Book cloth':[spines,'if(p.y>1.70 && p.y<2.30)outgoingLight*=mix(.22,1.,bakedMix);'],
  'Powder coated':[metal,graphite],
  'Brushed warm':[metal,'']
 };
 
-export function finishInterior(scene,room,{mobile}){
+// Keep the curved back and frame. The cushion and its support are packed
+// into two different indexed meshes. Only these parts cross 1.12 m in
+// either room asset. Drop their faces without touching the baked UVs.
+function lowBackChair(room){
+ const chair=room.getObjectByName('chair');
+ if(!chair)return;
+ chair.updateWorldMatrix(true,true);
+ const v=new T.Vector3();
+ chair.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  const g=mesh.geometry;
+  if(!g.index)return;
+  const pos=g.attributes.position,indices=g.index.array;
+  const high=new Uint8Array(pos.count);
+  for(let i=0;i<pos.count;i++){
+   high[i]=v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).y>1.12;
+  }
+  if(!high.includes(1))return;
+  const keep=[];
+  for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2];
+   if(!high[a]&&!high[b]&&!high[c])keep.push(a,b,c);
+  }
+  g.setIndex(keep);
+ });
+}
+
+export function finishInterior(scene,room,{mobile,day={value:1}}){
  alignLibrary(room);
+ lowBackChair(room);
  const tile=stock(),seen=new Set();
  tile.anisotropy=mobile?1:2;
  room.traverse(mesh=>{
@@ -302,7 +319,6 @@ export function finishInterior(scene,room,{mobile}){
    seen.add(mat);
    const key=Object.keys(swatches).find(k=>mat.name.startsWith(k));
    if(!key||(key==='Book cloth'&&!spine))continue;
-   if(key==='Leaves')mat.side=T.DoubleSide;
    const [before,after]=swatches[key];
    // Keep the baked indirect light intact, including on the adjusted books.
    const patch=mat.onBeforeCompile,program=mat.customProgramCacheKey();
@@ -328,5 +344,5 @@ export function finishInterior(scene,room,{mobile}){
    mat.customProgramCacheKey=()=>program+'-finish-'+key;
   }
  });
- addFittings(scene,room,mobile);
+ addFittings(scene,room,mobile,day);
 }

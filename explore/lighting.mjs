@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {addPracticalLights,finishSurface} from './atmosphere.mjs?v=20261212-optics1';
+import {addPracticalLights,finishSurface} from './atmosphere.mjs?v=20261227-studio2';
 
 const {lerp}=THREE.MathUtils;
 const nightSky=new THREE.Color(0xaccaff), daySky=new THREE.Color(0xdceeff);
@@ -128,5 +128,5 @@ export function createLighting(scene,renderer,mobile,initialDay){
   bakedMix.value=mix;
   renderer.toneMappingExposure=lerp(.95,1.07,mix);
  }
- return {register,bake,update,setShadowQuality,refreshShadows,get mix(){return mix}};
+ return {daylight:bakedMix,register,bake,update,setShadowQuality,refreshShadows,get mix(){return mix}};
 }

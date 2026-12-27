@@ -15,7 +15,7 @@ export function initLightMode(){
   const poster=document.querySelector('#scene-poster');
   if(document.body.dataset.loadState==='complete'||poster.dataset.mode===mode)return;
   poster.dataset.mode=mode;
-  poster.querySelector('source').srcset=`/explore/assets/poster-optics1-${mode}-mobile.webp`;poster.querySelector('img').src=`/explore/assets/poster-optics1-${mode}-desktop.webp`;
+  poster.querySelector('source').srcset=`/explore/assets/poster-studio2-${mode}-mobile.webp`;poster.querySelector('img').src=`/explore/assets/poster-studio2-${mode}-desktop.webp`;
  }
  const notify=()=>{sync();window.dispatchEvent(new CustomEvent('studio:lighting',{detail:{mode}}));};
  let boundary;

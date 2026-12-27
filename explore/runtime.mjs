@@ -1,18 +1,19 @@
+import {fitWorkbench} from './workbench.mjs?v=20261227-studio2';
 import {createLivePanel} from './live-panel.mjs?v=20261212-computer1';
 import {readPrint,validPrint,drawCells} from './pixel-print.mjs?v=20261212-computer1';
-import {finishPortrait} from './portrait-finish.mjs?v=20261212-optics1';
+import {finishPortrait} from './portrait-finish.mjs?v=20261227-studio2';
 import {finishHiFi} from './hi-fi-finish.mjs?v=20261212-optics1';
 import {addKeycaps} from './keycaps.mjs?v=20261212-optics1';
-import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261212-optics1';
-import {finishInterior} from './interior-finish.mjs?v=20261212-optics1';
+import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261227-studio2';
+import {finishInterior} from './interior-finish.mjs?v=20261227-studio2';
 import {createReefTank} from './reef-tank.mjs?v=20261212-optics1';
 import {arcadeArt} from './arcade-art.mjs?v=20261212';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
-import {createLighting} from './lighting.mjs?v=20261212-optics1';
+import {createLighting} from './lighting.mjs?v=20261227-studio2';
 import {shouldRender,renderClock,isIdle,qualityProfile,advanceQuality,compactRenderer,renderRatio,shadowDue} from './performance.mjs?v=20261212-optics1';
 import {bakedScales,lightmapUrls,patchLightChunks} from './baked-light.mjs?v=20261212';
-import {createSkyline} from './skyline.mjs?v=20261212';
-import {createAvatarMotion} from './avatar-motion.mjs?v=20260927-palm20';
+import {createSkyline} from './skyline.mjs?v=20261227-studio2';
+import {createAvatarMotion,lidClosure} from './avatar-motion.mjs?v=20261227-studio2';
 import {createDeskObjects} from './desk-objects.mjs?v=20261212-optics1';
 import {currentScreen} from './finfold-screen.mjs?v=20261212-optics1';
 import {applyMonitorImage,screenNormal,monitorFeed} from './screen-material.mjs?v=20261212-optics1';
@@ -191,7 +192,6 @@ function frame(ms=0){
   record.rotation.y-=recordSpeed*dt;
   const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
  reefTank?.update(reduced.matches?0:dt,lighting.mix);
- portraitUpdate?.(lighting.mix);
  if(livePanel){
   const center=target.set(...anchors.finfold);
   const distance=center.distanceTo(camera.position);
@@ -207,7 +207,9 @@ function frame(ms=0){
  if(avatar){
   const t=clock.getElapsedTime();
   avatar.scale.y=reduced.matches?1:1+Math.sin(t*1.4)*.001;
-  const pose=avatarMotion.update(t,damping,reduced.matches||!!selected);
+  const working=selected!=='about';
+  portraitUpdate?.(lighting.mix,working,damping,reduced.matches||selected?0:lidClosure(t));
+  const pose=avatarMotion.update(t,damping,reduced.matches||!!selected,working);
   for(const hand of typingMeshes){
    hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Left]=pose.left;
    hand.morphTargetInfluences[hand.morphTargetDictionary.Typing_Right]=pose.right;
@@ -257,8 +259,12 @@ function frame(ms=0){
  if(!selected||document.body.dataset.workTransition==='enter')projectMarkers();
  raf=requestAnimationFrame(frame);
 }
+// The screen plane and the rim on its back project to different places
+// at a grazing angle. The camera still targets the centre of the live LCD.
+const rearHub=new THREE.Vector3(.3653,1.276,.8935);
 function projectMarkers(){
- const w=root.clientWidth,h=root.clientHeight;for(const [id,p] of Object.entries(anchors)){const entry=hotspotCache.get(id);if(!entry)continue;const button=entry.button;target.set(...p).project(camera);const visible=target.z<=1&&Math.abs(target.x)<=.96&&Math.abs(target.y)<=.86;if(button.hidden)button.hidden=false;if(button.dataset.visible!==String(visible)){button.dataset.visible=String(visible);button.tabIndex=visible?0:-1;button.setAttribute('aria-hidden',String(!visible));if(!visible&&document.activeElement===button)button.blur();}const position=`translate3d(${Math.round((target.x*.5+.5)*w*2)/2}px,${Math.round((-target.y*.5+.5)*h*2)/2}px,0) translate(-50%,-50%)`;if(entry.position!==position){button.style.transform=position;entry.position=position;}}
+ const rear=workFacing&&target.copy(camera.position).sub(rearHub).dot(workFacing)<0;
+ const w=root.clientWidth,h=root.clientHeight;for(const [id,p] of Object.entries(anchors)){const entry=hotspotCache.get(id);if(!entry)continue;const button=entry.button;if(id==='finfold'&&rear)target.copy(rearHub);else target.set(...p);target.project(camera);const visible=target.z<=1&&Math.abs(target.x)<=.96&&Math.abs(target.y)<=.86;if(button.hidden)button.hidden=false;if(button.dataset.visible!==String(visible)){button.dataset.visible=String(visible);button.tabIndex=visible?0:-1;button.setAttribute('aria-hidden',String(!visible));if(!visible&&document.activeElement===button)button.blur();}const position=`translate3d(${Math.round((target.x*.5+.5)*w*2)/2}px,${Math.round((-target.y*.5+.5)*h*2)/2}px,0) translate(-50%,-50%)`;if(entry.position!==position){button.style.transform=position;entry.position=position;}}
 }
 function frameSelection(damping){
  const w=root.clientWidth,h=root.clientHeight;let goal=0;
@@ -318,7 +324,7 @@ try{
  const picked=hit=>{
   if(!hit)return null;
   const {object,point:p}=hit;
-  if((Math.abs(p.x-.646)<.103&&Math.abs(p.z-.236)<.11&&p.y>1.292&&p.y<1.486)
+  if((Math.hypot(p.x-.646,p.z-.236)<.14&&p.y>1.327&&p.y<1.408)
     ||(Math.abs(p.x-2.67)<.118&&Math.abs(p.z+1.9)<.118&&p.y>.909&&p.y<1.16)
     ||(Math.abs(p.x+2.6)<.13&&Math.abs(p.z-1.48)<.13&&p.y>1.121&&p.y<1.433))return 'lamp';
   const n=object.name.toLowerCase();
@@ -490,8 +496,9 @@ try{
  }).catch(error=>console.warn('Artwork unavailable',error));
  await Promise.all([roomFile,skylineFile,turntableFile,avatarFile,screenFile,coverFile,sleeveFile,gameFile,gameScreenFile,creativePropsFile,...artFiles]);
  finishHiFi(scene,{mobile:mobileHardware});
- finishInterior(scene,room.scene,{mobile:mobileHardware});
+ finishInterior(scene,room.scene,{mobile:mobileHardware,day:lighting.daylight});
  addShelfObjects(scene,mobileHardware);
+ fitWorkbench(scene,room.scene,mobileHardware,lighting.daylight);
  hangPrintout();
  addKeycaps(scene,room.scene,mobileHardware);
  ktx2.dispose();

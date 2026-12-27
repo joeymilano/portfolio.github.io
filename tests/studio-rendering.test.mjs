@@ -55,8 +55,9 @@ const hooks=registerHooks({resolve(specifier,context,nextResolve){
 const THREE=await import(threeURL);
 const {GLTFLoader}=await import('../vw-id-aura/vendor/addons/loaders/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../explore/vendor/meshopt_decoder.mjs');
-const {createAvatarMotion}=await import('../explore/avatar-motion.mjs');
+const {createAvatarMotion,lidClosure}=await import('../explore/avatar-motion.mjs');
 const {finishInterior}=await import('../explore/interior-finish.mjs');
+const {fitWorkbench}=await import('../explore/workbench.mjs');
 const {finishPortrait}=await import('../explore/portrait-finish.mjs');
 const {addShelfObjects,hangPrint}=await import('../explore/studio-fittings.mjs');
 const {screenNormal,monitorFeed,applyMonitorImage}=await import('../explore/screen-material.mjs');
@@ -118,6 +119,99 @@ test('handheld avatar retains both typing morphs, texture coordinates and head p
   assert.deepEqual([...moving].sort(),['Typing_Left','Typing_Right']);
   motion.update(10,1,false);
   assert.ok(head.parent.rotation.y>.02);
+});
+
+test('the collar stays on the shoulders and the glasses follow both head poses',async()=>{
+  const avatar=await compactScene('avatar-v1',620_000,66_000);
+  avatar.position.set(1.244,.5976,.177);
+  const motion=createAvatarMotion(avatar);
+  finishPortrait(avatar,{mobile:true,day:0});
+  const collar=avatar.getObjectByName('avatar_collar');
+  assert.equal(collar.parent,avatar);
+  assert.equal(collar.userData.item,'about');
+  assert.ok(collar.geometry.index.count/3<=600);
+  const box=new THREE.Box3().setFromObject(collar);
+  assert.ok(box.min.y<1.17&&box.max.y>1.22&&box.max.y<1.25);
+  const pivot=avatar.getObjectByName('avatar_neck_pivot');
+  for(const side of [-1,1]){
+    const temple=avatar.getObjectByName('glasses_temple_'+side);
+    assert.equal(temple.parent,pivot);
+    const direction=new THREE.Vector3(-.258819,0,.965926);
+    const eye=new THREE.Vector3(1.1677,1.375,.241);
+    const point=new THREE.Vector3();
+    let end=-Infinity;
+    temple.traverse(o=>{
+      if(!o.isMesh)return;
+      const p=o.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){
+        point.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+        end=Math.max(end,point.sub(eye).dot(direction));
+      }
+    });
+    assert.ok(end>.104&&end<.108,'temple end meets the rim');
+  }
+  motion.update(0,1,true,true);
+  avatar.updateMatrixWorld(true);
+  assert.ok(pivot.rotation.y<-.16&&pivot.rotation.x>0);
+  assert.ok(box.equals(new THREE.Box3().setFromObject(collar)));
+  motion.update(0,1,true,false);
+  assert.equal(pivot.rotation.y,0);
+  assert.equal(pivot.rotation.x,0);
+});
+
+test('blink timing has short closures and returns to rest',()=>{
+  let closed=0;
+  for(let i=0;i<2900;i++){
+    const amount=lidClosure(i/100);
+    assert.ok(amount>=0&&amount<=1);
+    if(amount>.98)closed++;
+  }
+  assert.ok(closed>=6&&closed<36);
+  assert.equal(lidClosure(0),0);
+  assert.equal(lidClosure(29),0);
+});
+
+test('desk fittings replace the old props in one bounded draw and meet the desktop',async()=>{
+ for(const mobile of [true,false]){
+  const scene=new THREE.Scene();
+  const room=await compactScene('room-v2',540_000,34_000);
+  assert.ok(room.getObjectByName('mouse')&&room.getObjectByName('task_lamp'));
+  fitWorkbench(scene,room,mobile,{value:0});
+  assert.equal(room.getObjectByName('mouse'),undefined);
+  assert.equal(room.getObjectByName('task_lamp'),undefined);
+  assert.equal(scene.children.length,1);
+  const g=scene.children[0].geometry;
+  assert.ok(g.attributes.position.count/3<=(mobile?4800:6500));
+  for(const attribute of ['position','normal','color']){
+    assert.ok(g.getAttribute(attribute).array.every(Number.isFinite));
+  }
+  const p=g.attributes.position,v=new THREE.Vector3();
+  let base=Infinity,top=-Infinity;
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i);
+    if(Math.hypot(v.x-.512,v.z-.597)>.066)continue;
+    base=Math.min(base,v.y);top=Math.max(top,v.y);
+  }
+  assert.ok(Math.abs(base-.8125)<.0002&&top>.848&&top<.854);
+  finishInterior(scene,room,{mobile});
+  const camera=new THREE.Box3().setFromObject(room.getObjectByName('camera_prop'),true);
+  assert.ok(Math.abs(camera.min.y-.8725)<.0002,'camera touches cabinet');
+  let highest=0;
+  room.getObjectByName('chair').traverse(o=>{
+    if(!o.isMesh)return;
+    const {index,attributes}=o.geometry;
+    for(const i of index.array){
+      highest=Math.max(highest,v.fromBufferAttribute(attributes.position,i).applyMatrix4(o.matrixWorld).y);
+    }
+  });
+  assert.ok(highest>1.08&&highest<1.12,'backrest retained without protruding into the portrait');
+  for(const name of ['Desk_plant','Window_plant','Shelf_plant']){
+    const pot=room.getObjectByName(name);
+    let count=0;
+    pot.traverse(o=>{if(o.isMesh)count++});
+    assert.equal(count,1,'only the original ceramic pot remains');
+  }
+ }
 });
 
 test('studio detail batches have finite geometry, bounded draw costs and a working monitor target',()=>{

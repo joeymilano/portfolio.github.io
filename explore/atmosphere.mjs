@@ -61,6 +61,18 @@ const floor=`
    vec3 reflected=vec3(.093,.055,.028)*falloff(desk/vec2(1.15,.44));
    reflected+=vec3(.029,.045,.094)*falloff((v-vec2(1.5,.09))/vec2(.92,1.86));
    outgoingLight+=reflected*(1.-occlusion)*(1.-.84*bakedMix)*max(.08,1.-contact);
+   // A broad patch of reflected window light. Keep the felt matte and
+   // let just the honed floor catch the colours of the glass and arcade.
+   float windowEdge=v.x+.56*v.y;
+   float spill=smoothstep(.12,.6,windowEdge)*(1.-smoothstep(2.04,2.84,windowEdge));
+   float spread=falloff((v-vec2(.6,.6))/vec2(1.28,1.65));
+   vec3 blue=vec3(.007,.033,.071)*spill*spread;
+   float edge=abs(abs(desk.y)-.40);
+   vec3 cove=vec3(.081,.035,.009)*footprint(vec2(desk.x,edge),vec2(.82,.01),.38);
+   float sheen=1.-smoothstep(.0,.012,point.y);
+   vec3 reef=vec3(.002,.062,.111)*falloff((v-vec2(-.15,-.60))/vec2(.40,.86));
+   vec3 marquee=vec3(.138,.034,.006)*falloff((v-vec2(-2.9,-.7))/vec2(.32,.72));
+   outgoingLight+=(blue+cove*.32+(reef+marquee)*sheen)*(1.-bakedMix)*max(.0,1.-contact);
  }`;
 const timber=`
  if(point.y>.805 && point.y<.815 && point.x>-.45){
@@ -74,9 +86,11 @@ const timber=`
    occlusion+=footprint(v-vec2(-.02,.17),vec2(.09),.046);
    occlusion+=.87*falloff(vec2(max(0.,length(v-vec2(.5694,.2998))-.088)/.022,0.));
    vec2 mouse=alongDesk(v-vec2(.512,.597));
-   occlusion+=.96*footprint(mouse,vec2(.040,.022),.015);
+   occlusion+=.96*(1.-smoothstep(.71,1.32,length(mouse/vec2(.037,.061))));
    occlusion+=footprint(v-vec2(.34,.85),vec2(.105,.085),.036);
-   outgoingLight+=vec3(.22,.091,.031)*falloff((v-vec2(.59,.54))/.43)*(1.-.9*bakedMix);
+   outgoingLight+=vec3(.32,.137,.043)*falloff((v-vec2(.59,.42))/.34)*(1.-.9*bakedMix);
+   vec2 monitor=alongDesk(v-vec2(.212,.946));
+   outgoingLight+=vec3(.009,.055,.091)*falloff(monitor/vec2(.29,.16))*(1.-.7*bakedMix);
    outgoingLight*=max(.12,1.-occlusion*.86);
  }
  if(point.x< -1.10 && point.z>1.15 && point.y>.82){
@@ -86,6 +100,7 @@ const timber=`
    outgoingLight*=max(.11,1.-base*.83-lamp*.82);
  }
  if(point.x>1.1 && point.z< -1.5){
+   if(point.y>.869)outgoingLight*=1.-.78*footprint(point.xz-vec2(2.34,-1.80),vec2(.097,.031),.027);
    outgoingLight+=vec3(.46,.146,.024)*falloff((point.xy-vec2(2.68,.96))/.168)*(1.-.91*bakedMix);
  }
  if(point.x<-.45 && point.z< -1.5){
@@ -111,7 +126,7 @@ const plaster=`
  vec3 distanceToStrip=(dy+.11)/.21;
  float led=dot(coverage,1./(1.+distanceToStrip*distanceToStrip))*endstop;
  float shadow=falloff(vec2(0.,(v.y-level)/.12))*endstop;
- vec3 evening=vec3(.195,.078,.021),daytime=vec3(.084,.034,.012);
+ vec3 evening=vec3(.246,.086,.018),daytime=vec3(.084,.034,.012);
  outgoingLight*=1.-.76*shadow;
  outgoingLight+=mix(evening,daytime,bakedMix)*led;
  // Soft shelf occlusion is visible on the plaster even at night.
@@ -130,6 +145,10 @@ const plaster=`
  float light=falloff((v-vec2(.84,2.1))/vec2(1.20,1.7));
  outgoingLight+=mix(vec3(.006,.013,.046),vec3(.57,.38,.19),bakedMix)*light;
  outgoingLight*=.47+.53*smoothstep(.04,1.,v.y);
+ // Preserve the negative space beneath the books and the vertical reveal.
+ float wall=smoothstep(.48,1.,abs(point.x-.07));
+ vec3 moon=vec3(.003,.027,.078)*falloff((v-vec2(-1.25,2.66))/vec2(1.02,1.32));
+ outgoingLight+=wall*moon*(1.-bakedMix);
  // The recessed backing behind the acoustic screen catches very little fill.
  if(point.z< -2.40 && point.y<3.60)
    outgoingLight*=mix(.096,1.,smoothstep(.482,.53,abs(point.x-.067)));
@@ -160,7 +179,7 @@ export function finishSurface(name){
 
 // Seven angled walnut slats shade the narrow upper window. Their real shadows
 // cross the workbench. Batch the matching acoustic fins into the same draw.
-function windowJoinery(scene){
+function windowJoinery(scene,day){
  const ribs=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({
   color:0x65432e,roughness:.63,envMapIntensity:.24
  }),25);
@@ -176,6 +195,19 @@ function windowJoinery(scene){
  }
  for(let i=0;i<7;i++)slat(i,2.025,3.50-i*.086,-2.32,2.84,.012,.093,.32);
  for(let i=0;i<18;i++)slat(i+7,-.413+i*.056,1.80,-2.392,.038,3.60,.056,0);
+ ribs.material.onBeforeCompile=s=>{
+  s.uniforms.skyDay=day;
+  s.vertexShader='varying vec3 fin;\n'+s.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\nfin=(instanceMatrix*vec4(position,1.)).xyz;');
+  s.fragmentShader='varying vec3 fin;uniform float skyDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    float front=smoothstep(-2.397,-2.362,fin.z);
+    float distanceY=abs(fin.y-1.665);
+    float beam=1./(1.+18.*distanceY*distanceY);
+    float shaft=1./(1.+2.5*distanceY*distanceY);
+    outgoingLight+=vec3(.003,.052,.133)*front*(beam+.23*shaft)*(1.-.81*skyDay);
+    #include <opaque_fragment>`);
+ };
+ ribs.material.customProgramCacheKey=()=>'reef-sidelight';
  ribs.name='Walnut screen';
  ribs.castShadow=true;
  ribs.receiveShadow=true;
@@ -185,7 +217,7 @@ function windowJoinery(scene){
 // Small, depth-tested light halos and dust share one geometry. These live in
 // the room and disappear behind objects. No scene copy, blur or render target.
 export function addPracticalLights(scene,day,mobile){
- windowJoinery(scene);
+ windowJoinery(scene,day);
  const vertices=[],properties=[],coords=[],colours=[],indices=[];
  function quad(x,y,z,w,h,kind,seed,colour){
   const i=vertices.length/3;
@@ -200,9 +232,12 @@ export function addPracticalLights(scene,day,mobile){
  // Round lamps (0) face the lens. Strip lights (1) stay attached to the shelf.
  quad(2.67,1.02,-1.90,.63,.63,0,.12,[.46,.21,.065]);
  quad(-2.60,1.24,1.48,.58,.74,0,.226,[.27,.126,.036]);
- quad(.646,1.325,.236,.33,.21,0,.148,[.43,.219,.048]);
+ // The whole halo sits just ahead of the curved shade at oblique angles.
+ quad(.646,1.326,.236,.225,.099,0,.184,[.196,.096,.022]);
  for(let i=0;i<3;i++)quad(-1.65,.96+i*.69,-1.88,1.25,.125,1,0,[.24,.111,.028]);
- quad(.078,1.697,-2.021,.50,.11,1,0,[.021,.27,.44]);
+ quad(.078,1.697,-2.021,.52,.16,1,0,[.021,.27,.44]);
+ quad(.078,1.715,-2.15,.77,.6,0,.01,[.0,.076,.13]);
+ quad(.33,1.28,.91,.28,.31,0,.036,[.02,.087,.13]);
  // A fixed distribution keeps the initial image reproducible.
  let state=1212;
  const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
