@@ -41,7 +41,6 @@ const intentionallyNonIndexablePages = [
   "yiyuduochi.html",
   "writing/repurpose-one-brief-eleven-platforms.html",
   "en/writing/repurpose-one-brief-eleven-platforms.html",
-  "vw-id-aura/model-test.html",
 ];
 
 function publicUrlForFile(file) {

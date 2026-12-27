@@ -4,10 +4,11 @@ Usage: python3 qa-apex.py
 Requires: server running at http://localhost:8765/vw-id-aura/
 """
 import sys, time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:8765/vw-id-aura/"
-OUT = "qa"
+OUT = Path(__file__).resolve().parents[1] / "qa"
 
 def shoot(page, name, wait_ms=1200):
     page.wait_for_timeout(wait_ms)
@@ -15,6 +16,7 @@ def shoot(page, name, wait_ms=1200):
     print(f"  saved qa/apex-{name}.png")
 
 def main():
+    OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=[
             "--use-gl=angle", "--enable-webgl", "--ignore-gpu-blocklist"
