@@ -212,7 +212,7 @@ export function createControls({demo,audio,storage,notify,navigate,scenario,getM
       const id=a.slice(-2);s.doors[id]=!s.doors[id];
     }else if(a==='closeAll'){doors.forEach(id=>s.doors[id]=false);}
     else if(a==='lights')s.lights=!s.lights;
-    else if(a==='paint'&&Object.hasOwn(paints,b)){s.paint=b;s.paintChosen=true;}
+    else if(a==='paint'&&Object.hasOwn(paints,b))s.paint=b;
     else if(a==='environment'){s.environment=Number(b);}
     else if(a==='sync'){s.sync=!s.sync;if(s.sync)s.passengerTemp=s.driverTemp;}
     else if(a==='fan')s.fan=b?Number(b):(s.fan+1)%6;

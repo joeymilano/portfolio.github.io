@@ -102,9 +102,22 @@ test('climate feedback returns to music, and individual zone commands break sync
   command('sync');assert.equal(s.passengerTemp,16);
 });
 
+test('the showroom presents the petrol blue Fastback as its only body style',()=>{
+  const {s}=rig();
+  assert.equal(s.bodyStyle,'fastback');
+  assert.equal(s.paint,'#165566');
+  assert.equal(skin(s).id,'dune');
+  const html=read('index.html').toString();
+  const label=html.match(/<div id="coachwork">([\s\S]*?)<\/div>/)[1];
+  assert.equal(label.replace(/<[^>]*>/g,'').trim(),'Fastback');
+  assert.doesNotMatch(label,/<button|role="button"/);
+  assert.doesNotMatch(html,/data-style=|Compare the Touring/);
+});
+
 test('a manually saved lighting scene wins over the body and mode presets',()=>{
   const prefs=new Map(),storage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};
   const {s,command}=rig(storage);
+  s.bodyStyle='touring';lightByMode(s,colours,zones);
   assert.equal(skin(s).id,'contour');
   assert.equal(s.lamps.doors.colour,'#ffa550');
   command('zone:doors');command('colour:6');command('level',.33);command('save');

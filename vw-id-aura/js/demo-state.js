@@ -25,7 +25,7 @@ export function createDemoState() {
     chargeTarget:80,chargePower:0,chargeMinutes:0,chargedKwh:0,
     driverTemp:21.5,passengerTemp:21.5,sync:true,fan:2,
     driverHeat:0,passengerHeat:0,vent:'face',ambience:'#8db4c7',
-    lights:true,paint:'#b69473',bodyStyle:'touring',reducedMotion:false,
+    lights:true,paint:'#165566',bodyStyle:'fastback',reducedMotion:false,
     roadName:'Wolfsburg',turnTitle:'Continue',turnDirection:'straight',
     turnKind:'continue',remainingKm:4.2,nextTurnMeters:0,etaMin:9
   };

@@ -21,11 +21,13 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let storage;
 try{if(!quality.capture)storage=localStorage;}catch{}
 initCabin(s,storage);
-// A shared comparison link may preview a mode without overwriting saved settings.
 const preview=new URLSearchParams(location.search);
-s.bodyStyle=preview.get('body')==='touring'?'touring':'fastback';
-s.paint=s.bodyStyle==='touring'?'#b69473':'#165566';
-lightByMode(s,colours,zones);
+// Retire the body selector in old shared links without losing the requested camera.
+if(preview.has('body')){
+  const url=new URL(location.href);
+  url.searchParams.delete('body');
+  history.replaceState(history.state,'',url);
+}
 if(!quality.capture&&modes.includes(preview.get('mode'))){
   s.mode=preview.get('mode');s.finish='auto';s.theme='auto';
   lightByMode(s,colours,zones);
@@ -122,27 +124,6 @@ function showLevel(){
   clearTimeout(levelTimer);
   levelTimer=setTimeout(()=>bar.hidden=true,1450);
 }
-let nextStyle='';
-function writeStyle(){
-  const url=new URL(location.href);
-  url.searchParams.set('body',s.bodyStyle);
-  history.replaceState(null,'',url);
-}
-async function chooseBody(style){
-  if(nextStyle||style===s.bodyStyle||!vehicle.state.ready)return;
-  if(!parked(s)){notify('Park first to change the body style.');return;}
-  nextStyle=style;status();
-  try{
-    if(!await vehicle.changeBody(style,()=>parked(s)&&s.view==='showroom'))return;
-    if(!s.paintChosen)s.paint=style==='touring'?'#b69473':'#165566';
-    s.bodyStyle=style;
-    lightByMode(s,colours,zones);
-    writeStyle();vehicle.update(s,0,true,audio.playing);
-    ui.invalidate();world();
-  }catch(e){
-    console.error(e);notify('Could not load this body style. Try again.');
-  }finally{nextStyle='';status();}
-}
 function status(){
   const theme=skin(s);
   document.body.dataset.mode=s.mode;
@@ -214,12 +195,6 @@ function status(){
   $('#motion').setAttribute('aria-pressed',s.reducedMotion);
   $('#paint-name').textContent=paints[s.paint];
   document.body.dataset.body=s.bodyStyle;
-  $('#coachwork').setAttribute('aria-busy',!!nextStyle);
-  for(const b of all('[data-style]')){
-    b.setAttribute('aria-pressed',b.dataset.style===s.bodyStyle);
-    b.toggleAttribute('data-pending',b.dataset.style===nextStyle);
-    b.disabled=!!nextStyle||!vehicle?.state.ready;
-  }
   $('#edition').textContent='0'+(views.indexOf(s.view)+1)+' / 04';
   $('#hint').textContent=({showroom:'Drag to orbit  ·  Scroll to zoom  ·  Select a door',cluster:'Tap a widget  ·  ← → Browse  ·  ↑ ↓ Flip  ·  Hold to open',console:parked(s)?'Swipe cards sideways  ·  Drag a card up to Panorama  ·  Pull down for controls':'Tap the route card or hold the wheel menu to pin navigation',autonomous:'Assisted driving simulation  ·  Wolfsburg, Germany'})[s.view];
   if(s.view==='showroom'){
@@ -553,7 +528,6 @@ function presentation(on){
   }
 }
 function initControls(){
-  for(const b of all('[data-style]'))b.onclick=()=>chooseBody(b.dataset.style);
   $('#focus-view').onclick=()=>presentation(true);
   $('#restore-controls').onclick=()=>presentation(false);
   addEventListener('pointermove',revealControl,{passive:true});

@@ -15,22 +15,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Volkswagen ID.AURA GT Interior | Interactive HMI Concept | Joey Zhao</title>
-  <meta name="description" content="Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
+  <meta name="description" content="Explore Joey Zhao’s independent Volkswagen ID.AURA GT Fastback concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
   <meta name="theme-color" content="#11171b">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Volkswagen ID.AURA GT Interior | Interactive HMI Concept">
-  <meta property="og:description" content="Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
+  <meta property="og:description" content="Explore Joey Zhao’s independent Volkswagen ID.AURA GT Fastback concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.">
   <meta property="og:url" content="https://joeyzhao.cc/vw-id-aura/">
-  <meta property="og:image" content="https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg">
+  <meta property="og:image" content="https://joeyzhao.cc/vw-id-aura/assets/models/aura/preview.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://joeyzhao.cc/vw-id-aura/">
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-400.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/manrope-600.woff2" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="css/precision.css?v=gt10-1228">
+  <link rel="stylesheet" href="css/precision.css?v=fb-1228">
 
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Compare the Touring and Fastback in Joey Zhao’s independent Volkswagen ID.AURA GT concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/og-cover.jpg","dateModified":"2026-12-28"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Volkswagen ID.AURA GT – Interactive Interior and HMI Concept","description":"Explore Joey Zhao’s independent Volkswagen ID.AURA GT Fastback concept. Try the panoramic instruments, cabin lighting and simulated drive in 3D.","url":"https://joeyzhao.cc/vw-id-aura/","inLanguage":"en","creator":{"@type":"Person","name":"Joey Zhao","jobTitle":"Senior AI Product Designer","url":"https://joeyzhao.cc/"},"image":"https://joeyzhao.cc/vw-id-aura/assets/models/aura/preview.jpg","dateModified":"2026-12-28"}</script>
 
   <script type="importmap">
   {
@@ -50,9 +50,9 @@
       "./js/console-map.js": "./js/console-map.js?v=gt7-1223",
       "./js/contour.js": "./js/contour.js?v=gt7-1223",
       "./js/controller.js": "./js/controller.js?v=gt7-1223",
-      "./js/controls.js": "./js/controls.js?v=gt10-1228",
+      "./js/controls.js": "./js/controls.js?v=fb-1228",
       "./js/dashboard.js": "./js/dashboard.js?v=gt7-1223",
-      "./js/demo-state.js": "./js/demo-state.js?v=gt7-1223",
+      "./js/demo-state.js": "./js/demo-state.js?v=fb-1228",
       "./js/displays.js": "./js/displays.js?v=gt7-1223",
       "./js/drivetrain.js": "./js/drivetrain.js?v=gt7-1223",
       "./js/gallery-floor.js": "./js/gallery-floor.js?v=gt7-1223",
@@ -73,7 +73,7 @@
       "./js/studio.js": "./js/studio.js?v=b18-1228",
       "./js/symbols.js": "./js/symbols.js?v=gt7-1223",
       "./js/touring.js": "./js/touring.js?v=gt7-1223",
-      "./js/vehicle.js": "./js/vehicle.js?v=b18-1228"
+      "./js/vehicle.js": "./js/vehicle.js?v=fb-1228"
     }
   }
   </script>
@@ -126,15 +126,9 @@
       <div id="signature">
         <p class="overline"><span></span> INDEPENDENT HMI CONCEPT</p>
         <h1 aria-label="Volkswagen ID.AURA GT independent concept">ID.AURA <em>GT</em></h1>
-        <div id="coachwork" role="group" aria-label="Body style">
-          <button data-style="touring" aria-pressed="false">
-            <svg viewBox="0 0 54 19" aria-hidden="true"><path d="M2 13v-2l2-3 2-4h20q4 0 7.5 2l6 3L49 11l3 2v1M3 15h3m10 0h21m10 0h4"/><circle cx="11" cy="14" r="3.3"/><circle cx="42" cy="14" r="3.3"/></svg>
-            Touring
-          </button>
-          <button data-style="fastback" aria-pressed="true">
-            <svg viewBox="0 0 54 19" aria-hidden="true"><path d="M2 13v-3l6-1 10-4q2-1 5-1h3q4 0 7.5 2l6 3L49 11l3 2v1M3 15h3m10 0h21m10 0h4"/><circle cx="11" cy="14" r="3.3"/><circle cx="42" cy="14" r="3.3"/></svg>
-            Fastback
-          </button>
+        <div id="coachwork">
+          <svg viewBox="0 0 54 19" aria-hidden="true"><path d="M2 13v-3l6-1 10-4q2-1 5-1h3q4 0 7.5 2l6 3L49 11l3 2v1M3 15h3m10 0h21m10 0h4"/><circle cx="11" cy="14" r="3.3"/><circle cx="42" cy="14" r="3.3"/></svg>
+          Fastback
         </div>
       </div>
       <div class="sky" aria-label="Time of day">
@@ -236,5 +230,5 @@
   <div id="notice" role="status" aria-live="polite" hidden></div>
   <div id="load" role="status"><span>Preparing the GT</span><progress value="0" max="1"></progress><button id="retry" hidden>Retry loading</button></div>
   <noscript>Enable JavaScript and WebGL 2 to enter the interactive GT.</noscript>
-  <script type="module" src="js/experience.js?v=b18-1228"></script>
+  <script type="module" src="js/experience.js?v=fb-1228"></script>
 </body></html>

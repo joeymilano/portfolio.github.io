@@ -433,23 +433,15 @@ body[data-camera=dial][data-view=cluster] #encoder-help{display:flex}
 #sound svg{width:1.44em;height:1.44em}
 
 
-/* A pair of profile drawings identify the two actual bodies. */
-#coachwork{display:flex;align-items:center;gap:1.24em;margin-top:.4rem;width:max-content;font-size:clamp(12px,.94rem,26px)}
-#coachwork button{position:relative;display:flex;align-items:center;gap:.47em;color:#c8d0d9;text-shadow:0 1px 6px #02060d;background:none;font-size:inherit}
-#coachwork :is(button:hover,button[aria-pressed=true]){color:var(--accent)}
-#coachwork [data-style][aria-pressed=true]:after{content:'';position:absolute;bottom:4px;height:1px;background:var(--accent);left:0;right:0}
-#coachwork button[data-pending]{opacity:.64;cursor:progress}
-#coachwork button[data-pending]:after{content:'…'}
+#coachwork{display:flex;align-items:center;gap:.47em;width:max-content;color:var(--accent);font-size:clamp(12px,.94rem,26px);font-weight:600;text-shadow:0 1px 6px #02060d;pointer-events:none}
 #coachwork svg{width:2.65em;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .emphasis{background:#f7e6ce;color:#221b15}
 @media(max-width:1100px),(max-height:680px){
-  #coachwork{gap:1em;font-size:12px}
+  #coachwork{font-size:12px}
   #coachwork svg{width:2.1em}
 }
 @media(max-width:455px){
-  #coachwork{gap:3vw;margin-top:0;font-size:clamp(11px,3.17vw,14px)}
+  #coachwork{font-size:clamp(11px,3.17vw,14px)}
   #coachwork svg{width:1.98em}
-  #coachwork button{gap:.28em}
 }
 @media(max-height:565px) and (orientation:landscape){
   #signature{left:max(var(--edge),env(safe-area-inset-left))}
@@ -462,24 +454,23 @@ body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .
   #signature{display:grid;grid-template-columns:auto 1fr;gap:0 clamp(24px,2.7vw,98px);align-items:center;top:calc(var(--h) + 1.86vh)}
   #signature .overline{font-size:clamp(9px,.72vw,24px);grid-column:1}
   #signature h1{grid-column:1;grid-row:2;margin-top:.032em;font-size:min(4.6vw,7vh)}
-  #coachwork{grid-column:2;grid-row:1/3;margin:0;align-self:center}
+  #coachwork{grid-column:2;grid-row:2}
   .sky{top:calc(var(--h) + 2.6vh)}
 }
 @media(min-width:884px) and (max-width:1060px) and (min-height:566px){
   #coachwork svg{width:1.8em}
-  #coachwork{gap:.9em}
   #signature{gap:0 1.24rem}
   #signature .overline{font-size:8px}
   .sky button{padding:0 .93em}
 }
 @media(max-width:883px) and (min-height:566px){
   #signature{top:calc(var(--h) + 1.2vh)}
-  #coachwork{background:#0b1421cb;box-shadow:inset 0 0 0 1px #e3eff325,0 4px 22px #0002;backdrop-filter:blur(20px);padding:0 1em;border-radius:14px;margin-top:.73em}
-  #coachwork button{min-height:41px}
-  #coachwork [data-style][aria-pressed=true]:after{bottom:0}
 }
-@media(max-width:389px){
-  #coachwork{gap:2.7vw;padding-inline:2.6vw}
+@media(max-width:883px) and (min-height:691px) and (orientation:portrait){
+  #signature{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:4vw;isolation:isolate}
+  #signature::before{content:'';position:absolute;inset:-35% -18% -50% -35%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse,#030c19aa 35%,transparent 72%)}
+  #signature .overline{grid-column:1/-1}
+  #coachwork{margin-top:.5em}
 }
 @media(max-width:883px) and (min-aspect-ratio:1/1) and (min-height:566px){
   #signature :is(.overline,h1){display:none}
@@ -498,13 +489,13 @@ body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .
 @media (max-width:720px) and (min-height:566px){
   body[data-view=showroom] .chrome{background:linear-gradient(#060d17c9 0%,#050e19a8 78%,transparent)}
 }
-/* Near-square windows keep the weather switch and the body choice on
+/* Near-square windows keep the weather switch and the model name on
    one line. Reset both vertical offsets inherited from portrait. */
 @media (min-width:414px) and (max-width:720px) and (min-height:566px) and (min-aspect-ratio:7/10),
        (min-width:414px) and (orientation:portrait) and (min-aspect-ratio:7/10) and (max-height:565px){
   #signature{top:calc(var(--h) + 6px)}
   #signature :is(h1,.overline){display:none}
-  #coachwork{margin:0;padding:0 .8em;font-size:12px;gap:.76em}
+  #coachwork{margin:0;min-height:42px;font-size:12px}
   .sky{top:calc(var(--h) + 4px);bottom:auto;right:var(--edge);transform:none;padding:3px}
   .sky button{font-size:11.6px;min-height:40px;padding:0 8px}
   #swatches button{width:40px;min-width:40px}
@@ -527,9 +518,7 @@ body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .
   #showroom{--rail:clamp(79px,11.15vw,100px)}
   #gallery-controls{bottom:max(8px,env(safe-area-inset-bottom))}
   #signature,.sky{top:calc(var(--h) + 9px)}
-  #coachwork,.sky{width:var(--rail);flex-direction:column;align-items:stretch;gap:0}
-  #coachwork button{min-height:37px;padding:0 .24em;gap:.4em}
-  #coachwork [data-style][aria-pressed=true]:after{bottom:1px}
+  .sky{width:var(--rail);flex-direction:column;align-items:stretch;gap:0}
   #coachwork svg{display:block;width:2.04em}
   .sky{padding:3px}
   .sky button{padding:0 3px;min-height:clamp(32px,9.6vh,42px)}
@@ -543,14 +532,12 @@ body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .
   .utilities button{width:40px;height:40px;min-height:40px}
 }
 @media (orientation:landscape) and (max-height:565px) and (max-width:759px){
-  #coachwork button{gap:3px;font-size:10.6px}
   #coachwork svg{width:1.78em}
   #launch{white-space:normal;padding-inline:9px;line-height:1.2}
 }
 @media (orientation:landscape) and (max-height:304px){
   #signature,.sky{top:var(--h)}
   .sky button{min-height:28px;height:28px}
-  #coachwork button{min-height:30px}
   .paint,#launch{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 48px)}
   #launch{height:38px;min-height:38px}
 }

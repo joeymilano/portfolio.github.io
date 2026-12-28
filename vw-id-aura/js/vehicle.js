@@ -391,14 +391,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     group.updateMatrixWorld(true);
     state.style=style;state.exterior=coupe?'tripo-b':'touring';
   }
-  // Keep the playing audio, cabin, displays and camera intact during a change.
-  // A failed download leaves the previous car fully usable.
-  async function changeBody(style,valid){
-    if(!bodies.has(style))stageBody(style,await loadBody(style));
-    if(!valid())return false;
-    mount(style);return true;
-  }
-  async function load(canvases,style='touring'){
+  async function load(canvases,style='fastback'){
     state.ready=false;state.error=null;
     try{
       const r=await fetch('assets/models/aura/vehicle.json?v=b18-1228');
@@ -602,7 +595,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     return {group:pivotGroup,wheelPivots,wheelRadius:shape?.375:descriptor.wheelRadius};
   }
-  return {group,state,load,changeBody,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
+  return {group,state,load,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
     hingePosition(id){
       return hinges.find(h=>h.door===id)?.node.position.toArray()||descriptor.doors.find(d=>d.id===id).hinge;
     },
