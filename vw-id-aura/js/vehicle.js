@@ -12,8 +12,11 @@ import {doors,parked} from './controls.js';
 
 export function createVehicle(quality,onProgress=()=>{}){
   const group=new THREE.Group();group.name='AURA_GT';
+  // Keep screens, controls and the driver's eye in the same frame when
+  // fitting the shared cabin under the lower Fastback windscreen.
+  const cockpit=new THREE.Group();cockpit.name='Cockpit';group.add(cockpit);
   const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('assets/draco/'));
-  const state={ready:false,error:null,paint:'#075078',lights:true};
+  const state={ready:false,error:null,paint:'#165566',lights:true};
   let descriptor,source,steering,thermals,encoder,illuminateDash;
   const bodies=new Map(),panels=[],upholster=upholstery();
   const rig=()=>({actions:[],guides:[],keyLights:[],pivots:[],hinges:[],paints:new Set(),lamps:new Set()});
@@ -50,7 +53,7 @@ export function createVehicle(quality,onProgress=()=>{}){
       float fGlass=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       bool inside = cameraPosition.y<1.52 && cameraPosition.y>.42 && length(cameraPosition.xz)<1.37;
       if(!inside&&!gl_FrontFacing)discard;
-      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.808,.97,fGlass);
+      diffuseColor.a=inside?mix(.048,.39,fGlass):mix(.855,.984,fGlass);
       // Tinted laminate. Roll off only the exterior reflection, leaving the
       // view from the driving position and the display untouched.
       if(!inside){
@@ -99,7 +102,7 @@ export function createVehicle(quality,onProgress=()=>{}){
         if(tags.backlight)tags.backlight='volumeDial';
       }
       if(tags.action)actions.push({node:o,initial:o.position.clone(),bridge:tags.pressDown});
-      if(!o.isMesh)return;
+      if(!o.isMesh||tags.tripoB)return;
       if((tags.name||o.name).startsWith('Screen ')){o.visible=false;return;}
       const role=tags.materialRole||o.material.name;
       if(tags.fluted)inserts.set(tags.fluted,flutedInsert(o));
@@ -236,7 +239,7 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
   }
   function addPanels(canvases){
-    panels.push(...installSkyglass(group,descriptor,canvases));
+    panels.push(...installSkyglass(cockpit,descriptor,canvases));
     const screen=descriptor.screens.find(o=>o.kind==='console');
     Object.assign(screen,consoleSize);
     screen.position[0]-=consoleOffset;
@@ -246,65 +249,189 @@ export function createVehicle(quality,onProgress=()=>{}){
     o.position.fromArray(screen.position);o.rotation.y=screen.rotationY;
     o.userData.panel='console';o.name='Display · console';
     thermals=installThermals(o);
-    group.add(o);panels.push(o);
+    cockpit.add(o);panels.push(o);
+  }
+  // Only the articulated Tripo B asset is loaded for Fastback. Its glass,
+  // mirror faces, door leaves and caliper inserts share the source UV atlas.
+  const paintTone={value:new THREE.Color(state.paint)};
+  const reveal={value:1.5},stopLevel={value:1},signal={value:0};
+  async function loadBody(style,onProgress){
+    const url=style==='fastback'?descriptor.fastbackExterior.model:descriptor.touring.levels[quality.tier];
+    if(style==='fastback'){
+      const {MeshoptDecoder}=await import('../vendor/meshopt_decoder.js');
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    }
+    const {scene:root}=await loader.loadAsync(url+'?v='+descriptor.version,onProgress);
+    if(style!=='fastback')return root;
+    const materials=new Set(),textures=new Set();
+    root.traverse(o=>{
+      if(!o.userData.tripoB)return;
+      const pane=o.userData.materialRole==='Glass';
+      o.castShadow=!pane;o.receiveShadow=!pane;
+      if(pane)o.renderOrder=3;
+      if(o.userData.rearView){
+        // Keep the atlas UV for parked views. The live mirror target uses
+        // its own planar mapping in the optical pass.
+        o.geometry.setAttribute('uv1',o.geometry.getAttribute('_reflection'));
+      }
+      const m=o.material;
+      if(materials.has(m))return;
+      materials.add(m);
+      m.envMapIntensity=.88;
+      for(const map of [m.map,m.roughnessMap,m.emissiveMap]){
+        if(map){map.anisotropy=quality.tier==='LOW'?2:4;textures.add(map);}
+      }
+      if(pane){m.depthWrite=false;m.side=THREE.DoubleSide;m.forceSinglePass=false;}
+      m.customProgramCacheKey=()=> 'tripo-b18-'+Number(pane);
+      m.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,{coachColour:paintTone,welcomeSpan:reveal,stopLevel,signal});
+        shader.vertexShader='varying vec3 scanPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nscanPosition=position*'+descriptor.fastbackExterior.scale.toFixed(8)+';');
+        shader.fragmentShader='uniform vec3 coachColour;uniform float welcomeSpan,stopLevel,signal;varying vec3 scanPosition;\n'+shader.fragmentShader
+          .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+            float coverage=smoothstep(.10,.86,texelRoughness.r);
+            float ao=clamp(dot(diffuseColor.rgb,vec3(.23,.64,.13))/.058,.21,1.10);
+            ao=mix(ao,1.,smoothstep(.52,.92,ao)*.76);
+            diffuseColor.rgb=mix(diffuseColor.rgb,coachColour*ao,coverage);
+          `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+            float on=smoothstep(-.11,.08,welcomeSpan-abs(scanPosition.z));
+            float rear=step(scanPosition.x,-1.93)*step(.084,scanPosition.y);
+            float flash=step(.599,signal*scanPosition.z)*step(1.77,abs(scanPosition.x));
+            float led=max(totalEmissiveRadiance.r,totalEmissiveRadiance.g);
+            totalEmissiveRadiance*=mix(on,max(on,stopLevel),rear);
+            totalEmissiveRadiance=mix(totalEmissiveRadiance,vec3(2.6,.60,.016)*led,flash);
+          `);
+        if(pane)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          #ifdef FLIP_SIDED
+            // Low interior reflection at the eye, visible edge tint on an open door.
+            float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
+            float closeUp=1.0-smoothstep(.9,2.55,length(vViewPosition));
+            float side=smoothstep(.59,.70,abs(scanPosition.z));
+            diffuseColor.a=mix(.20+.35*side,.022+.04*side,closeUp)+.32*edge*edge;
+            outgoingLight=mix(vec3(.048,.082,.11),outgoingLight,.21);
+          #endif
+          #include <opaque_fragment>
+        `);
+      };
+    });
+    if(quality.tier==='LOW'&&typeof createImageBitmap==='function'){
+      for(const map of textures){
+        const bitmap=map.image;
+        if(bitmap.width<=2048)continue;
+        try{
+          map.image=await createImageBitmap(bitmap,{resizeWidth:2048,resizeHeight:2048,resizeQuality:'high',
+            premultiplyAlpha:'none',colorSpaceConversion:'none'});
+          map.needsUpdate=true;bitmap.close?.();
+        }catch{ /* Keep the source if this browser lacks bitmap resampling. */ }
+      }
+    }
+    return root;
   }
   function stageBody(style,root){
     const body=rig();
     root.updateMatrixWorld(true);
-    prepare(root,body);rigWheels(root,body.pivots);
+    prepare(root,body);
+    if(style==='fastback'){
+      // B stores the carrier and rotating assembly separately in the GLB.
+      // Steering turns both. Only the tyre, wheel and brake disc roll.
+      for(const {name} of descriptor.wheels){
+        const upright=root.getObjectByName(name);
+        if(upright?.userData.axle!==name)throw Error('Missing B axle '+name);
+        const rolling=upright.children.find(o=>o.userData.spin===name);
+        const caliper=upright.children.find(o=>o.userData.caliper===name);
+        if(!rolling||!caliper)throw Error('Incomplete B wheel assembly '+name);
+        body.pivots.push({upright,rolling,caliper,radius:upright.userData.radius});
+      }
+      if(body.hinges.length!==4)throw Error('Missing B door hinge');
+    }else rigWheels(root,body.pivots);
     bodies.set(style,{root,...body});
   }
   function mount(style){
     source?.removeFromParent();
+    cockpit.visible=true;
     active=bodies.get(style);
-    source=active.root;group.add(source);
+    source=active.root;source.visible=true;group.add(source);
     actions=inside.actions.concat(active.actions);
     guides=inside.guides.concat(active.guides);
     keyLights=inside.keyLights.concat(active.keyLights);
     hinges=active.hinges;
+    // The two glass roofs share the cabin. Keep the roof console and
+    // centre mirror on their respective mounts as the header moves.
+    const coupe=style==='fastback';
+    cockpit.position.set(coupe?-.286:0,coupe?-.081:0,0);
+    cabinRoot.traverse(o=>{
+      const name=o.userData.name||o.name;
+      // The rear bench stays over the axle. The floor is anchored to the
+      // undertray while the footwell follows the instrument panel.
+      if(name.startsWith('Rear left ')||name.startsWith('Rear right ')){
+        o.position.set(-cockpit.position.x,coupe ? .029 : 0,0);
+      }else if(name.startsWith('Cabin enclosure')){
+        // Align the two cabin belt mounts to B's posts, restoring their
+        // original local coordinates when the user selects Touring.
+        if(name.includes('Leather')){
+          const p=o.geometry.attributes.position;
+          if(!o.userData.mounts){
+            const mounts=[];
+            for(let i=0;i<p.count;i++)if(p.getY(i)>1.11&&p.getX(i)>-.32)mounts.push([i,p.getX(i)]);
+            o.userData.mounts=mounts;
+          }
+          for(const [i,x] of o.userData.mounts)p.setX(i,x-(coupe ? .207 : 0));
+          p.needsUpdate=true;
+        }
+        const floor=/Felt|Carpet/.test(name);
+        const aft=name.includes('Leather');
+        o.position.set(aft ? -cockpit.position.x : 0,coupe && floor ? .096 : 0,0);
+        o.scale.y=coupe && floor ? .895 : 1;
+      }
+      if(name.startsWith('Overhead console'))o.position.set(coupe?-.037:0,coupe?-.04:0,0);
+      if(name.startsWith('Rear view'))o.position.y=coupe?-.03:0;
+    });
     upholster(cabinRoot,style==='touring');
     if(style==='touring')upholster(source,true);
     group.updateMatrixWorld(true);
-    state.style=style;
+    state.style=style;state.exterior=coupe?'tripo-b':'touring';
   }
   // Keep the playing audio, cabin, displays and camera intact during a change.
   // A failed download leaves the previous car fully usable.
-  const levels=style=>style==='touring'?descriptor.touring.levels:descriptor.levels;
   async function changeBody(style,valid){
-    if(!bodies.has(style)){
-      const url=levels(style)[quality.tier];
-      const result=await loader.loadAsync(url+'?v='+descriptor.version);
-      stageBody(style,result.scene);
-    }
+    if(!bodies.has(style))stageBody(style,await loadBody(style));
     if(!valid())return false;
     mount(style);return true;
   }
   async function load(canvases,style='touring'){
     state.ready=false;state.error=null;
     try{
-      const r=await fetch('assets/models/aura/vehicle.json?v=gt8-1227');
+      const r=await fetch('assets/models/aura/vehicle.json?v=b18-1228');
       if(!r.ok)throw Error('Vehicle manifest '+r.status);
       descriptor=await r.json();
       const progress=[0,0];
-      const [outside,cabin]=await Promise.all([levels(style)[quality.tier],descriptor.cabin].map((url,i)=>
-        loader.loadAsync(url+'?v='+descriptor.version,e=>{progress[i]=e.total?e.loaded/e.total:0;onProgress((progress[0]+progress[1])/2);})));
+      const weights=style==='fastback'?[.89,.11]:[.5,.5];
+      const updateProgress=i=>e=>{
+        progress[i]=e.total?e.loaded/e.total:0;
+        onProgress(progress.reduce((sum,n,j)=>sum+n*weights[j],0));
+      };
+      const [outside,cabin]=await Promise.all([
+        loadBody(style,updateProgress(0)),
+        loader.loadAsync(descriptor.cabin+'?v='+descriptor.version,updateProgress(1))
+      ]);
       cabinRoot=cabin.scene;cabinRoot.updateMatrixWorld(true);
-      prepare(cabinRoot,inside);group.add(cabinRoot);
-      encoder=installEncoder(group,inside.actions);
-      stageBody(style,outside.scene);mount(style);
+      prepare(cabinRoot,inside);cockpit.add(cabinRoot);
+      encoder=installEncoder(cockpit,inside.actions);
+      stageBody(style,outside);mount(style);
       addPanels(canvases);
       state.ready=true;onProgress(1);return true;
     }catch(e){state.error=e.message;console.error(e);return false;}
   }
   function pick(camera,x,y,cabin=false){
     ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
-    const hits=ray.intersectObject(group,true);
+    const hits=ray.intersectObjects([source,cockpit].filter(Boolean),true);
+    const isGlass=o=>o.material===glass||o.userData.materialRole==='Glass';
     const visible=i=>i.object.visible&&i.object.isMesh;
     let hit=hits.find(visible);
-    if(cabin&&hit?.object.material===glass){
+    if(cabin&&hit&&isGlass(hit.object)){
       // Only the side mirror is adjustable through a closed side window.
       // An ordinary tap on the glazing still belongs to its hinged door.
-      const behind=hits.find(i=>visible(i)&&i.object.material!==glass);
+      const behind=hits.find(i=>visible(i)&&!isGlass(i.object));
       if(behind?.object.userData.rearView)hit=behind;
     }
     if(!hit)return null;
@@ -333,7 +460,11 @@ export function createVehicle(quality,onProgress=()=>{}){
     const direct=instant||s.reducedMotion;
     const {pivots,paints,lamps}=active;
     const weight=direct?1:1-Math.exp(-dt*12);
-    for(const h of hinges)h.node.rotation.y=THREE.MathUtils.lerp(h.node.rotation.y,Number(s.doors[h.door])*h.angle,weight*.65+(direct?.35:0));
+    for(const h of hinges){
+      const target=Number(s.doors[h.door])*h.angle;
+      const angle=THREE.MathUtils.lerp(h.node.rotation.y,target,weight*.65+(direct?.35:0));
+      h.node.rotation.y=Math.abs(angle-target)<1e-5?target:angle;
+    }
     for(const item of actions){
       if(item.at==null)continue;
       const phase=Math.min(1,(s.time-item.at)/.2);
@@ -356,8 +487,8 @@ export function createVehicle(quality,onProgress=()=>{}){
     }
     encoder?.(s,dt,direct,skin(s).glow);
     if(steering)steering.rotation.x=s.steer||0;
-    for(const [i,{upright,rolling}] of pivots.entries()){
-      rolling.rotation.z=-(s.distance-s.startDistance)/descriptor.wheelRadius;
+    for(const [i,{upright,rolling,radius}] of pivots.entries()){
+      rolling.rotation.z=-(s.distance-s.startDistance)/(radius||descriptor.wheelRadius);
       upright.rotation.y=i<2?(s.steer||0)/7:0;
     }
     if(s.lights&&!state.lights)lightAt=s.time;
@@ -366,7 +497,11 @@ export function createVehicle(quality,onProgress=()=>{}){
     direction.value=s.turnDirection==='left'?-1:1;
     state.paint=s.paint;state.lights=s.lights;
     targetPaint.set(s.paint);for(const m of paints)m.color.lerp(targetPaint,weight);
-    state.displayPaint=paints.values().next().value?.color.getHex();
+    paintTone.value.lerp(targetPaint,weight);
+    state.displayPaint=state.style==='fastback'?paintTone.value.getHex():paints.values().next().value?.color.getHex();
+    reveal.value=s.lights?ignition.value:-1;
+    stopLevel.value=!parked(s)&&(s.pedestrian||s.power<-14)?2.25:0;
+    signal.value=!parked(s)&&s.turnDirection!=='straight'&&s.nextTurnMeters<50&&s.time%1<.52?direction.value:0;
     const welcome=direct?1:Math.min(1,(s.time-s.startedAt)*1.5);
     for(const m of lamps){
       const {lampType}=m.userData;
@@ -432,22 +567,34 @@ export function createVehicle(quality,onProgress=()=>{}){
         return [(probe.x+1)*innerWidth/2,(1-probe.y)*innerHeight/2];
     }
   }
-  async function drivingSource(){return (await loader.loadAsync(levels(state.style)[quality.tier==='LOW'?'LOW':'MID']+'?v='+descriptor.version)).scene;}
+  async function drivingSource(){return source.clone(true);}
   async function trafficSource(shape){return (await loader.loadAsync(descriptor.traffic[shape]+'?v=lumen12')).scene;}
   function cloneCar(root=source,perception=false,shape=null) {
     if(!root)return null;
     const copy=root.clone(true),pivotGroup=new THREE.Group(),wheelPivots=[];
+    copy.visible=true;
     copy.traverse(o=>{
       if(!o.isMesh)return;
       o.castShadow=true;o.receiveShadow=false;o.material=o.material.clone();
       if(perception) {
-        const role=o.material.name;
+        if(o.userData.inner)o.visible=false;
+        const role=o.userData.materialRole||o.material.name;
         o.material.envMapIntensity=.25;o.material.metalness=.12;o.material.roughness=.57;
-        if(role==='Paint')o.material.color.set('#a5afb2');
+        if(role==='Paint'){
+          if(o.userData.tripoB)o.material.map=null;
+          o.material.color.set('#a5afb2');
+        }
         if(role==='Glass'){o.material.color.set('#344047');o.material.opacity=1;o.material.transparent=false;}
       }
     });
     pivotGroup.add(copy);pivotGroup.rotation.y=Math.PI/2;
+    if(!shape&&copy.getObjectByName('WheelFrontL')?.userData.axle){
+      copy.traverse(o=>{
+        if(o.userData.door||o.userData.axle)o.rotation.y=0;
+        if(o.userData.spin){o.rotation.z=0;wheelPivots.push(o);}
+      });
+      return {group:pivotGroup,wheelPivots,wheelRadius:descriptor.fastbackExterior.radius};
+    }
     for(const wheel of (shape?descriptor.trafficWheels:descriptor.wheels)) {
       const pivot=new THREE.Group();pivot.position.fromArray(wheel.position);copy.add(pivot);copy.updateMatrixWorld(true);
       const members=[];copy.traverse(o=>{if(o.isMesh&&o.userData.wheel===wheel.name)members.push(o);});
@@ -456,6 +603,23 @@ export function createVehicle(quality,onProgress=()=>{}){
     return {group:pivotGroup,wheelPivots,wheelRadius:shape?.375:descriptor.wheelRadius};
   }
   return {group,state,load,changeBody,update,upload,press,pick,actionPoint,screenPoint,cloneCar,drivingSource,trafficSource,
+    hingePosition(id){
+      return hinges.find(h=>h.door===id)?.node.position.toArray()||descriptor.doors.find(d=>d.id===id).hinge;
+    },
+    get bodyInstance(){return source?.uuid;},
+    get wheelAngles(){
+      return Object.fromEntries((active?.pivots||[]).map(({rolling,upright,caliper},i)=>{
+        const angles={roll:rolling.rotation.z,steer:upright.rotation.y};
+        if(caliper){
+          const orientation=caliper.parent.quaternion.clone().multiply(caliper.quaternion);
+          const euler=new THREE.Euler().setFromQuaternion(orientation,'YXZ');
+          angles.caliperRoll=euler.z;
+          angles.caliperSteer=euler.y;
+        }
+        return [descriptor.wheels[i].name,angles];
+      }));
+    },
+    get cockpitOffset(){return cockpit.position;},
     instrumentPoint(kind,u,v){
       const mesh=panels.find(o=>o.userData.panel===kind);
       return skyPoint(mesh,u,v,new THREE.Vector3());

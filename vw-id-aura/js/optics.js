@@ -164,6 +164,7 @@ function rearViews({scene,vehicle,quality,s}){
     const type=renderer.extensions.has('EXT_color_buffer_float')?THREE.HalfFloatType:THREE.UnsignedByteType;
     const rt=new THREE.WebGLRenderTarget(width,Math.round(width/aspect),{type});
     // Rearward view reverses left and right. glTF encodes V from the top.
+    if(surface.userData.tripoB)rt.texture.channel=1;
     rt.texture.repeat.set(-1,-1);rt.texture.offset.set(1,1);
     const image=new THREE.MeshBasicMaterial({map:rt.texture,side:THREE.DoubleSide,color:0xe3eff9});
     // A small blue reflection on the top of the anti-glare laminate.

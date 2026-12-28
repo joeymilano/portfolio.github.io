@@ -12,7 +12,7 @@ export const doors=['FL','FR','RL','RR'];
 export const zones=['dash','doors','console','foot'];
 export const colours=['#84e7fc','#86a8ff','#b8a1ff','#f098ba','#ffb376','#f9eacc','#87ebc5'];
 export const presets=['Glacier','Atlantic','Iris','Rose','Ember','Pearl','Jade'];
-export const paints={'#b69473':'Sandstone','#075078':'Ion blue','#bb6a42':'Fired copper','#232931':'Carbon','#a1b4be':'Glacier silver','#772733':'Garnet'};
+export const paints={'#b69473':'Sandstone','#165566':'Petrol blue','#bb6a42':'Fired copper','#232931':'Carbon','#a1b4be':'Glacier silver','#772733':'Garnet','#075078':'Ion blue'};
 // Hold luminance high enough for the perforated diffuser as the hue changes.
 export function lampColour(t){
   const h=t*359/60;

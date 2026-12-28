@@ -23,8 +23,8 @@ try{if(!quality.capture)storage=localStorage;}catch{}
 initCabin(s,storage);
 // A shared comparison link may preview a mode without overwriting saved settings.
 const preview=new URLSearchParams(location.search);
-s.bodyStyle=preview.get('body')==='fastback'?'fastback':'touring';
-s.paint=s.bodyStyle==='touring'?'#b69473':'#075078';
+s.bodyStyle=preview.get('body')==='touring'?'touring':'fastback';
+s.paint=s.bodyStyle==='touring'?'#b69473':'#165566';
 lightByMode(s,colours,zones);
 if(!quality.capture&&modes.includes(preview.get('mode'))){
   s.mode=preview.get('mode');s.finish='auto';s.theme='auto';
@@ -38,8 +38,8 @@ const trimViews=['craft','dial','doorTrim','seats',...mirrorViews];
 let priorCabin='center',priorTrim='craft';
 const presets={
   mirror:[[-.122,1.215,-.135],[.333,1.26,0],24],
-  leftMirror:[[.019,1.205,-.422],[.69,1.075,-1.099],15],
-  rightMirror:[[.113,1.198,.559],[.69,1.075,1.099],18],
+  leftMirror:[[.019,1.205,-.422],[.657,1.036,-1.054],15],
+  rightMirror:[[.113,1.198,.559],[.657,1.036,1.054],18],
   craft:[[-.243,1.227,-.364],[.218,.8,-.258],42],
   dial:[[-.056,1.06,-.152],[.158,.713,-.01],30],
   doorTrim:[[-.178,1.226,-.048],[.344,.838,.57],38],
@@ -47,12 +47,12 @@ const presets={
   gauges:[[.054,1.185,-.378],[.747,1.075,-.476],21],
   skyline:[[-.314,1.201,-.043],[.756,1.076,.002],48],
   detail:[[-.173,1.047,-.02],[.56,.90,.118],27],
-  front:[[6.85,1.36,6.18],[.394,.648,0],21.24],side:[[0,.998,9.6],[0,.669,0],21.2],
+  front:[[6.47,1.435,7.79],[.164,.644,0],19.56],side:[[0,.998,9.6],[0,.669,0],21.2],
   rear:[[-6.68,1.55,-6.17],[-.4,.67,0],21.56],top:[[.05,8.5,.01],[0,0,0],36],
-  wheel:[[2.12,.615,2.67],[1.54,.427,.94],33],signature:[[3.66,.92,1.27],[2.37,.628,.56],27],
+  wheel:[[2.12,.615,2.67],[1.522,.408,.911],33],signature:[[3.66,.92,1.27],[2.28,.702,.54],27],
   tail:[[-7.21,1.19,0],[-1.68,.672,0],28.4],
   taillight:[[-3.54,1.114,-1.61],[-2.401,.837,-.469],24],
-  rearWheel:[[-1.986,.555,-2.76],[-1.54,.401,-.942],38],
+  rearWheel:[[-1.986,.555,-2.76],[-1.522,.39,-.911],38],
   sill:[[-.42,.476,2.585],[-1.083,.363,.967],25.8],
   follow:[[-2.8,5.4,10.8],[0,.45,-6],43],drone:[[-3,9,10],[0,.4,-5],49],
   kerb:[[3.5,1.37,5],[0,.66,-1.8],49]
@@ -134,7 +134,7 @@ async function chooseBody(style){
   nextStyle=style;status();
   try{
     if(!await vehicle.changeBody(style,()=>parked(s)&&s.view==='showroom'))return;
-    if(!s.paintChosen)s.paint=style==='touring'?'#b69473':'#075078';
+    if(!s.paintChosen)s.paint=style==='touring'?'#b69473':'#165566';
     s.bodyStyle=style;
     lightByMode(s,colours,zones);
     writeStyle();vehicle.update(s,0,true,audio.playing);
@@ -254,6 +254,17 @@ function pose(name){
   const ratio=innerWidth/innerHeight;
   let [p,q,fov]=cabin?[cabin.position,cabin.target,name==='driver'?61:57]:presets[name]||presets.front;
   p=V(p);q=V(q);
+  if(s.bodyStyle==='fastback'){
+    if(name==='mirror')q.y-=.03;
+    if(name==='sill'){
+      p.set(-1.12,.465,3.13);q.set(-.245,.365,.927);fov=29;
+    }
+    if(name==='taillight'){
+      p.set(-3.53,1.008,-1.71);q.set(-2.411,.788,-.627);fov=24;
+    }
+    if(name==='side'){p.set(-.065,.783,12.16);q.x=-.065;fov=16.45;}
+    if(name==='front'){p.set(5.93,1.48,8.45);q.set(.18,.623,0);fov=18.94;}
+  }
   if(name==='center'&&ratio>1.31)fov=51;
   if(name==='driver'){
     // The upper frit of the glass must sit above the driver's field of view.
@@ -276,7 +287,7 @@ function pose(name){
     // Preserve lens distance in portrait. Only open up the vertical
     // field of view so that a quarter view retains all four corners.
     const portrait=ratio<.82;
-    const halfWidth=name==='tail'?1.438:name==='side'?(portrait?2.94:3.04):name==='top'?3.12:(portrait?2.54:2.87);
+    const halfWidth=name==='tail'?1.438:name==='side'?(portrait?2.94:3.04):name==='top'?3.12:(portrait?(name==='front'?2.63:2.54):2.87);
     if(name==='top'){p.set(0,8.65,.09);fov=29;}
     let halfHeight=halfWidth/ratio;
     // Keep the projected silhouette between the controls. These spans
@@ -304,7 +315,8 @@ function pose(name){
     if(portrait&&name!=='top')q.y=name==='tail'&&innerHeight<=720?(innerHeight<566?.55:.672):.50;
   }else if(name==='sill'||name==='taillight'){
     if(ratio<1.1){
-      if(name==='taillight')q.set(-2.394,.838,-.69);
+      if(name==='taillight')q.set(-2.394,s.bodyStyle==='fastback' ? .79 : .838,-.69);
+      else if(s.bodyStyle==='fastback')q.set(-.617,.33,.897);
       else q.set(-1.074,.318,.96);
     }
     const width=name==='taillight'?.421:.397;
@@ -314,7 +326,7 @@ function pose(name){
     // outboard projector array when the roundel drops out of frame.
     const wheel=name!=='signature';
     if(wheel)q.y=.368;
-    else q.set(2.362,.611,.732);
+    else q.set(2.25,.685,.697);
     const halfWidth=wheel?.443:.397;
     fov=Math.max(fov+15,2*Math.atan(halfWidth/(p.distanceTo(q)*ratio))*180/Math.PI);
   }else if(mirrorViews.includes(name)){
@@ -362,6 +374,11 @@ function pose(name){
   }else if(name==='detail'){
     fov=Math.max(quality.capture?27:32,2*Math.atan(.391/ratio)*180/Math.PI);
   }else if(!cabin&&ratio<1.1)fov+=17;
+  if(s.bodyStyle==='fastback'&&(cabin||trimViews.includes(name)||
+    ['skyline','detail','gauges','keys','rightKeys'].includes(name))){
+    p.add(vehicle.cockpitOffset);q.add(vehicle.cockpitOffset);
+    if(name==='leftMirror'||name==='rightMirror')q.set(.339,.955,Math.sign(q.z)*1.016);
+  }
   const road=rotation();
   if(road&&!['follow','drone','kerb'].includes(name)){p.applyAxisAngle(axis,road);q.applyAxisAngle(axis,road);}
   if(!road&&['follow','drone','kerb'].includes(name)){p.applyAxisAngle(axis,-Math.PI/2);q.applyAxisAngle(axis,-Math.PI/2);}
@@ -375,7 +392,8 @@ function finishCamera(){
   const near=detailViews.includes(cameraName);
   scene.controls.enabled=s.view==='showroom'&&!quality.capture;
   scene.controls.minDistance=near?1.28:3.65;
-  scene.controls.maxDistance=near?6:10.8;
+  // Leave room for the longer profile lens in the interactive orbit.
+  scene.controls.maxDistance=near?6:cameraName==='side'?12.25:10.8;
   travel=null;
 }
 function fly(name,{instant=false,entry=false}={}){
@@ -395,6 +413,7 @@ function fly(name,{instant=false,entry=false}={}){
   }else if(entry){
     const wasOpen=s.doors.FL;s.doors.FL=true;
     const path=vehicle.descriptor.ingress.map(V);
+    path.forEach((point,i)=>point.addScaledVector(vehicle.cockpitOffset,i/(path.length-1)));
     const spline=new THREE.CatmullRomCurve3([...path,to.p]);
     travel={start:s.time,entry:true,wasOpen,spline,to,duration:2.14};
     applyPose(path[0],V([.16,.96,-.34]),50);
@@ -691,6 +710,9 @@ async function loadVehicle(){
   }
   $('#model-fallback').hidden=true;$('#load').hidden=true;loading=false;
   fly('front',{instant:true});world();status();
+  if(!quality.capture&&!pendingView&&preview.get('doors')==='open'&&parked(s)&&s.view==='showroom'){
+    for(const id of Object.keys(s.doors))s.doors[id]=true;
+  }
   s.startedAt=s.time;advance(0,true);scene.render(0);
   if(!quality.capture&&!pendingView){
     const launch=new URLSearchParams(location.search).get('view');
@@ -734,6 +756,7 @@ try{
     get audio(){return {playing:audio.playing,phase:audio.phase,source:audio.source,track:audio.currentName(),index:audio.index,artist:audio.currentArtist(),liked:audio.liked,shuffle:audio.shuffle,repeat:audio.repeat,tone:audio.tone,bands:audio.bands,pan:audio.pan,layout:audio.layout,muted:audio.muted,queue:audio.queue,duration:audio.duration,elapsed:audio.elapsed,error:audio.error,volume:audio.volume}},get model(){return {...vehicle.state};},get quality(){return quality.tier;},get fps(){return fps;},
     get render(){return scene.getRenderSize();},get view(){return s.view;},get map(){return !!ui.map?.ready;},
     get street(){return roadReady;},get angles(){return vehicle.doorAngles;},
+    get instance(){return vehicle.bodyInstance;},get wheels(){return vehicle.wheelAngles;},
     get calls(){return scene.renderer.info.render.calls;},get targets(){return ui.hit;},
     projectAction:(id,bridge)=>vehicle.actionPoint(id,scene.camera,bridge),
     project:(...args)=>vehicle.screenPoint(...args,scene.camera)};

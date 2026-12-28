@@ -97,7 +97,7 @@ export function createMonitor(stage,vehicle,s,demo){
     // When the passenger door opens, keep the guide in the frame by using
     // the same hinge and rotation as the exterior vehicle.
     if(zone==='doors'&&angles.FR){
-      const pivot=vehicle.descriptor.doors.find(d=>d.id==='FR').hinge;
+      const pivot=vehicle.hingePosition('FR');
       const axis=new THREE.Vector3(0,1,0),origin=new THREE.Vector3(...pivot);
       target.x+=opening*.165;
       target.sub(origin).applyAxisAngle(axis,angles.FR).add(origin);

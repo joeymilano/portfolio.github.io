@@ -1,9 +1,4 @@
 {
-  "levels": {
-    "HIGH": "assets/models/aura/aura-gt-high.glb",
-    "MID": "assets/models/aura/aura-gt-drive.glb",
-    "LOW": "assets/models/aura/aura-gt-mobile.glb"
-  },
   "traffic": {
     "sedan": "assets/models/aura/traffic-sedan.glb",
     "suv": "assets/models/aura/traffic-suv.glb",
@@ -52,44 +47,44 @@
       ]
     }
   ],
-  "version": "gt8-20261227",
+  "version": "b18-20261228",
   "forward": "+X",
-  "length": 5.075,
-  "width": 2.1,
-  "widthWithMirrors": 2.374,
-  "height": 1.418,
-  "wheelRadius": 0.392,
+  "length": 4.974,
+  "width": 2.018,
+  "widthWithMirrors": 2.213,
+  "height": 1.318,
+  "wheelRadius": 0.378,
   "wheels": [
     {
       "name": "WheelFrontL",
       "position": [
-        1.54,
-        0.392,
-        -0.894
+        1.522,
+        0.378,
+        -0.841
       ]
     },
     {
       "name": "WheelFrontR",
       "position": [
-        1.54,
-        0.392,
-        0.894
+        1.522,
+        0.378,
+        0.841
       ]
     },
     {
       "name": "WheelRearL",
       "position": [
-        -1.54,
-        0.392,
-        -0.894
+        -1.522,
+        0.378,
+        -0.841
       ]
     },
     {
       "name": "WheelRearR",
       "position": [
-        -1.54,
-        0.392,
-        0.894
+        -1.522,
+        0.378,
+        0.841
       ]
     }
   ],
@@ -99,16 +94,16 @@
       "hinge": [
         0.971,
         0.74,
-        -1.014315
+        -0.961407
       ],
       "openAngle": -1.015
     },
     {
       "id": "RL",
       "hinge": [
-        -0.281,
+        -0.188,
         0.74,
-        -0.984363
+        -0.927513
       ],
       "openAngle": -1.015
     },
@@ -117,16 +112,16 @@
       "hinge": [
         0.971,
         0.74,
-        1.014315
+        0.961407
       ],
       "openAngle": 1.015
     },
     {
       "id": "RR",
       "hinge": [
-        -0.281,
+        -0.188,
         0.74,
-        0.984363
+        0.927513
       ],
       "openAngle": 1.015
     }
@@ -241,9 +236,65 @@
       "MID": "assets/models/aura/aura-tour-drive.glb",
       "LOW": "assets/models/aura/aura-tour-mobile.glb"
     },
-    "length": 5.075,
-    "width": 2.1,
-    "widthWithMirrors": 2.374,
-    "height": 1.457
+    "length": 4.974,
+    "width": 2.008,
+    "widthWithMirrors": 2.256,
+    "height": 1.433
+  },
+  "wheelbase": 3.044,
+  "track": 1.682,
+  "frontOverhang": 0.902,
+  "rearOverhang": 1.028,
+  "fastbackExterior": {
+    "model": "assets/models/aura/aura-tripo-b.glb",
+    "scale": 5.132285874538143,
+    "wheelMidpoint": 0.014404985215514893,
+    "centerline": -2.779066562652588e-06,
+    "source": "76eed6e05da3af9c1aab79d11ba66eb3471086dae5e81727d86962f3efd20817",
+    "hinges": {
+      "FL": [
+        0.805,
+        0.735,
+        -0.962
+      ],
+      "RL": [
+        -0.352,
+        0.735,
+        -0.947
+      ],
+      "FR": [
+        0.805,
+        0.735,
+        0.962
+      ],
+      "RR": [
+        -0.352,
+        0.735,
+        0.947
+      ]
+    },
+    "axles": {
+      "WheelFrontL": [
+        1.522,
+        0.394,
+        -0.965
+      ],
+      "WheelFrontR": [
+        1.522,
+        0.394,
+        0.965
+      ],
+      "WheelRearL": [
+        -1.522,
+        0.394,
+        -0.96
+      ],
+      "WheelRearR": [
+        -1.522,
+        0.394,
+        0.96
+      ]
+    },
+    "radius": 0.394
   }
 }

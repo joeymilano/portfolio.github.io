@@ -108,7 +108,13 @@ export function createStudio({s,demo,vehicle,scene,ui,advance,world,applyPose,po
       }
     }
     applyPose(p,q,f);
+    // Inspect the running gear at a fixed camera pose using the same
+    // distance-to-angle update as a drive. Keep subsequent shots independent.
+    const distance=s.distance;
+    const inspect=Number.isFinite(still?.travel);
+    if(inspect)s.distance=s.startDistance+still.travel;
     advance(0,true);
+    if(inspect)s.distance=distance;
     if(still?.wait||look==='driver'){
       await ui.map?.settle();
       ui.draw(0,true);

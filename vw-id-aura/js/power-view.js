@@ -51,8 +51,8 @@ export function createPowerView(stage,vehicle,s,observe){
     if(!o.isMesh)return;
     o.castShadow=false;
     const role=o.userData.materialRole;
-    if(o.userData.wheel){
-      if(!['Rubber','Milled edge','Piano','Roundel silver'].includes(role)){o.visible=false;return;}
+    if(o.userData.wheel||o.userData.upright){
+      if(!['Rubber','Milled edge','Piano','Roundel silver','Caliper'].includes(role)){o.visible=false;return;}
       o.material.envMapIntensity=.49;
       if(role==='Rubber')o.material.color.set('#28323e');
       o.material.roughness=.55;
@@ -99,18 +99,19 @@ export function createPowerView(stage,vehicle,s,observe){
       box(alloy,x,.45,side*.073,.212,.02,.033);
       box(copper,x,.45,side*.635,.117,.023,.041);
     }
-    const x=side*1.54;
-    drum(alloy,x,.392,0,.045,1.81);
-    drum(carbon,x,.392,0,.239,.53);
-    drum(core,x,.392,0,.197,.572);
-    for(let j=-8;j<=8;j++)drum(j===0?energy:rail,x,.392,j*.029,.247,.014);
+    const x=side*vehicle.descriptor.wheelbase/2;
+    const axleY=car.wheelRadius;
+    drum(alloy,x,axleY,0,.045,vehicle.descriptor.track);
+    drum(carbon,x,axleY,0,.239,.53);
+    drum(core,x,axleY,0,.197,.572);
+    for(let j=-8;j<=8;j++)drum(j===0?energy:rail,x,axleY,j*.029,.247,.014);
     for(const f of [-1,1]){
-      drum(alloy,x,.392,f*.275,.218,.034);
-      drum(copper,x,.392,f*.304,.148,.046);
-      drum(carbon,x,.392,f*.343,.136,.05);
-      drum(rail,x,.392,f*.386,.103,.1);
-      drum(thermal,x,.392,f*.677,.135,.132);
-      drum(alloy,x,.392,f*.717,.193,.039);
+      drum(alloy,x,axleY,f*.275,.218,.034);
+      drum(copper,x,axleY,f*.304,.148,.046);
+      drum(carbon,x,axleY,f*.343,.136,.05);
+      drum(rail,x,axleY,f*.386,.103,.1);
+      drum(thermal,x,axleY,f*.677,.135,.132);
+      drum(alloy,x,axleY,f*.717,.193,.039);
     }
     box(rail,x,.629,0,.308,.146,.537,.038);
     for(let i=-5;i<=5;i++)box(carbon,x,.707,i*.038,.251,.009,.017);

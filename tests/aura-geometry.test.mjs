@@ -8,12 +8,12 @@ const manifest=JSON.parse(read('assets/models/aura/vehicle.json'));
 
 // Test the shipped geometry after Draco quantisation, independent of the
 // camera, showroom reflection map and Blender authoring environment.
-function paintMesh(file,draco){
+function decodeMesh(file,draco,name='Paint'){
   const jsonEnd=20+file.readUInt32LE(12);
   const gltf=JSON.parse(file.subarray(20,jsonEnd));
-  const paint=gltf.nodes.find(o=>o.name==='Paint');
-  assert.ok(paint,'missing painted shell');
-  const primitive=gltf.meshes[paint.mesh].primitives[0];
+  const node=gltf.nodes.find(o=>o.name===name);
+  assert.ok(node,'missing '+name);
+  const primitive=gltf.meshes[node.mesh].primitives[0];
   const {bufferView,attributes}=primitive.extensions.KHR_draco_mesh_compression;
   const view=gltf.bufferViews[bufferView];
   const data=new Int8Array(file.buffer,file.byteOffset+jsonEnd+8+(view.byteOffset||0),view.byteLength);
@@ -33,7 +33,7 @@ function paintMesh(file,draco){
     draco._free(ptr);draco.destroy(mesh);draco.destroy(decoder);
   }
 }
-// Sample the outer paint surface with parallel rays entering from the rear.
+// Sample the outer mesh surface with parallel rays entering from the rear.
 // glTF uses X forward, Y up and Z across the car, in metres.
 function section({points:p,faces},z,heights){
   const depth=heights.map(()=>-Infinity);
@@ -52,14 +52,14 @@ function section({points:p,faces},z,heights){
   return depth;
 }
 
-test('tailgate stays proud of its chord under the light bar on both bodies at every LOD',async()=>{
+test('Touring tailgate stays proud of its chord under the light bar at every LOD',async()=>{
   const draco=await decoderFactory({wasmBinary:read('assets/draco/draco_decoder.wasm')});
   // Measure a 300 mm tall section at 10 mm intervals, below the lens
   // aperture and above the bottom of the liftgate.
   const heights=Array.from({length:31},(_,i)=>.501+i*.010);
-  const files=[...Object.values(manifest.levels),...Object.values(manifest.touring.levels)];
+  const files=Object.values(manifest.touring.levels);
   for(const name of files){
-    const paint=paintMesh(read(name),draco);
+    const paint=decodeMesh(read(name),draco);
     for(const z of [0,.13,.305,.46,.59,.71,.80,.868,.927]){
       const left=section(paint,z,heights);
       const right=section(paint,-z,heights);
@@ -74,19 +74,51 @@ test('tailgate stays proud of its chord under the light bar on both bodies at ev
   }
 });
 
-test('every wheel has a separate steering-mounted brake and a rolling rotor',()=>{
+test('every Touring wheel has a separate steering-mounted brake and a rolling rotor',()=>{
   const hubs=manifest.wheels.map(w=>w.name).sort();
-  for(const levels of [manifest.levels,manifest.touring.levels]){
-    for(const name of Object.values(levels)){
-      const file=read(name);
-      const {nodes}=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
-      const parts=role=>nodes.map(o=>o.extras).filter(p=>p?.materialRole===role);
-      const calipers=parts('Copper oxide'),rotors=parts('Brake rotor');
-      assert.deepEqual(calipers.map(p=>p.upright).sort(),hubs,name);
-      assert.ok(calipers.every(p=>!p.wheel),name);
-      assert.deepEqual(rotors.map(p=>p.wheel).sort(),hubs,name);
-      assert.ok(rotors.every(p=>!p.upright),name);
-      assert.equal(nodes.filter(o=>o.extras?.highStop).length,1,name);
+  for(const name of Object.values(manifest.touring.levels)){
+    const file=read(name);
+    const {nodes}=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+    const parts=role=>nodes.map(o=>o.extras).filter(p=>p?.materialRole===role);
+    const calipers=parts('Copper oxide'),rotors=parts('Brake rotor');
+    assert.deepEqual(calipers.map(p=>p.upright).sort(),hubs,name);
+    assert.ok(calipers.every(p=>!p.wheel),name);
+    assert.deepEqual(rotors.map(p=>p.wheel).sort(),hubs,name);
+    assert.ok(rotors.every(p=>!p.upright),name);
+    assert.equal(nodes.filter(o=>o.extras?.highStop).length,1,name);
+  }
+});
+
+test('Touring showroom, road and mobile meshes use the same wheel centres and door hinges',()=>{
+  // Bounds are expressed in metres. The small tolerance allows for millimetre
+  // rounding of the physical package and the tyre's raised lettering.
+  const {track,wheelbase,wheelRadius,frontOverhang,rearOverhang}=manifest;
+  const close=(a,b,message)=>assert.ok(Math.abs(a-b)<.0015,message+' ('+a+' vs '+b+')');
+  const body=manifest.touring;
+  close(frontOverhang+wheelbase+rearOverhang,body.length,'closed length');
+  for(const path of Object.values(body.levels)){
+    const file=read(path);
+    const g=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+    const bounds=node=>g.accessors[g.meshes[node.mesh].primitives[0].attributes.POSITION];
+    const paint=bounds(g.nodes.find(n=>n.name==='Paint'));
+    close(paint.max[2]-paint.min[2],body.width,path+' fender width');
+    for(const {name,position:[x,y,z]} of manifest.wheels){
+      const tyres=g.nodes.filter(n=>n.extras?.wheel===name&&n.extras.materialRole==='Rubber');
+      assert.equal(tyres.length,1,path+' '+name);
+      const {min,max}=bounds(tyres[0]);
+      close(min[1],0,path+' ground contact');
+      close((max[1]-min[1])/2,wheelRadius,path+' rolling radius');
+      close((max[0]+min[0])/2,x,path+' wheel centre');
+      close(y,wheelRadius,path+' axle height');
+      close((max[2]+min[2])/2,z,path+' tyre centreline');
+      close(Math.abs(x)*2,wheelbase,path+' wheelbase');
+      close(Math.abs(z)*2,track,path+' track');
+      assert.ok(max[2]<paint.max[2]&&min[2]>paint.min[2],path+' exposed tyre');
+    }
+    for(const {id,hinge} of manifest.doors){
+      const pivot=g.nodes.find(n=>n.extras?.door===id);
+      assert.ok(pivot?.children.length,path+' '+id);
+      hinge.forEach((v,i)=>close(v,pivot.translation[i],path+' hinge '+id));
     }
   }
 });

@@ -534,9 +534,9 @@ body[data-body=touring] .sky button[aria-pressed=true],body[data-body=touring] .
   .sky{padding:3px}
   .sky button{padding:0 3px;min-height:clamp(32px,9.6vh,42px)}
   .paint,#launch{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 57px)}
-  #swatches{width:var(--rail);display:grid;grid-template-columns:repeat(3,1fr);margin:0;gap:1px}
+  #swatches{width:var(--rail);display:grid;grid-template-columns:repeat(4,1fr);margin:0;gap:1px}
   #swatches button{min-width:0;min-height:clamp(29px,8.6vh,42px);width:100%}
-  #swatches button:before{width:clamp(16px,2.36vw,20px);height:clamp(16px,2.36vw,20px)}
+  #swatches button:before{width:clamp(13px,1.95vw,17px);height:clamp(13px,1.95vw,17px)}
   #swatches button[aria-pressed=true]:before{outline-offset:3px}
   #launch{width:var(--rail);font-size:11px;justify-content:center;padding:0 4px}
   #launch span{display:none}
@@ -601,3 +601,15 @@ body[data-view=cluster][data-mirrors] #mirror-adjust{display:flex}
    including transitions into presentation mode. */
 #score-panel[inert],#score-widget[inert]{visibility:hidden;pointer-events:none}
 #score-widget[inert]{position:absolute;width:calc(100% - 30px)}
+
+/* Fit all seven finishes beside the cockpit button and the camera dock. */
+@media (orientation:portrait) and (max-width:720px){
+  #swatches{gap:0}
+  #swatches button{width:7.3vw;min-width:7.3vw}
+  #swatches button:before{width:5.25vw;height:5.25vw}
+  #swatches button[aria-pressed=true]:before{outline-offset:2px}
+}
+@media (min-width:1121px) and (min-height:566px){
+  #swatches button{width:2.62rem;min-width:0}
+  #swatches button:before{width:1.78rem;height:1.78rem}
+}

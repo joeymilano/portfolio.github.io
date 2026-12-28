@@ -153,7 +153,7 @@ test('each Touring LOD carries ribbed inserts, four doors and a clear roof',()=>
       const mesh=model.meshes[node.mesh];
       assert.ok(mesh.primitives.every(p=>p.attributes.TEXCOORD_0!==undefined));
     }
-    const original=glb(manifest.levels[level]);
-    assert.ok(!original.nodes.some(n=>n.extras?.carrier));
   }
+  const fastback=glb(manifest.fastbackExterior.model);
+  assert.ok(!fastback.nodes.some(n=>n.extras?.carrier));
 });
