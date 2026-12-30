@@ -13,7 +13,7 @@ export function loopBounds(samples,rate,quiet=1.2e-3){
  return {start:start/rate,end:end/rate};
 }
 // Target gain for the current page state; kept pure so the rules are testable.
-export function soundLevel({on,hidden,selected}){return on&&!hidden&&selected!=='music'&&selected!=='aquarium'?level:0}
+export function soundLevel({on,hidden,selected}){return on&&!hidden&&selected!=='music'&&selected!=='aquarium'&&selected!=='games'?level:0}
 
 export function initAmbient(){
  const button=document.querySelector('#sound');if(!button)return;

@@ -3,13 +3,12 @@ import {fitWorkbench} from './workbench.mjs?v=20261228-desk1';
 import {createLivePanel} from './live-panel.mjs?v=20261212-computer1';
 import {readPrint,validPrint,drawCells} from './pixel-print.mjs?v=20261212-computer1';
 import {finishPortrait} from './portrait-finish.mjs?v=20261228-desk1';
-import {finishHiFi} from './hi-fi-finish.mjs?v=20261212-optics1';
+import {finishHiFi} from './hi-fi-finish.mjs?v=20261230-flow1';
 import {addKeycaps} from './keycaps.mjs?v=20261228-desk1';
 import {createTyping} from './typing.mjs?v=20261228-desk1';
 import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261227-studio2';
 import {finishInterior} from './interior-finish.mjs?v=20261227-studio2';
 import {createReefTank} from './reef-tank.mjs?v=20261212-optics1';
-import {arcadeArt} from './arcade-art.mjs?v=20261212';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20261228-desk1';
 import {shouldRender,renderClock,isIdle,qualityProfile,advanceQuality,compactRenderer,renderRatio,shadowDue} from './performance.mjs?v=20261212-optics1';
@@ -84,6 +83,7 @@ const root=document.querySelector('#scene-root');
 const emit=(name,detail={})=>window.dispatchEvent(new CustomEvent(name,{detail}));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const anchors={finfold:[-.4443,1.25,1.3311],music:[-2,1,1.6],books:[-2.4,1.9,-2.05],about:[1.61,1.14,.20],photography:[-3.43,1.96,-.30],writing:[.72,.849,1.07],work:[1.08,.849,1.36],games:[-2.65,.84,-1.40]};
+let dueling=!!document.querySelector("#content-panel.dueling");
 let renderer,scene,camera,raf=0,selected=null,disposed=false,sceneReady=false,contextLost=false,last=0,record=null,recordBaseY=0,recordSpeed=0,tonearm=null,armBaseY=0,avatar=null,book=null,bookRest=null,bookRestRotation=0;
 let updateTyping=null,portraitUpdate=null,avatarMotion=null,lighting=null,skyline=null;
 const target=new THREE.Vector3(),desired=new THREE.Vector3(),look=new THREE.Vector3(),desiredLook=new THREE.Vector3();
@@ -163,7 +163,7 @@ function cameraPose(){
 }
 function resize(){if(!renderer)return;const w=root.clientWidth,h=root.clientHeight;skyline?.setReferenceEye(roomEye(w<700));camera.aspect=w/h;camera.fov=w<700?47:43;camera.updateProjectionMatrix();applyQuality();renderer.setSize(w,h,false);cameraPose();markInput(true);}
 function frame(ms=0){
- raf=0;if(disposed||contextLost||document.hidden||selected==='aquarium')return;
+ raf=0;if(disposed||contextLost||document.hidden||dueling||selected==='aquarium')return;
  if(selected==='computer'&&!firstRender&&document.querySelector('#content-panel[open]'))return;
  if(selected&&fullPanel.matches&&!firstRender&&['work','photography','writing'].includes(selected)&&document.querySelector('#content-panel[open]'))return;
  const propsMoving=!!(
@@ -271,8 +271,12 @@ function frameSelection(damping){
  const previous=lensShift;lensShift+=(goal-lensShift)*damping;if(!goal&&lensShift<.5)lensShift=0;lensMovement=Math.abs(lensShift-previous);
  if(lensShift)camera.setViewOffset(w,h,lensShift,0,w,h);else if(camera.view?.enabled)camera.clearViewOffset();
 }
-function resume(){if(!raf&&!disposed&&!contextLost&&sceneReady){last=performance.now();lastInput=last;lastRender=-Infinity;sampleStart=0;sampleFrames=0;idleMode=false;forceFrame=true;raf=requestAnimationFrame(frame)}}
+function resume(){if(!dueling&&!raf&&!disposed&&!contextLost&&sceneReady){last=performance.now();lastInput=last;lastRender=-Infinity;sampleStart=0;sampleFrames=0;idleMode=false;forceFrame=true;raf=requestAnimationFrame(frame)}}
 function stop(){cancelAnimationFrame(raf);raf=0;}
+window.addEventListener('studio:game',({detail})=>{
+ if(detail?.phase==='expand'){dueling=true;stop()}
+ if(detail?.phase==='collapse'){dueling=false;resume()}
+});
 function dispose(){disposed=true;disconnectMonitor?.();livePanel?.dispose();clearTimeout(printTimer);stop();skyline?.dispose();scene?.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});renderer?.dispose();}
 window.addEventListener('studio:select',e=>{const next=e.detail?.id||null;if(next&&!selected)savedView={...view};if(!next&&savedView){view=savedView;savedView=null;}selected=next;if(next==='aquarium'){stop();return}cameraPose();markInput(true);resume()});
 window.addEventListener('studio:lighting',()=>{markInput(true);if(renderer)renderer.shadowMap.needsUpdate=true;});
@@ -417,7 +421,7 @@ try{
  const coverFile=tracked('cover',textures.loadAsync('/explore/assets/signals-artwork.jpg'));
  const sleeveFile=tracked('sleeve',textures.loadAsync('/images/yao-cover.jpg'));
  const gameFile=tracked('game',loader.loadAsync('/explore/assets/arcade-packed-ktx2.glb?v=20260929-ktx1',bytes('game')));
- const gameScreenFile=tracked('gameScreen',Promise.resolve(new THREE.CanvasTexture(arcadeArt())));
+ const gameScreenFile=tracked('gameScreen',textures.loadAsync('/explore/sword/art/cabinet.webp'));
  const creativePropsFile=Promise.all([sleeveFile,gameFile,gameScreenFile]).then(([sleeve,game,screen])=>createCreativeProps(scene,sleeve,game?.scene,screen));
  // Start network I/O before generating the reflection map on the GPU.
  const pmrem=new THREE.PMREMGenerator(renderer),env=new RoomEnvironment();

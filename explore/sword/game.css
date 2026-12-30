@@ -1,0 +1,155 @@
+@font-face{font-family:Swords;src:url(art/brush.woff2) format("woff2");font-display:swap}
+#content-panel[data-panel=games].dueling{
+ position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;
+ padding:0;margin:0;overflow:hidden;border:0;border-radius:0;background:#070909;transform:none;animation:none
+}
+#content-panel.dueling .panel-top,#content-panel.dueling #panel-content>:not(.sword-host){display:none}
+#content-panel.dueling #panel-content{padding:0;margin:0;width:100%;max-width:none}
+.sword-host{container-type:inline-size;min-height:180px}
+.sword-host+.featured-work{margin-top:clamp(18px,3vw,28px)}
+.sw-standalone{margin:0;background:#090c0e;overflow:hidden;display:grid;place-items:center;height:100dvh}
+.sw-standalone .sword-host{width:100%;height:100%}
+.sword-game{--sw-paper:url(art/seals.webp);font:400 15px Georgia,"Songti SC","Noto Serif CJK SC",serif;color:#fffaf0;line-height:1.4;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sword-game *{box-sizing:border-box}
+.sword-game [hidden]{display:none!important}
+.sword-game button{appearance:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;border:0;border-radius:0;letter-spacing:.025em;color:inherit;background:none;font:inherit;white-space:nowrap;touch-action:manipulation;padding:0}
+.sword-game button:focus-visible{outline:2px solid #ebc477;outline-offset:2px}
+.sw-cover{width:100%;position:relative;aspect-ratio:16/9;isolation:isolate;overflow:hidden;border-radius:9px;font-size:clamp(11px,2cqw,17px);background:#d1cdc3;color:#111}
+.sw-standalone .sw-cover{height:100dvh;border-radius:0}
+.sw-ink,.sw-cover:after,.sw-mark,.sw-draw{position:absolute;inset:0;pointer-events:none}
+.sw-ink{background:url(art/crossing.webp) center/cover no-repeat}
+.sw-ink canvas{display:block;width:100%;height:100%;opacity:.83}
+.sw-cover:after{content:"";background:linear-gradient(180deg,#f7f4eb55,transparent 28%,transparent 59%,#0a0d0eb8 94%,#0a0d0eeb)}
+.sw-mark,.sw-draw{z-index:1;display:flex;align-items:center;flex-direction:column}
+.sw-mark{top:3.1%;height:25%;gap:4px}
+#content-panel .sw-mark img,.sw-mark img{width:32%;height:78%;display:block;margin:0;object-fit:contain;border-radius:0;mix-blend-mode:multiply;filter:drop-shadow(0 0 13px #fff9)}
+.sw-mark span{font:500 .76em/1 Georgia,serif;letter-spacing:.52em;padding-left:.52em;text-shadow:0 1px 4px white}
+.sw-draw{top:auto;bottom:7.8%;gap:.76em;color:#faf7eb}
+.sw-draw>span{font:400 1em/1.3 system-ui,sans-serif;text-shadow:0 1px 5px #000;letter-spacing:.04em;white-space:pre}
+.sw-draw button,.sw-menu button{position:relative;background:#101617f5;color:#fff9e7;min-height:44px;font-size:1.23em;line-height:1.2;padding:.63em 2em;pointer-events:auto;box-shadow:0 0 0 1px #e9d9ae95,inset 0 0 0 4px #101617,inset 0 0 0 5px #b2a17a70;transition:box-shadow .15s,color .15s}
+.sw-draw button:after,.sw-draw button:before{content:"";width:1.4em;height:1px;background:linear-gradient(90deg,transparent,#ffe7a8);position:absolute;right:95%}
+.sw-draw button:after{transform:rotate(180deg);right:auto;left:95%}
+.sw-draw button:hover,.sw-menu button:hover{box-shadow:0 0 15px #efdfb288,inset 0 0 0 4px #101617,inset 0 0 0 5px #d4c198ad;color:#ffe7ac}
+@container (max-width:475px){
+ .sw-cover{aspect-ratio:1/1.24}
+ .sw-ink{background-image:url(art/square.webp);background-position:center}
+ .sw-mark{top:5%}
+ #content-panel .sw-mark img,.sw-mark img{width:54%;height:66%}
+ .sw-draw{bottom:8.1%}
+}
+@media (min-aspect-ratio:3/4) and (max-aspect-ratio:13/10){
+ .sw-standalone .sw-ink{background-image:url(art/square.webp);background-position:center}
+ .sw-standalone .sw-mark img{width:46%}
+}
+@media(min-aspect-ratio:21/10){
+ .sw-standalone .sw-cover{width:min(100vw,210dvh);margin:auto}
+}
+@media (max-aspect-ratio:3/4){
+ .sw-standalone .sw-ink{background-image:url(art/vertical.webp);background-position:center}
+ .sw-standalone .sw-mark{top:10%;height:15%}
+ .sw-standalone .sw-mark img{width:71%}
+ .sw-standalone .sw-draw{bottom:9%;font-size:15px}
+}
+.sw-stage{background:#080b0d;position:fixed;inset:0;display:grid;place-items:center;z-index:1;touch-action:none;height:100dvh}
+.sw-frame{position:relative;width:min(100vw,223dvh);height:100dvh;overflow:hidden;container-type:size}
+.portrait .sw-frame{width:min(100vw,56.25dvh);height:min(100dvh,177.77778vw)}
+.sw-frame canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.sw-hud,.sw-touch,.sw-menu{position:absolute;inset:0;pointer-events:none}
+.sw-hud{color:#fdf8e9;--pad:max(3.8%,env(safe-area-inset-left));text-shadow:0 1px 6px #000b;background:linear-gradient(#0a1012a3,transparent 20%,transparent 82%,#04090cbf)}
+.sw-fighter,.sw-enemy{position:absolute;top:max(4.7%,env(safe-area-inset-top));left:var(--pad);width:22%;height:41px;font-size:clamp(13px,1.7cqw,24px);letter-spacing:.18em;line-height:1.3}
+.sw-enemy{text-align:right;left:auto;right:var(--pad)}
+.sw-fighter i,.sw-enemy i,.sw-fighter b{
+ display:block;width:100%;height:clamp(6px,1.14cqh,12px);transform-origin:left;margin-top:5px;
+ background:var(--sw-paper) center 80.4% / 100% 627% no-repeat;
+ filter:drop-shadow(0 1px 2px #221f1980) brightness(1.22) saturate(.65);
+}
+.sw-enemy i{transform-origin:right;background-position-y:100%;filter:drop-shadow(0 1px 2px #221f1980)}
+.sw-fighter b{height:5px;margin-top:2px;filter:drop-shadow(0 0 4px #ffbc3b)}
+.sw-locale{position:absolute;top:max(3%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:400 clamp(24px,3.4cqw,54px)/1.2 Swords,Georgia,serif;white-space:nowrap;letter-spacing:.1em}
+.sw-locale,.sw-fighter span,.sw-enemy span{opacity:0;transition:opacity .65s ease-out}
+.introduce[data-gate="1"] .sw-locale,.introduce :is(.sw-fighter,.sw-enemy) span{opacity:1;transition-duration:.18s}
+.sword-game:lang(en) .sw-locale{font-size:clamp(16px,2.4cqw,40px)}
+.sword-game:lang(en) :is(.sw-fighter,.sw-enemy){letter-spacing:0}
+.sw-tools{position:absolute;right:max(2%,env(safe-area-inset-right));bottom:max(2%,env(safe-area-inset-bottom));display:flex;align-items:center;pointer-events:auto;gap:5px}
+.sw-tools:before{
+ content:"";position:absolute;inset:1px -12%;pointer-events:none;z-index:-1;
+ background:var(--sw-paper) center 61.55% / 100% 620% no-repeat;opacity:.51;
+}
+.sw-tools{isolation:isolate}
+.sw-tools button{height:39px;width:39px;color:#fffdf5;opacity:.88}
+.sw-tools button:hover{color:#ffdea2;opacity:1}
+.sw-tools svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.sw-hint{position:absolute;bottom:9.5%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:clamp(14px,1.35cqw,21px);letter-spacing:.07em}
+.sw-hint{padding:.5em 2.55em;isolation:isolate}
+.sw-hint:before{
+ content:"";position:absolute;inset:0 -3%;pointer-events:none;z-index:-1;
+ background:var(--sw-paper) center 61.55% / 100% 620% no-repeat;opacity:.74;
+}
+.sw-menu{display:flex;align-items:center;justify-content:center;background:#0a0e11bb;backdrop-filter:blur(6px);pointer-events:auto;text-align:center;padding:16px;z-index:8}
+.sw-menu>div{max-width:620px;max-height:100%;overflow:auto;padding:4px}
+.sw-menu h2:lang(zh){letter-spacing:.06em;padding-left:.06em}
+@container (max-width:540px){
+ .sw-menu button{font-size:15px;margin:12px 5px 0;padding:.73em 1.22em}
+}
+.sw-menu h2,#content-panel .sw-menu h2{font:400 clamp(42px,8cqw,99px)/1.04 Swords,Georgia,"Songti SC",serif;margin:0 0 26px;color:#f6ecd4}
+.sw-menu button{margin:14px 8px 0;font-size:17px;padding:.75em 1.64em}
+.sw-menu [data-cmd=back]{box-shadow:none;background:none}
+.sw-touch,.sword-game [data-cmd=restore]{display:none}
+.touch .sw-touch{display:block;--d:clamp(43px,min(8cqw,13cqh),76px);--foot:max(4%,env(safe-area-inset-bottom));--side:max(4%,env(safe-area-inset-right))}
+.sw-touch button{
+ position:absolute;bottom:var(--foot);height:var(--d);width:var(--d);border-radius:50%;isolation:isolate;
+ color:#fff8e8;touch-action:none;font-size:clamp(12px,calc(var(--d)*.28),22px);
+ -webkit-tap-highlight-color:transparent;transition:transform .068s;
+}
+.sword-game:lang(zh) .sw-touch [data-hold]:not([data-hold=left],[data-hold=right]){
+ font-family:Swords,STKaiti,KaiTi,serif;font-size:calc(var(--d)*.408);
+}
+.sword-game:lang(zh) .sw-touch [data-hold=attack]:not([data-hold=left],[data-hold=right]){font-size:calc(var(--d)*.538)}
+.sw-touch button:before{
+ content:"";position:absolute;inset:-5%;z-index:-1;opacity:.81;pointer-events:none;
+ background:var(--sw-paper) left top / 300% 200% no-repeat;filter:saturate(.66);
+}
+.sw-touch [data-hold=guard]:before,.sw-touch [data-hold=right]:before{background-position-x:center}
+.sw-touch [data-hold=attack]:before,.guard-now .sw-touch [data-hold=guard]:before{background-position-x:right;opacity:.93;filter:saturate(.83)}
+.sw-touch button.pressed{color:#ffdfa0;transform:scale(.91)}
+.sw-touch button.pressed:before,.guard-now .sw-touch [data-hold=guard]:before{filter:drop-shadow(0 0 6px #ffdc95) brightness(1.4)}
+.sw-touch [data-hold=left],.sw-touch [data-hold=right]{left:var(--side);font-size:calc(var(--d)*.88);padding-bottom:.16em}
+.sw-touch [data-hold=right]{left:calc(var(--side) + var(--d)*1.18)}
+.sw-touch [data-hold=attack]{right:var(--side);height:calc(1.22*var(--d));width:calc(1.22*var(--d));font-size:calc(var(--d)*.31)}
+.strike-now .sw-touch [data-hold=attack]:before{filter:drop-shadow(0 0 7px #ffd5a3) brightness(1.38)}
+.sw-touch [data-hold=guard]{right:calc(var(--side) + var(--d)*1.43)}
+.sw-touch [data-hold=jump]{right:var(--side);bottom:calc(var(--foot) + var(--d)*1.38)}
+.sw-touch [data-hold=dash]{right:calc(var(--side) + var(--d)*1.23);bottom:calc(var(--foot) + var(--d)*1.14)}
+.touch .sw-tools,.tall .sw-tools{right:50%;transform:translateX(50%);bottom:3.4%}
+.touch .sw-tools button{height:34px;width:34px}
+.tall .sw-tools{bottom:auto;top:max(11%,calc(env(safe-area-inset-top) + 40px))}
+.tall .sw-hud{background:linear-gradient(#0a1012a3,transparent 22%,transparent 77%,#04090c77)}
+.tall .sw-locale{top:max(4%,env(safe-area-inset-top));font-size:clamp(21px,6.1cqw,42px)}
+.tall .sw-fighter,.tall .sw-enemy{font-size:clamp(12px,3.5cqw,21px);width:26%}
+.tall .sw-hint{bottom:25%;font-size:clamp(11px,3.35cqw,18px);max-width:99%;padding-inline:1em;letter-spacing:.02em}
+.touch .tall .sw-touch{--d:clamp(42px,min(14cqw,8cqh),78px)}
+.touch .sw-hint{bottom:15%}
+.touch .tall .sw-hint{bottom:24%}
+.clean .sw-hud{display:none}
+.clean .sw-touch{opacity:0}
+.sw-hud[inert],.sw-touch[inert],.sword-game:not([data-mode=play]) .sw-restore-tip{visibility:hidden}
+.clean [data-cmd=restore]{display:block;position:absolute;top:0;left:30%;height:20%;width:40%;opacity:0}
+@container (max-width:900px) and (min-aspect-ratio:1/1){
+ .sw-hint{bottom:12%}
+ .sw-tools button{height:32px;width:32px}
+}
+@media(max-height:490px){
+ .sw-menu h2,#content-panel .sw-menu h2{font-size:42px;margin:0}
+ .sw-menu button{margin-top:10px}
+}
+
+.sw-restore-tip{display:none}
+.clean .sw-restore-tip.visible{display:block;position:absolute;top:10%;left:50%;padding:6px 16px;transform:translateX(-50%);pointer-events:none;white-space:nowrap;font-size:14px;background:#12181aca;animation:sw-clean 1.6s both}
+@keyframes sw-clean{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){
+ .sw-locale,.sw-fighter span,.sw-enemy span{transition:none}
+}
+@container (max-height:550px) and (max-aspect-ratio:9/10){
+ .tall .sw-hint{bottom:28%}
+ .tall .sw-tools button{width:30px;height:30px}
+}

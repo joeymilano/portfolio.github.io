@@ -1,10 +1,10 @@
 import {currentScreen} from './finfold-screen.mjs?v=20261212-optics1';
 import {initLightMode} from './light-mode.mjs?v=20261228-desk1';
-import {initAmbient} from './ambient.mjs?v=20261201-dive2';
+import {initAmbient} from './ambient.mjs?v=20261230-flow1';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
 import {parseLocation,buildLocation,resolveLanguage,validId} from './state.mjs?v=20261212-computer1';
-import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20261212-optics1';
+import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20261230-flow1';
 import {photography} from './photography.mjs?v=20260928-wall12';
 import {DISCOVERIES,readDiscoveries,saveDiscovery,localNote,saveLocalNote} from './discoveries.mjs?v=20260929-p2';
 const dialog=document.querySelector('#content-panel'),content=document.querySelector('#panel-content'),status=document.querySelector('#scene-status');
@@ -68,7 +68,7 @@ function appendPhotography(){
 function discoverySection(){const found=readDiscoveries(privateStorage),box=el('section',null,'studio-discovery');box.append(el('h2',t('discoveryTitle'),'editorial-label'),el('p',`${found.length} / ${DISCOVERIES.length} · ${t('discoveryHint')}`));const list=el('ol',null,'discovery-list');for(const id of DISCOVERIES)list.append(el('li',found.includes(id)?t(`discovery_${id}`):t('discoveryHidden'),found.includes(id)?'found':''));box.append(list);if(found.length===DISCOVERIES.length){const art=el('div',null,'studio-reward');art.innerHTML='<div class="reward-sun"></div><div class="reward-window"><i></i><i></i><i></i></div><div class="reward-desk"></div><strong>AFTER HOURS / 2026</strong>';box.append(el('p',t('rewardIntro')),art)}return box}function appendDiscovery(){content.append(discoverySection())}
 function discoveryButton(id,label,threshold=1){const button=el('button',id==='monitor'?(language==='zh'?'用用这台电脑':'Use the computer'):t(label),'detail-trigger'),status=el('span','','detail-response');let taps=0,done=false;button.type='button';status.setAttribute('role','status');button.addEventListener('click',()=>{if(id==='monitor'){select('computer',{trigger:button});return}if(done)return;if(++taps<threshold){status.textContent=t('detailAgain');return}done=true;button.setAttribute('aria-disabled','true');status.textContent=t(`discovery_${id}`);emit('studio:discover',{id})});const row=el('div',null,'detail-row');row.append(button,status);return row}
 function appendGuestbook(target){const box=el('section',null,'studio-guestbook');box.append(el('h2',t('guestbookTitle'),'editorial-label'),el('p',t('guestbookPrivate')));const note=el('textarea');note.maxLength=500;note.rows=4;note.value=localNote(privateStorage);note.setAttribute('aria-label',t('guestbookTitle'));note.placeholder=t('guestbookPlaceholder');const save=el('button',t('guestbookSave'),'small-button'),status=el('p','','guestbook-status');status.setAttribute('role','status');save.addEventListener('click',()=>{status.textContent=saveLocalNote(privateStorage,note.value)?t('guestbookSaved'):t('guestbookFailed')});box.append(note,save,status);target.append(box)}
-async function appendGame(){const host=el('div',null,'pixel-game-host');content.querySelector('#panel-title').after(host);try{const {mountPixelFraming}=await import('./pixel-framing.mjs?v=20261212-optics1');if(selected!=='games'||!host.isConnected)return;disposeGame=mountPixelFraming(host,language)}catch{host.replaceChildren(el('p',t('gameFailed')));const retry=el('button',t('gameRetry'),'small-button');retry.addEventListener('click',()=>{retry.remove();appendGame()});host.append(retry)}}
+async function appendGame(){const host=el('div',null,'sword-host');content.querySelector('#panel-title').after(host);try{const {mountSword}=await import('./sword/game.mjs?v=20261230-flow1');if(selected!=='games'||!host.isConnected)return;disposeGame=mountSword(host,language)}catch{host.replaceChildren(el('p',t('gameFailed')));const retry=el('button',t('gameRetry'),'small-button');retry.addEventListener('click',()=>{host.remove();appendGame()});host.append(retry)}}
 async function appendAquarium(){
  const host=el('section',null,'reef-host');
  host.setAttribute('aria-label',t('aquarium'));
@@ -194,18 +194,18 @@ function select(id,{historyMode='push',trigger=null,app}={}){
   else document.querySelector('#studio-navigation [data-open=work]')?.focus({preventScroll:true});
  }
 }
-document.addEventListener('click',event=>{const trigger=event.target.closest('[data-open]');if(trigger){event.preventDefault();select(trigger.dataset.open,{trigger});}const mode=event.target.closest('[data-mode]');if(mode){disposeMedia();try{localStorage.setItem('portfolio-mode',mode.dataset.mode)}catch{}}});
-document.querySelector('#panel-close').addEventListener('click',()=>select(null));document.addEventListener('keydown',event=>{if(event.key==='Escape'&&revealTimer&&!dialog.open){event.preventDefault();select(null)}});dialog.addEventListener('cancel',event=>{event.preventDefault();select(null)});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)select(null)}});
+document.addEventListener('click',event=>{const trigger=event.target.closest('[data-open]');if(trigger){event.preventDefault();select(trigger.dataset.open,{trigger});}const mode=event.target.closest('a[data-mode]');if(mode){disposeMedia();try{localStorage.setItem('portfolio-mode',mode.dataset.mode)}catch{}}});
+document.querySelector('#panel-close').addEventListener('click',()=>select(null));document.addEventListener('keydown',event=>{if(event.key==='Escape'&&revealTimer&&!dialog.open){event.preventDefault();select(null)}});dialog.addEventListener('cancel',event=>{event.preventDefault();if(!disposeGame?.cancel?.())select(null)});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)select(null)}});
 const profile=document.querySelector('#studio-profile');
 document.addEventListener('click',event=>{if(profile?.open&&!profile.contains(event.target))profile.open=false});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&profile?.open)profile.open=false});
-function translatePanel(){if(selected==='aquarium'&&disposeGame?.setLanguage)disposeGame.setLanguage(language);else if(selected)render();}
+function translatePanel(){if((selected==='aquarium'||(selected==='games'&&dialog.classList.contains('dueling')))&&disposeGame?.setLanguage)disposeGame.setLanguage(language);else if(selected)render();}
 function toggleLanguage(){language=language==='en'?'zh':'en';history.replaceState(history.state,'',buildLocation(location.href,selected,language));syncLanguage();translatePanel();}
 document.querySelector('#language').addEventListener('click',toggleLanguage);
 window.addEventListener('studio:toggle-language',toggleLanguage);
 window.addEventListener('popstate',()=>{const next=parseLocation(location.href);language=resolveLanguage(next.language,language);syncLanguage();if(next.id===selected&&selected)translatePanel();else select(next.id,{historyMode:'none'});if(next.invalidItem)status.textContent=t('overview');});
 window.addEventListener('studio:pick',e=>select(e.detail?.id,{app:e.detail?.app}));
-window.addEventListener('studio:game',({detail})=>{if(detail?.phase==='capture')emit('studio:discover',{id:'arcade'})});
+window.addEventListener('studio:game',({detail})=>{if(detail?.phase==='parry')emit('studio:discover',{id:'arcade'})});
 window.addEventListener('studio:discover',({detail})=>{const result=saveDiscovery(privateStorage,detail?.id);if(!result.new)return;emit('studio:discovery',{id:detail.id,count:result.found.length,complete:result.found.length===DISCOVERIES.length});if(selected==='about')content.querySelector('.studio-discovery')?.replaceWith(discoverySection())});
 const loadingBar=document.querySelector('.scene-loader');
 let progress=0;

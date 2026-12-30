@@ -193,19 +193,18 @@ function marquee(machine){
    vertices.push(x+u*w,y+v*h,z);rgb.push(c.r,c.g,c.b);
   }
  }
- bar(-.229,1.014,.458,.068,0xffdfaf,.099);
- const type={S:[15,16,16,14,1,1,30],H:[17,17,17,31,17,17,17],
-  A:[14,17,17,31,17,17,17],N:[17,25,25,21,19,19,17],
-  G:[14,17,16,23,17,17,14],I:[31,4,4,4,4,4,31]};
- for(const [i,letter] of [...'SHANGHAI'].entries()){
+ bar(-.229,1.014,.458,.068,0xede6cd,.099);
+ const type={W:[17,17,17,21,21,21,10],U:[17,17,17,17,17,17,14],
+  X:[17,17,10,4,10,17,17],I:[31,4,4,4,4,4,31],A:[14,17,17,31,17,17,17]};
+ for(const [i,letter] of [...'WUXIA'].entries()){
   type[letter].forEach((row,j)=>{
    for(let k=0;k<5;k++)if(row&(16>>k))
-    bar((i*7+k-27)*.0055,1.048+(2.5-j)*.0055,.0056,.0056,0x46201b);
+    bar((i*8+k-18.5)*.0055,1.048+(2.5-j)*.0055,.0056,.0056,0x16221f);
   });
  }
- for(const side of [-1,1])for(let i=0;i<3;i++){
-  const w=.049-i*.006;
-  bar(side>0?.225-w:-.225,1.029+i*.014,w,.01,[0xc6351c,0xec5822,0xf29817][i]);
+ for(const side of [-1,1]){
+  bar(side>0?.129:-.212,1.045,.083,.006,0x273532);
+  bar(side*.19-.003,1.035,.006,.026,0x916935);
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
