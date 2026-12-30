@@ -1,6 +1,6 @@
 // All coordinates refer to the painted masters. A motion changes drawing, never
 // deforms a silhouette. Right to left is a reflection of the whole sword plane.
-import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime,followTime} from './duel.mjs?v=20261230-silk1';
+import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime,followTime} from './duel.mjs?v=20261230-print1';
 
 export const masterPlates=['peak-strike','peak-flight','peak-footwork'];
 const soloPlates=['pivot','draw','retreat','recoil','sprint','spring','soaring','dive','rush','poise','wheel','watch','peak-watch'];

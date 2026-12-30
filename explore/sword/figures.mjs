@@ -1,6 +1,6 @@
 // Both fighters are registered to the same ground, with an independent sword pivot.
-import {sprite} from './atlas.mjs?v=20261230-silk1';
-import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-silk1';
+import {sprite} from './atlas.mjs?v=20261230-print1';
+import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-print1';
 const tau=Math.PI*2;
 // Width, saturation and pitch are in world units so the glyphs grow as the
 // camera approaches. One raster atlas keeps cloth, particles and wakes cheap.
@@ -195,7 +195,7 @@ const eyes=[
 // Type is a second rendering of the actual pose. Sample coverage and tone
 // once per cell, preserving the contour, negative space and the white coat.
 function engraving(g,f,hero,wake,n){
- const cols=Math.ceil(f.width*f.scale/(wake?3.52:3.8)),rows=Math.ceil(f.height/(wake?5.4:5.78));
+ const cols=Math.ceil(f.width*f.scale/(wake?4.05:4.84)),rows=Math.ceil(f.height/(wake?6.26:7.48));
  const sampler=layer(cols,rows);
  sampler.imageSmoothingQuality='high';
  sampler.drawImage(g.canvas,0,0,cols,rows);
@@ -205,14 +205,15 @@ function engraving(g,f,hero,wake,n){
  const density=i=>d[i+3]?(1-d[i+1]/255)*d[i+3]/255:0;
  for(let i=0;i<cols*rows;i++){
   const v=i*4,x=i%cols,y=Math.floor(i/cols),a=d[v+3]/255;
-  if(a<.18)continue;
+  if(a<(wake?.18:.31))continue;
   const depth=density(v);
   const dx=density(v+4)-density(v-4),dy=density(v+4*cols)-density(v-4*cols);
   // A slash follows a fold. Raised edges carry a vertical bar or a dash.
   const contour=Math.abs(dx)>Math.abs(dy)*2.3?'|':Math.abs(dy)>Math.abs(dx)*2.3?'-':dx*dy>0?'/':'\\';
   const ch=Math.abs(dx)+Math.abs(dy)>.86||a<.53?contour:ramp[Math.max(1,Math.round(depth*9))];
-  out.fillStyle=wake?'#1a2328':hero?'#090d11':'#15191d';
-  out.globalAlpha=wake?.48+.52*depth:.9;
+  const reverse=hero&&!wake&&depth>.72&&a>.86;
+  out.fillStyle=reverse?'#fbf3db':wake?'#1a2328':'#101419';
+  out.globalAlpha=wake?.48+.52*depth:reverse?.445:.82;
   out.fillText(ch,x*11+5.5,y*17+9);
  }
  if(!wake){
@@ -321,7 +322,7 @@ export function figure(c,a,hero,t,role,ghost,art,reflection=false,mode=0,pose=ri
  if(pole)blade();
  if(!ghost&&mode===1&&!reflection){
   const wash=print(image,n,f,hero,0,cloth);
-  c.save();c.globalAlpha*=hero?.67:.87;
+  c.save();c.globalAlpha*=hero?.92:.79;
   c.drawImage(wash,f.left,-f.height,f.width*f.scale,f.height);c.restore();
  }
  c.drawImage(face,f.left,-f.height,f.width*f.scale,f.height);

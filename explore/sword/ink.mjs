@@ -1,5 +1,5 @@
-import {sprite} from './atlas.mjs?v=20261230-silk1';
-import {clamp} from './duel.mjs?v=20261230-silk1';
+import {sprite} from './atlas.mjs?v=20261230-print1';
+import {clamp} from './duel.mjs?v=20261230-print1';
 
 const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t)};
 const fade=(a,i,o)=>smooth(a/i)*smooth((1-a)/o);

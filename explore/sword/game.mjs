@@ -1,9 +1,9 @@
-import {inkTrace} from './ink.mjs?v=20261230-silk1';
-import {poses} from './motion.mjs?v=20261230-silk1';
-import {sheets} from './atlas.mjs?v=20261230-silk1';
-import {journey, retry, tick, STEP, lands, glint, brushCut} from './duel.mjs?v=20261230-silk1';
-import {painter,coverWeather} from './paint.mjs?v=20261230-silk1';
-import {music} from './music.mjs?v=20261230-silk1';
+import {inkTrace} from './ink.mjs?v=20261230-print1';
+import {poses} from './motion.mjs?v=20261230-print1';
+import {sheets} from './atlas.mjs?v=20261230-print1';
+import {journey, retry, tick, STEP, lands, glint, brushCut} from './duel.mjs?v=20261230-print1';
+import {painter,coverProof} from './paint.mjs?v=20261230-print1';
+import {music} from './music.mjs?v=20261230-print1';
 
 const keymap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyK:'guard',
  ArrowUp:'jump',KeyW:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyL:'dash'};
@@ -16,11 +16,17 @@ const icons={
 };
 const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
 const action=(name,text)=>'<button type="button" data-cmd="'+name+'">'+text+'</button>';
-const asset=name=>new URL('art/'+name+'.webp'+(lands.includes(name.replace(/-tall$/,''))?'?v=20261230-silk1':''),import.meta.url).href;
+const asset=name=>new URL('art/'+name+'.webp'+(lands.includes(name.replace(/-tall$/,''))?'?v=20261230-print1':''),import.meta.url).href;
 const forms={KeyU:[64,-112],KeyI:[164,0],KeyO:[64,112]};
 const inkKeys=Object.keys(forms);
 const announce=(phase,detail={})=>window.dispatchEvent(new CustomEvent('studio:game',{detail:{phase,...detail}}));
-const editions=[['烟雨','Ink wash'],['字拓','Letterpress'],['夜渡','Nightfall']];
+const editions=[['烟雨','Ink'],['ASCII 字拓','ASCII'],['夜渡','Night']];
+const styles=['ink','type','night'],preference='sword-afar-art';
+export function initialStyle(env=window){
+ const direct=styles.indexOf(new URLSearchParams(env.location.search).get('art'));
+ if(direct>=0)return direct;
+ try{return Math.max(0,styles.indexOf(env.localStorage.getItem(preference)))}catch{return 0}
+}
 const places=[['江南烟雨','Rainfall'],['风起竹海','Bamboo Gale'],['雪山之巅','Snowline']];
 const foes=[['渡口剑客','Ferryman'],['青衣枪客','Green Spear'],['雪山剑客','Frost Blade']];
 const bosses=[['断水','River Splitter'],['长风','Long Wind'],['孤峰','Lone Peak']];
@@ -32,7 +38,7 @@ export function mountSword(host,language='zh'){
  let lang=language,game,mode='title',art={},forced=false,clean=false,loading=false,raf=0,last=0,debt=0;
  let taughtClean=false,tip='',tipEnd=0,pending={},pressed=new Set(),touches=new Map(),ended=false,format='';
  let crossing=null,encounter,arrival=0,pen=null,usedStroke=false,toolsAt=0,guardUntil=0;
- let edition=Math.max(0,['ink','type','night'].indexOf(new URLSearchParams(window.location.search).get('art')));
+ let edition=initialStyle();
  const t=(zh,en)=>lang==='zh'?zh:en;
  const local=pair=>pair[lang==='zh'?0:1];
  const touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0;
@@ -42,6 +48,7 @@ export function mountSword(host,language='zh'){
   <div class="sw-cover">
    <div class="sw-ink"></div>
    <div class="sw-mark"><img draggable="false" fetchpriority="high" alt="仗剑天涯" src="${asset('inscription')}"><span>A SWORD AFAR</span></div>
+   <div class="sw-styles" role="group">${styles.map(key=>'<button type="button" data-style="'+key+'"></button>').join('')}</div>
    <canvas class="sw-stroke" aria-hidden="true" hidden></canvas>
    <div class="sw-draw">${action('start','')}<span role="alert" hidden></span></div>
   </div>
@@ -66,6 +73,8 @@ export function mountSword(host,language='zh'){
  const frame=find('.sw-frame'),cover=find('.sw-cover'),stage=find('.sw-stage'),canvas=find('.sw-frame canvas'),menu=find('.sw-menu');
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const brush=painter(canvas,art,reduced);
+ const painted=find('.sw-ink');
+ const selector=find('.sw-styles');
  const fetching=new Map();
  function loadImage(name){
   if(art[name])return Promise.resolve();
@@ -97,9 +106,8 @@ export function mountSword(host,language='zh'){
   const ready=decode().finally(()=>fetching.delete(name));
   fetching.set(name,ready);return ready;
  }
- if(!reduced&&typeof IntersectionObserver==='function'){
-  Promise.all(['weather','lacquer'].map(loadImage)).then(()=>coverWeather(find('.sw-ink'),art,signal)).catch(()=>{});
- }
+ const weather=!reduced&&typeof IntersectionObserver==='function'?Promise.all(['weather','lacquer'].map(loadImage)):null;
+ const proof=coverProof(painted,art,signal,weather);
  const button=name=>find('[data-cmd="'+name+'"]');
  // Only the river must finish decoding before the first input can play.
  // Load both crops together so a rotation never depends on the network.
@@ -157,9 +165,19 @@ export function mountSword(host,language='zh'){
   canvas.setAttribute('aria-label',root.getAttribute('aria-label')+' · '+help());
   button('start').textContent=loading?t('研墨中…','Preparing…'):t('拔剑','Draw sword');
   find('.sw-mark span').hidden=lang==='zh';
+  root.dataset.edition=styles[edition];
+  painted.dataset.mode=edition;
+  selector.setAttribute('aria-label',t('画风','Art style'));
+  for(const [i,option] of [...selector.children].entries()){
+   option.textContent=local(editions[i]);
+   option.setAttribute('aria-pressed',String(i===edition));
+   option.title=local(editions[i])+' · B';
+   option.disabled=loading;
+  }
+  if(mode==='title')proof(edition);
   find('.sw-draw span').hidden=true;
   find('.sw-fighter span').textContent=t('无名','Wanderer');
-  const names={brush:t('切换画风 · B　','Change style · B　')+local(editions[edition]),sound:sounds.on?t('静音','Mute'):t('开启声音','Sound on'),clean:t('隐藏界面 · H','Hide controls · H'),
+  const names={brush:t('切换至','Switch to ')+local(editions[(edition+1)%styles.length])+' · B',sound:sounds.on?t('静音','Mute'):t('开启声音','Sound on'),clean:t('隐藏界面 · H','Hide controls · H'),
    pause:t('暂停 · Esc','Pause · Esc')+(touch?'':'\n'+help()),format:forced?t('恢复画幅 · V','Auto fit · V'):t('竖屏构图 · V','Portrait · V'),
    restore:t('显示操作','Show controls')};
   for(const [name,label] of Object.entries(names)){
@@ -247,9 +265,21 @@ export function mountSword(host,language='zh'){
   if(pen?.field&&pen.drag)brush.trace(pen);
   frame.dataset.art=String(edition);hud();
  }
- function changeArt(){
-  edition=(edition+1)%editions.length;labels();
-  feedback(local(editions[edition]),1.28);draw(0);
+ function changeArt(next=(edition+1)%styles.length){
+  if(loading||next<0||next>=styles.length)return;
+  edition=next;
+  const value=styles[edition];
+  try{localStorage.setItem(preference,value)}catch{}
+  // Respect shared art links without pinning the old choice after a reload.
+  const url=new URL(window.location.href);
+  if(url.searchParams.has('art')&&url.searchParams.get('art')!==value){
+   url.searchParams.set('art',value);
+   try{history.replaceState(history.state,'',url)}catch{}
+  }
+  labels();
+  if(mode==='title')return;
+  if(mode==='play')feedback(local(editions[edition]),1.28);
+  draw(0);
  }
  function showMenu(){
   const paused=mode==='pause',lost=mode==='lost';
@@ -270,7 +300,7 @@ export function mountSword(host,language='zh'){
   find('.sw-touch').inert=!current;
   button('restore').disabled=!current;
   stage.hidden=home;cover.hidden=!home;menu.hidden=home||current;
-  if(home){crossing=null;button('cross').hidden=true}
+  if(home){crossing=null;button('cross').hidden=true;proof(edition)}
   sounds.pause(!current&&mode!=='won');
   if(dialog)dialog.classList.toggle('dueling',!home);
   if(!current)for(const sheet of frame.querySelectorAll('.sw-opening'))sheet.remove();
@@ -303,6 +333,12 @@ export function mountSword(host,language='zh'){
    half.className='sw-opening';half.ariaHidden='true';
    half.style.backgroundImage=style.backgroundImage;
    half.style.backgroundPosition=style.backgroundPosition;
+   const print=find('.sw-proof');
+   if(print){
+    const layer=print.cloneNode();
+    layer.getContext('2d').drawImage(print,0,0);
+    half.append(layer);
+   }
    const u=-y*side,v=x*side;
    const at=(i,j)=>ox+i*x+j*u+'px '+(oy+i*y+j*v)+'px';
    half.style.clipPath='polygon('+[at(-1,0),at(1,0),at(1,1),at(-1,1)].join(',')+')';
@@ -340,6 +376,7 @@ export function mountSword(host,language='zh'){
    }
   }finally{
    loading=false;cover.classList.remove('preparing');button('start').textContent=t('拔剑','Draw sword');
+   for(const option of selector.children)option.disabled=false;
   }
  }
  function resume(){
@@ -398,6 +435,8 @@ export function mountSword(host,language='zh'){
   return true;
  }
  listen(root,'click',e=>{
+  const choice=e.target.closest('[data-style]');
+  if(choice&&mode==='title'){changeArt(styles.indexOf(choice.dataset.style));return}
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(!cmd)return;
   const commands={start,pause,resume,back,cross:checkCrossing,brush:changeArt,format:changeFormat,clean:()=>toggleScreen(true),restore:toggleScreen,
@@ -407,7 +446,14 @@ export function mountSword(host,language='zh'){
  });
  listen(window,'keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.code==='KeyB'&&['title','pause','play'].includes(mode)){
+   if(dialog&&mode==='title'&&!dialog.contains(e.target))return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!e.repeat)changeArt();
+   return;
+  }
   if(mode==='title'){
+   if(selector.contains(e.target)&&['Enter','Space'].includes(e.code))return;
    if(!dialog&&!e.repeat&&['KeyJ','Enter','Space'].includes(e.code)){
     e.preventDefault();start();
    }
@@ -425,12 +471,11 @@ export function mountSword(host,language='zh'){
    return;
   }
   const key=keymap[e.code];
-  if(!key&&!['KeyP','KeyV','KeyH','KeyB'].includes(e.code))return;
+  if(!key&&!['KeyP','KeyV','KeyH'].includes(e.code))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(e.repeat)return;
   if(e.code==='KeyP')pause();
   if(e.code==='KeyV')changeFormat();
-  if(e.code==='KeyB')changeArt();
   if(e.code==='KeyH')toggleScreen();
   if(key){pressed.add(key);press(key)}
  });

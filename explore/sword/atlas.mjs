@@ -9,10 +9,7 @@ const entries={
   willow:[0,0,561,510],reeds:[572,0,550,501],bough:[0,513,560,456],
   grove:[564,511,558,461],pine:[0,975,576,354],crag:[580,1018,542,383]
  },
- journey:{
-  ferry:[0,80,600,316],bridge:[613,0,641,408],pavilion:[0,408,625,430],
-  cane:[627,410,627,410],grave:[0,849,613,405],temple:[614,828,640,426]
- },
+ journey:{ferry:[0,80,600,316]},
  details:{
   traveller:[35,0,348,424],swallows:[425,13,401,387],wings:[650,62,171,129],
   leaf:[965,71,192,327],sprig:[852,38,162,303],
@@ -41,7 +38,7 @@ const tiles=new WeakMap();
 function tile(image,key,mode){
  const {sheet,rect}=sprites[key];
  const [x,y,w,h]=rect;
- const scenery=sheet==='groves'||sheet==='journey'||key==='traveller'||key==='cane';
+ const scenery=sheet==='groves'||sheet==='journey'||key==='traveller';
  // Only the natural scenery changes tone. Steel, water and sparks retain
  // their highlights against both the white paper and the indigo sky.
  const grade=scenery?mode:0;

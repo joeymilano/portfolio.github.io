@@ -5,7 +5,8 @@ import {readFileSync} from 'node:fs';
 import {sheets,sprites} from '../explore/sword/atlas.mjs';
 import {plate,poses,masterPose} from '../explore/sword/motion.mjs';
 import {registration,rig} from '../explore/sword/figures.mjs';
-import {lens} from '../explore/sword/depth.mjs';
+import {lens,backdrop} from '../explore/sword/depth.mjs';
+import {initialStyle} from '../explore/sword/game.mjs';
 import {swordKnot,inkScreen} from '../explore/sword/ink.mjs';
 import {camera} from '../explore/sword/camera.mjs';
 import {framing} from '../explore/sword/paint.mjs';
@@ -832,4 +833,47 @@ test('Cut-ins stay out of flight, respect reduced motion and clear on a new scen
  on.event({kind:'clash'},s);assert.ok(!on.focused());
  on.event({kind:'impact',art:'reply'},s);assert.ok(on.focused());
  on.event({kind:'enter'},s);assert.ok(!on.focused());
+});
+
+test('The stone bridge, roof and far bank stay on a single registered landscape',()=>{
+ for(const key of ['bridge','temple','pavilion','grave'])assert.ok(!(key in sprites),key);
+ assert.equal(sprites.ferry.sheet,'journey');
+ for(const [w,h] of [[1280,752],[390,844],[844,390],[768,1024],[1024,768]]){
+  const tall=w/h<.93,image=tall?{width:900,height:1600}:{width:1600,height:900};
+  for(let scene=0;scene<3;scene++){
+   for(const zoom of [.81,.96,1]){
+    const view={tall,w,h,base:h*(tall?.688:.825),cam:2680,zoom};
+    const plate=backdrop(image,scene,view);
+    assert.ok(plate.top<=0&&plate.left<=0&&plate.left+plate.width>=w);
+    assert.ok(Math.abs(plate.top+plate.height*plate.horizon-view.base)<1e-8);
+    // Turning towards an enemy and waiting in the open must have no
+    // independent effect on any part of the painted bank.
+    for(const t of [0,3.2,27,180]){
+     assert.deepEqual(backdrop(image,scene,{...view,t,bank:t*.47,duel:1,shift:-26}),plate);
+    }
+    const arch=tall?.691:.71,eave=tall?.43:.35;
+    const interval=frame=>(frame.left+frame.width*arch)-(frame.left+frame.width*eave);
+    let previous=Infinity;
+    for(const cam of [0,210,1320,2160,2444,2624,2796,3390,4350,4540]){
+     const moved=backdrop(image,scene,{...view,cam});
+     assert.ok(Math.abs(interval(plate)-interval(moved))<1e-8);
+     assert.ok(moved.left<=previous&&moved.left>=w-moved.width);
+     previous=moved.left;
+    }
+   }
+  }
+ }
+});
+test('Shared style links override a saved edition and unavailable storage still permits ASCII',()=>{
+ const env=(search,art)=>({location:{search},localStorage:{getItem:key=>key==='sword-afar-art'?art:null}});
+ for(const [n,value] of ['ink','type','night'].entries()){
+  assert.equal(initialStyle(env('?lang=zh',value)),n);
+  assert.equal(initialStyle(env('?art=unknown',value)),n);
+  assert.equal(initialStyle(env('?item=games&art='+value,'night')),n);
+ }
+ assert.equal(initialStyle(env('','obsolete')),0);
+ const blocked={location:{search:'?art=type'},get localStorage(){throw Error('disabled')}};
+ assert.equal(initialStyle(blocked),1);
+ blocked.location.search='';
+ assert.equal(initialStyle(blocked),0);
 });

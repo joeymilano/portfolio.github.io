@@ -1,9 +1,9 @@
-import {swordKnot,inkScreen,inkTrace} from './ink.mjs?v=20261230-silk1';
-import {sprite} from './atlas.mjs?v=20261230-silk1';
-import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-silk1';
-import {clamp,journey,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-silk1';
-import {camera,frameTarget} from './camera.mjs?v=20261230-silk1';
-import {figure,glyph,rig} from './figures.mjs?v=20261230-silk1';
+import {swordKnot,inkScreen,inkTrace} from './ink.mjs?v=20261230-print1';
+import {sprite} from './atlas.mjs?v=20261230-print1';
+import {lens,foreground,scenery,landscape,backdrop} from './depth.mjs?v=20261230-print1';
+import {clamp,journey,lands,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-print1';
+import {camera,frameTarget} from './camera.mjs?v=20261230-print1';
+import {figure,glyph,rig} from './figures.mjs?v=20261230-print1';
 
 const ink='#101519',rice='#fffdf3',pi=Math.PI;
 const unit=i=>{const f=Math.sin(i*117.31+81.2)*63532.22;return f-Math.floor(f)};
@@ -52,12 +52,52 @@ function air(c,art,w,h,time,pan,scene,front,slash,mode,origin){
  }
  c.restore();
 }
+// The title uses the very same press as the playable landscapes. Resolve
+// its source from the container query so the Studio card, split windows
+// and offline page all preview the plate that is actually on screen.
+export function coverProof(host,art,signal,weather){
+ let source='',photo,print,kind=0;
+ const rain=weather?coverWeather(host,art,signal,weather):null;
+ function show(mode){
+  kind=mode;
+  if(!mode){print?.remove();return}
+  if(!host.clientWidth||signal.aborted)return;
+  const url=getComputedStyle(host).backgroundImage.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
+  if(!url)return;
+  if(url!==source){
+   source=url;print?.remove();print=null;
+   const image=photo=new Image();
+   image.onload=()=>{if(photo===image&&!signal.aborted)show(kind)};
+   image.onerror=()=>{if(photo===image)source=''};
+   image.src=url;
+  }
+  if(!photo.naturalWidth)return;
+  if(Number(print?.dataset.mode)!==mode){
+   print?.remove();
+   print=landscape(photo,mode,-1);
+   print.className='sw-proof';
+   print.dataset.mode=mode;
+   print.setAttribute('aria-hidden','true');
+  }
+  print.style.objectPosition=getComputedStyle(host).backgroundPosition;
+  if(!print.isConnected)host.prepend(print);
+ }
+ // One observer resizes both layers. Image decoding can settle halfway
+ // through WebKit's layout pass, too late to attach another observer.
+ const observer=new ResizeObserver(([{contentRect:{width,height}}])=>{
+  if(!width||!height||signal.aborted)return;
+  rain?.(width,height);
+  show(kind);
+ });
+ observer.observe(host);
+ signal.addEventListener('abort',()=>{observer.disconnect();photo=null;print=null},{once:true});
+ return show;
+}
 // Keep the poster still. The rain uses the same painted droplets as the
 // first crossing, in a transparent layer above the landscape.
-export function coverWeather(host,art,signal){
- if(signal.aborted)return;
+function coverWeather(host,art,signal,weather){
  const surface=document.createElement('canvas'),ctx=surface.getContext('2d');
- surface.setAttribute('aria-hidden','true');
+ surface.setAttribute('aria-hidden','true');surface.className='sw-rain';
  host.append(surface);
  let frame=0,last=0,visible=false;
  function draw(now){
@@ -68,24 +108,22 @@ export function coverWeather(host,art,signal){
   const w=surface.width,h=surface.height;
   ctx.clearRect(0,0,w,h);
   ctx.globalAlpha=.79;
-  air(ctx,art,w,h,now/1460,0,0,false,0,0);
+  air(ctx,art,w,h,now/1460,0,0,false,0,Number(host.dataset.mode));
  }
  const observer=new IntersectionObserver(([entry])=>{
   visible=entry.isIntersecting;
   cancelAnimationFrame(frame);
   if(visible)frame=requestAnimationFrame(draw);
  });
- const size=new ResizeObserver(([entry])=>{
-  const {width,height}=entry.contentRect;
-  if(!width||!height)return;
+ weather.then(()=>{if(!signal.aborted)observer.observe(host)}).catch(()=>{});
+ signal.addEventListener('abort',()=>{
+  observer.disconnect();cancelAnimationFrame(frame);surface.remove();
+ },{once:true});
+ return (width,height)=>{
   const scale=840/Math.max(width,height);
   surface.width=Math.round(width*scale);
   surface.height=Math.round(height*scale);
- });
- size.observe(host);observer.observe(host);
- signal.addEventListener('abort',()=>{
-  observer.disconnect();size.disconnect();cancelAnimationFrame(frame);surface.remove();
- },{once:true});
+ };
 }
 function ground(c,art,w,h,floor,cam,t,scene,mode){
  c.save();
@@ -369,7 +407,8 @@ export function painter(canvas,art,reduced=false){
   const {p,e,clock:t}=s,W=canvas.width,H=canvas.height;
   const role=scene===0&&s.index===1?3:scene;
   const pose=rig(p,true,t,role),other=rig(e,false,t,role);
-  const {tall,w,h,base,cam,bank,zoom,light,shift}=lensMove.frame(s,W/H,pose,other,dt);
+  const view=lensMove.frame(s,W/H,pose,other,dt);
+  const {tall,w,h,base,cam,bank,light}=view;
   const ratio=W/w;
   burstTime=Math.max(0,burstTime-dt);sky=Math.max(0,sky-dt);wounded=Math.max(0,wounded-dt);
   const project=lens(w,h,base,cam,bank);
@@ -379,20 +418,15 @@ export function painter(canvas,art,reduced=false){
   // The wet stone and snow lips were painted at different levels. Anchor
   // each sole to the top plane. The vertical face of the ledge can extend
   // down separately, so a deep phone does not crop the crown of the pine.
-  const horizon=(tall?[.719,.762,.704]:[.81,.783,.867])[scene];
+  const {left,width:bw,height:bh,top,horizon}=backdrop(image,scene,view);
   const plate=landscape(image,mode,scene),line=plate.height*horizon;
-  const zoomOut=1.032+(1-zoom)*.28;
-  const bh=Math.max(base/horizon,Math.min(w*image.height/image.width,h*1.033))*zoomOut;
-  const bw=Math.max(w*zoomOut,Math.min(bh*image.width/image.height,w*(tall?1.206:1.39)));
-  const bx=-(bw-w)*(.18+.63*clamp(cam/endX,0,1));
-  const offset=clamp(bx+shift*.29-bank*.49,w-bw,0);
-  c.drawImage(plate,0,0,plate.width,line,offset,base-bh*horizon,bw,bh*horizon);
-  c.drawImage(plate,0,line-1,plate.width,plate.height-line+1,offset,base-1,bw,1+Math.max(h-base,bh*(1-horizon)));
+  c.drawImage(plate,0,0,plate.width,line,left,top,bw,base-top);
+  c.drawImage(plate,0,line-1,plate.width,plate.height-line+1,left,base-1,bw,1+Math.max(h-base,bh*(1-horizon)));
   const layers={scene,mode,w,h,tall,project,t,cam,base,duel:e.hp>0?clamp((498-Math.abs(p.x-e.x))/164,0,1):clamp(s.down*1.66,0,1)};
   scenery(c,art,layers);
   const mist=c.createLinearGradient(0,0,0,base);
   const fog=mode===2?'#b0edf1':'#fffdf3';
-  mist.addColorStop(0,fog+'00');mist.addColorStop(.72,fog+(mode===1?'85':mode===2?'13':'1e'));mist.addColorStop(1,fog+'00');
+  mist.addColorStop(0,fog+'00');mist.addColorStop(.72,fog+(mode===1?'29':mode===2?'13':'1e'));mist.addColorStop(1,fog+'00');
   c.fillStyle=mist;c.fillRect(0,0,w,base);
   if(mode===2){
    halo(c,w*.5,base-104,Math.max(242,w*.4),'#b6eef34a','#adcce500');
