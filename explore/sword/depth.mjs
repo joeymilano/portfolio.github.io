@@ -1,5 +1,5 @@
-import {clamp} from './duel.mjs?v=20261230-flow1';
-import {sprite} from './atlas.mjs?v=20261230-flow1';
+import {clamp} from './duel.mjs?v=20261230-qinggong1';
+import {sprite} from './atlas.mjs?v=20261230-qinggong1';
 // Rectilinear perspective. The duel travels on the z=0 plane. A positive z
 // puts a point across the river, negatives bring it in front of both swords.
 export function lens(w,h,floor,x,bank=0){

@@ -95,17 +95,37 @@ export function ensemble(ctx,bank){
    }
    case 'dash':
     play('air',.73,at,.81,{offset:.035,pan:-dir*.51,to:dir*.52});break;
-   case 'leap':case 'jump':
-    play('air',a.kind==='leap'?.39:.29,at,.76,{offset:.038,pan:-pan});break;
+   case 'jump':
+    play('air',.28,at+.026,.82,{offset:.036,pan:-pan,to:pan*.6,lowpass:3640});
+    break;
+   case 'leap':
+    play('air',.38,at,1.06,{offset:.045,pan:-pan,to:pan});
+    play('metal',.081,at+.018,1.31,{offset:.237,pan,fade:.334});
+    break;
+   case 'skim':
+    accent(at,.68);
+    play('air',.42,at,.56,{offset:.072,pan:-dir*.44,to:dir*.41,fade:.31});
+    break;
+   case 'salute':
+    play('draw',.236,at,1.27,{offset:.039,pan:-pan,to:pan,fade:.467});
+    break;
    case 'land':
-    if(!a.soft)play('slash',.17,at,.49,{lowpass:465,fade:.162});
+    if(!a.soft){
+     play('slash',a.plunge?.212:.15,at,a.plunge?.46:.56,{lowpass:522,fade:.159});
+     if(Math.abs(a.speed)>100)play('air',.13,at+.015,.68,{offset:.084,pan,to:-pan,fade:.204});
+    }
     break;
    case 'enemy':
     play('air',.47,at,1.1,{offset:.06,pan:-pan,to:pan});break;
+   case 'drop':
+    play('air',.612,at,1.24,{offset:.045,pan:-dir*.34,to:dir*.33});break;
    case 'swish':{
     if(a.art==='end')break;
-    const reply=a.art==='reply';
-    const speed=reply?.842:a.art==='sky'?.89:[1.04,1.23,.961][a.side||0];
+    if(a.plunge){
+     play('air',.236,at,.608,{offset:.03,pan:-pan,fade:.22});break;
+    }
+    const reply=a.art==='reply',thrust=['run','land'].includes(a.entry);
+    const speed=reply?.842:thrust?1.274:[1.04,1.23,.961][a.side||0];
     play('air',reply?.69:.564,at,speed,{offset:.035,pan:-dir*.32,to:dir*.21});
     break;
    }

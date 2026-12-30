@@ -1,8 +1,8 @@
-import {poses} from './motion.mjs?v=20261230-flow1';
-import {sheets} from './atlas.mjs?v=20261230-flow1';
-import {journey, retry, tick, STEP, lands, glint} from './duel.mjs?v=20261230-flow1';
-import {painter,coverWeather} from './paint.mjs?v=20261230-flow1';
-import {music} from './music.mjs?v=20261230-flow1';
+import {poses} from './motion.mjs?v=20261230-qinggong1';
+import {sheets} from './atlas.mjs?v=20261230-qinggong1';
+import {journey, retry, tick, STEP, lands, glint} from './duel.mjs?v=20261230-qinggong1';
+import {painter,coverWeather} from './paint.mjs?v=20261230-qinggong1';
+import {music} from './music.mjs?v=20261230-qinggong1';
 
 const keymap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyK:'guard',
  ArrowUp:'jump',KeyW:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyL:'dash'};
@@ -65,8 +65,18 @@ export function mountSword(host,language='zh'){
  function loadImage(name){
   if(art[name])return Promise.resolve();
   if(fetching.has(name))return fetching.get(name);
-  const im=new Image();im.src=asset(name);
-  const ready=im.decode().then(async()=>{
+  async function decode(){
+   const url=asset(name);
+   let im=new Image();
+   im.src=url;
+   try{await im.decode()}catch(error){
+    if(signal.aborted||!/^https?:/.test(url))throw error;
+    // A new plate can reach the CDN just after its module. Retry only
+    // the missing drawing, leaving the rest of the decoded cast intact.
+    await new Promise(resolve=>setTimeout(resolve,320));
+    if(signal.aborted)return;
+    im=new Image();im.src=url+'?retry=1';await im.decode();
+   }
    let frame=im;
    if(poses.includes(name)&&typeof createImageBitmap==='function'){
     // A decoded bitmap lets each hand, hem and reflection reuse the same
@@ -74,7 +84,8 @@ export function mountSword(host,language='zh'){
     try{frame=await createImageBitmap(im)}catch{}
    }
    if(signal.aborted)frame.close?.();else art[name]=frame;
-  }).finally(()=>fetching.delete(name));
+  }
+  const ready=decode().finally(()=>fetching.delete(name));
   fetching.set(name,ready);return ready;
  }
  if(!reduced&&typeof IntersectionObserver==='function'){
@@ -171,7 +182,7 @@ export function mountSword(host,language='zh'){
   frame.classList.toggle('strike-now',!p.swing&&!road&&(p.riposte>0||scene===2&&p.charge>=100));
   let msg='';
   if(road){
-   if(!p.run&&!down&&!p.swing)msg=touch?'→':'D　→';
+   if(!p.run&&!down&&!p.swing&&!p.z&&!p.speed&&!p.dash&&!p.alight&&!p.after&&!p.coast)msg=touch?'→':'D　→';
   }else if(!touch&&!p.swing&&!p.stun){
    if(cue&&!game.blocks&&!game.dodges)msg=t('K 守　 L 闪','K  Guard　 L  Dash');
    else if(scene===2&&p.charge>=100)msg=t('J 开天','J  Unleash');
@@ -181,6 +192,9 @@ export function mountSword(host,language='zh'){
    }
   }
   if(touch&&scene===1&&!game.index&&game.clock<2.4&&!p.swing)msg=t('跃　·　斩','Jump　·　Strike');
+  // The takeoff and the heel plant occupy the lower centre of a wide shot.
+  // Let the player see both boots once movement has begun.
+  if(p.z||p.alight||p.dash||p.after||p.wheel||p.run&&!cue&&!p.riposte)msg='';
   if(elapsed<tipEnd&&!cue)msg=tip;
   text(hint,msg);hint.hidden=!msg;
   frame.dataset.scene=lands[scene];frame.dataset.gate=String(game.index+1);

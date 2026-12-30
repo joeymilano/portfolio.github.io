@@ -1,6 +1,6 @@
 // Both fighters are registered to the same ground, with an independent sword pivot.
-import {sprite} from './atlas.mjs?v=20261230-flow1';
-import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-flow1';
+import {sprite} from './atlas.mjs?v=20261230-qinggong1';
+import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-qinggong1';
 const tau=Math.PI*2;
 // Width, saturation and pitch are in world units so the glyphs grow as the
 // camera approaches. One raster atlas keeps cloth, particles and wakes cheap.
@@ -73,7 +73,98 @@ const eyes=[
  [265,867],[596,828],[939,782],[1295,766],
  [261,126],[537,103],[877,75],[1230,48],[179,445],[536,457],[954,482],[1306,488],
  [152,816],[475,817],[821,817],[1153,817],[253,76],[560,62],[891,45],[1204,46],
- [248,449],[619,476],[982,505],[1345,462],[166,749],[509,749],[969,825],[1352,904]
+ [248,449],[619,476],[982,505],[1345,462],[166,749],[509,749],[969,825],[1352,904],
+ // sprint
+ [260,73],
+ [622,74],
+ [988,71],
+ [1351,74],
+ [265,435],
+ [625,436],
+ [990,437],
+ [1350,434],
+ [263,797],
+ [625,798],
+ [989,796],
+ [1351,799],
+ // spring
+ [262,73],
+ [625,78],
+ [993,104],
+ [1364,68],
+ [284,427],
+ [631,458],
+ [988,481],
+ [1362,521],
+ [283,821],
+ [633,805],
+ [995,786],
+ [1321,765],
+ // soaring
+ [271,95],
+ [620,75],
+ [975,56],
+ [1340,37],
+ [247,407],
+ [619,406],
+ [977,411],
+ [1342,414],
+ [260,782],
+ [617,786],
+ [981,797],
+ [1345,807],
+ // dive
+ [306,81],
+ [652,79],
+ [987,68],
+ [1347,62],
+ [268,430],
+ [640,466],
+ [1015,490],
+ [1367,501],
+ [291,866],
+ [662,896],
+ [1018,822],
+ [1322,787],
+ // rush
+ [263,73],
+ [634,87],
+ [994,87],
+ [1354,100],
+ [269,451],
+ [626,455],
+ [989,474],
+ [1363,490],
+ [279,851],
+ [642,822],
+ [993,810],
+ [1364,804],
+ // poise
+ [283,90],
+ [634,73],
+ [966,54],
+ [1317,44],
+ [241,400],
+ [597,400],
+ [955,410],
+ [1315,404],
+ [238,765],
+ [600,765],
+ [963,765],
+ [1324,765],
+ // wheel
+ [269,56],
+ [562,55],
+ [911,56],
+ [1178,57],
+ [291,412],
+ [552,411],
+ [913,410],
+ [1163,417],
+ [237,782],
+ [565,781],
+ [850,786],
+ [1199,784],
 ];
 // Type is a second rendering of the actual pose. Sample coverage and tone
 // once per cell, preserving the contour, negative space and the white coat.
@@ -118,8 +209,11 @@ function engraving(g,f,hero,wake,n){
 function print(image,n,f,hero,mode,cloth=0){
  let poses=cache.get(image);
  if(!poses){poses=new Map();cache.set(image,poses)}
- const id=(cloth*4+mode)*128+n;
- if(poses.has(id))return poses.get(id);
+ // Keep the base ink, one secondary treatment and a transient wake per
+ // drawing. Changing styles on a phone must not pin all full-size prints.
+ const id=(cloth*3+(mode===0?0:mode===3?2:1))*256+n;
+ const found=poses.get(id);
+ if(found?.mode===mode)return found.canvas;
  const g=layer(f.width,f.h);
  if(f.reverse){g.translate(f.width,0);g.scale(-1,1)}
  g.drawImage(image,f.x,f.y,f.width,f.h,0,0,f.width,f.h);
@@ -127,8 +221,8 @@ function print(image,n,f,hero,mode,cloth=0){
  if(n===41)g.clearRect(687-f.x,619-f.y,36,110);
  if(n===42)g.clearRect(0,0,19,601-f.y);
  const grade=Math.floor(n/12);
- const lift=hero?[0,10,17,16,25,17,19,18][grade]:[0,-3,4,-1,-3,0,0,0,3][grade];
- const slope=hero?[1,1.03,1.10,1.075,1.045,1.108,1.09,1.085][grade]:[1,1.055,1.04,1.014,1,1,1,1,1.034][grade];
+ const lift=hero?[0,10,17,16,25,17,19,18,0,19,18,17,24,17,20,21][grade]:[0,-3,4,-1,-3,0,0,0,3][grade];
+ const slope=hero?[1,1.03,1.10,1.075,1.045,1.108,1.09,1.085,1,1.11,1.104,1.102,1.12,1.105,1.106,1.108][grade]:[1,1.055,1.04,1.014,1,1,1,1,1.034][grade];
  const pixels=g.getImageData(0,0,f.width,f.h),d=pixels.data;
  for(let i=0;i<d.length;i+=4){
   if(d[i+3]<40){d[i+3]=0;continue}
@@ -152,7 +246,7 @@ function print(image,n,f,hero,mode,cloth=0){
   rim.drawImage(result,-1,2);
   result=rim.canvas;
  }
- poses.set(id,result);return result;
+ poses.set(id,{mode,canvas:result});return result;
 }
 export function rig(a,hero,t,role){
  const pole=!hero&&role===1,reach=pole?202:124;
@@ -167,6 +261,12 @@ export function rig(a,hero,t,role){
  if(point&&(point.x-a.x)*dir>h[0]+8){
   const hold=Math.min(1,Math.max(0,1-(pose.k-point.at)/.11));
   angle+=(aim(point)-angle)*hold*hold;
+ }
+ // The point skims the surface on a low return. Keep its actual length,
+ // and leave collision and binding angles under the combat solver's control.
+ if(hero&&!bind&&angle>0&&angle<Math.PI/2){
+  const clearance=Math.max(0,(a.z-h[1]-3)/reach);
+  if(clearance<Math.sin(angle))angle=Math.asin(clearance);
  }
  const tip=[a.x+dir*(h[0]+reach*Math.cos(angle)),a.z-h[1]-reach*Math.sin(angle)];
  return {...pose,n,f,pole,master,reach,dir,h,angle,lift,tip};

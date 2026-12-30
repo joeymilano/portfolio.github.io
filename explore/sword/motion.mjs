@@ -1,9 +1,9 @@
 // All coordinates refer to the painted masters. A motion changes drawing, never
 // deforms a silhouette. Right to left is a reflection of the whole sword plane.
-import {clamp,dashDuration,turnDuration} from './duel.mjs?v=20261230-flow1';
+import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime} from './duel.mjs?v=20261230-qinggong1';
 
 export const masterPlates=['peak-strike','peak-flight','peak-footwork'];
-const soloPlates=['pivot','draw','retreat','recoil'];
+const soloPlates=['pivot','draw','retreat','recoil','sprint','spring','soaring','dive','rush','poise','wheel'];
 export const poses=['ebony','ivory','stride','stride-white','strike','strike-white',
  'flight','flight-white','footwork','footwork-white',...masterPlates,...soloPlates];
 // Crop, root X, knuckles XY, world height, top/sole of black and white coats.
@@ -114,6 +114,97 @@ const drawings=[
  [351, 721, 710, 1079, 545, 660, 779, 164, 737, 1063],
  [707, 736, 1040, 1084, 891, 1009, 862, 157, 753, 1070],
  [1061, 777, 1429, 1085, 1252, 1399, 1029, 139, 794, 1072],
+ // sprint
+ [16,16,359,357,198,248,179,177,24,351],
+ [382,18,640,357,557,609,175,167,27,351],
+ [743,15,1006,357,916,970,172,169,25,351],
+ [1106,18,1380,357,1282,1343,161,175,27,350],
+ [6,380,303,719,198,254,517,175,388,712],
+ [365,380,720,683,559,615,522,153,389,673],
+ [735,380,1078,719,918,976,532,175,389,710],
+ [1098,380,1381,715,1291,1346,532,169,390,704],
+ [19,742,285,1082,198,256,904,168,750,1075],
+ [368,739,648,1083,557,616,893,177,747,1075],
+ [725,739,1026,1077,922,990,892,175,747,1068],
+ [1093,740,1448,1051,1285,1356,894,157,750,1042],
+ // spring
+ [16,15,353,351,199,268,162,173,22,343],
+ [382,14,650,348,555,632,156,170,21,340],
+ [731,32,1057,344,916,1034,143,160,42,337],
+ [1106,5,1414,356,1288,1392,125,179,13,347],
+ [46,365,329,722,213,309,498,181,372,717],
+ [381,378,685,715,545,664,525,171,384,705],
+ [725,409,1060,709,880,1036,576,156,418,701],
+ [1087,442,1435,706,1260,1414,626,138,450,697],
+ [15,756,311,1084,174,285,913,163,764,1076],
+ [387,747,668,1082,562,565,894,169,756,1075],
+ [748,735,1062,1086,928,995,884,178,743,1078],
+ [1105,724,1407,1086,1291,1356,881,187,731,1079],
+ // soaring
+ [14,33,313,354,209,278,181,165,41,350],
+ [372,10,660,354,559,642,159,175,19,348],
+ [745,8,1033,350,936,1002,145,173,16,340],
+ [1106,0,1407,345,1297,1380,132,172,4,335],
+ [13,355,324,723,219,296,484,184,357,718],
+ [375,355,699,694,574,661,480,170,363,685],
+ [736,361,1106,660,938,1022,487,147,370,651],
+ [1104,362,1404,672,1300,1384,492,154,370,661],
+ [15,725,330,1073,219,296,866,174,732,1063],
+ [376,708,686,1072,556,645,882,179,714,1063],
+ [734,719,1028,1085,920,1001,889,181,726,1076],
+ [1102,720,1384,1085,1287,1361,911,185,727,1077],
+ // dive
+ [40,12,345,362,232,267,183,179,19,358],
+ [394,10,703,334,572,637,125,157,17,323],
+ [756,8,1062,358,948,1015,60,177,15,351],
+ [1118,0,1414,362,1308,1358,20,186,8,359],
+ [18,363,351,722,201,332,392,185,369,717],
+ [366,364,730,715,531,717,500,176,373,706],
+ [720,371,1093,691,884,1073,600,161,379,683],
+ [1104,377,1436,730,1252,1416,652,181,383,724],
+ [8,748,355,1073,181,337,1011,164,755,1065],
+ [365,735,711,1073,529,694,1046,172,744,1064],
+ [736,749,1038,1077,890,1010,985,164,755,1068],
+ [1090,732,1433,1077,1270,1256,920,178,738,1067],
+ // rush
+ [10,8,359,361,198,247,180,177,16,355],
+ [379,20,655,358,556,635,139,169,27,351],
+ [746,24,1036,357,919,1004,124,168,32,349],
+ [1094,37,1426,356,1270,1407,143,162,45,349],
+ [5,389,352,716,187,336,491,166,396,705],
+ [353,391,724,715,540,713,484,166,399,705],
+ [725,394,1086,715,888,1075,514,167,402,707],
+ [1089,398,1447,715,1247,1428,596,160,406,705],
+ [5,757,346,1083,180,326,995,166,765,1074],
+ [376,754,660,1083,553,613,931,170,761,1074],
+ [733,749,1018,1082,920,972,905,172,757,1073],
+ [1095,744,1448,1086,1295,1348,908,178,752,1080],
+ // poise
+ [14,19,382,360,209,364,124,176,27,355],
+ [392,8,686,360,563,592,130,181,15,356],
+ [766,3,1038,361,927,939,103,186,9,356],
+ [1124,0,1392,361,1294,1352,41,188,6,357],
+ [48,362,320,721,212,223,490,189,365,717],
+ [401,362,716,721,576,700,435,188,366,717],
+ [765,364,1046,721,928,1012,554,186,369,717],
+ [1134,362,1388,721,1300,1348,519,188,367,717],
+ [44,724,304,1086,209,268,891,189,730,1081],
+ [407,724,665,1086,571,630,890,189,730,1081],
+ [763,724,1028,1086,933,995,892,189,731,1081],
+ [1126,724,1389,1086,1296,1357,893,189,731,1081],
+ // wheel
+ [11,0,328,359,208,281,164,177,7,354],
+ [365,0,716,346,552,536,96,174,7,335],
+ [730,0,1077,349,925,878,51,174,7,334],
+ [1108,0,1441,357,1238,1149,51,177,7,349],
+ [0,358,360,715,218,217,523,176,364,706],
+ [368,353,714,718,550,553,469,178,362,710],
+ [726,357,1084,717,905,870,500,177,369,709],
+ [1123,357,1445,714,1222,1192,526,176,370,706],
+ [10,718,350,1086,202,321,838,175,728,1079],
+ [366,716,717,1086,552,699,845,176,728,1078],
+ [735,715,1075,1086,898,1036,852,174,725,1076],
+ [1089,715,1448,1086,1244,1106,832,175,724,1081],
 ];
 
 // The summit master leads with a raised guard rather than resting at the hip.
@@ -136,7 +227,7 @@ export function registerMotion(n,hero,master=false){
  const [x,y,right,bottom,root,fx,fy,size,topA,soleA,topB,soleB]=drawings[n-12];
  const [top,sole]=master?silver[n-24]:hero||n>=60?[topA,soleA]:[topB,soleB];
  const scale=size/(sole-top),h=bottom-y;
- const reverse=n>=66&&n<=71||n>=92&&n<=95;
+ const reverse=n>=66&&n<=71||n>=92&&n<=95||n===182||n===183||n===187||n>=190;
  const v=master&&n===26?110:fy;
  return {x,y,width:right-x,h,height:h*scale,scale,pad:(bottom-sole)*scale,reverse,
   left:(reverse?root-right:x-root)*scale,grip:[(reverse?root-fx:fx-root)*scale,(v-bottom)*scale]};
@@ -204,10 +295,26 @@ const linkPoint=[
  [.252,3,-.066],[.28,41,-.068],[.382,42,-.08],[.47,42,-.046],
  [.565,41,-.045],[.678,40,.19],[.793,27,.1],[.911,25,.316],[1,24,.73]
 ];
+// A running point opens from the elbow. A point after landing starts
+// close to the water. Both arrive on the same contact beat as a standing cut.
+const runningPoint=[
+ [0,156,.255],[.053,157,.11],[.144,158,-.12],[.205,159,-.068],
+ [.246,160,-.045],[.279,161,-.044],[.393,162,.035],[.48,163,.193],
+ [.555,164,.19],[.65,165,.24],[.76,157,.286],[.846,130,.384],[.934,131,.581],[1,176,.741]
+];
+const lowPoint=[
+ [0,125,.27],[.053,126,.219],[.123,128,.16],[.182,158,-.115],...runningPoint.slice(4)
+];
 const dive=[
- [0,37,-.76,41],[.067,8,-.33,5],[.14,38,.73,42],[.205,38,.78,31],
- [.278,31,.38],[.37,43,.226],[.49,43,.18],[.60,33,.21],
- [.735,40,.34],[.807,27,.11],[.916,25,.35],[1,24,.73]
+ [0,145,-.314,21],[.049,146,-.974,2],[.109,147,-1.49],[.165,148,-.967],
+ [.242,149,-.051,9],[.28,149,.298,6],[.332,150,.387,8],[.365,151,.273],
+ [.426,152,.167],[.518,153,.034],[.581,152,.143],[.659,154,.174],[.718,128,.351],
+ [.806,155,.395],[.894,131,.594],[1,176,.74]
+];
+const salute=[
+ [0,175,.591],[.105,172,-.368],[.201,170,-1.094],[.328,171,-1.687],
+ [.462,170,-1.233],[.53,169,-.737],[.587,168,-.157],[.647,173,.123],
+ [.735,174,.667],[.843,175,.79],[.93,176,.729],[1,177,.735]
 ];
 const summit=[
  [0,27,-1.05],[.054,28,-1.34],[.10,2,-2.28],[.152,29,-1.48],[.20,30,-.77],
@@ -221,7 +328,8 @@ const spear=[
 ];
 const slashes=[down,rise,pierce];
 const arts={reply:counter,sky:dive,end:summit};
-const running=[12,13,56,57,14,15,16,17,58,59,18,19];
+const running=[108,130,109,110,115,111,113,114,130,109,116,117,118,119];
+const breathing=[176,177,178,179,178,177];
 const standing=[20,21,22,23,22,21];
 const idleAngle=(hero,pole)=>hero?.737:pole?-.19:-.38;
 function track(keys,k){
@@ -231,19 +339,38 @@ function track(keys,k){
  const alpha=next?clamp((k-begin)/(next[0]-begin),0,1):0;
  return {n,angle:angle+(next?next[2]-angle:0)*alpha,lift};
 }
+// Start with the old facing. Cross the vertical as the leading wrist
+// passes in front of the face, then commit the new side of the sword.
+function wheel(t,dir,air,cut=false){
+ if(!air){
+  const n=t<.24?184:t<.46?186:t<.683?185:187;
+  const angle=t<.56?.242-t*3.24:-1.57+(t-.56)*4.15;
+  return {n,angle,dir:t<.56?-dir:dir};
+ }
+ const n=t<.222?180:t<.46?181:t<.74?182:183;
+ const angle=t<.46?-.236-t*2.9:-1.57+(t-.46)*(cut?.858:2.85);
+ return {n,angle,dir:t<.46?-dir:dir,lift:n===180?4:n===183?1:8};
+}
 function slash(blade,hero,pole){
- const k=clamp(blade.t/blade.duration,0,1);
+ const k=clamp(bladeTime(blade),0,1);
  let keys=arts[blade.type]||slashes[blade.side];
  if(pole)keys=spear;
  else if(hero){
-  if(blade.entry==='pivot'&&['cut','reply'].includes(blade.type))keys=backhand;
+  if(blade.deflected)keys=blade.side===1?deflectHigh:deflectLow;
+  else if(blade.plunge)keys=dive;
+  else if(blade.entry==='pivot'&&['cut','reply'].includes(blade.type))keys=backhand;
   else if(blade.type==='cut'){
-   if(blade.deflected)keys=blade.side===1?deflectHigh:deflectLow;
+   if(blade.entry==='run')keys=runningPoint;
+   else if(blade.entry==='land')keys=lowPoint;
    else if(!blade.side)keys=blade.entry==='guard'?guardCut:blade.entry==='link'?linkDown:draw;
    else if(blade.entry==='link')keys=blade.side===1?linkUp:linkPoint;
   }
  }
- const frame=track(keys,k);
+ const frame=blade.reverse&&k<.181?wheel(k/.181,blade.dir,true,true):
+  blade.turnBack&&k<.19?wheel(k/.19,blade.dir,false,true):track(keys,k);
+ if(hero&&blade.runningOut&&!blade.deflected&&blade.type!=='end'&&k>.746){
+  frame.n=k<.84?165:k<.937?166:167;frame.angle=.226+.04*(1-k);
+ }
  if(pole){
   frame.angle+=[-.058,.168,-.017][blade.side]*Math.min(1,(1-k)*3);
  }else if(!hero){
@@ -271,11 +398,14 @@ function move(a,hero,pole){
   const lift=a.guard?-.97:baseline;
   return {n:48+Math.floor(phase*4),angle:lift+.043*Math.sin(phase*Math.PI*2)};
  }
+ if(a.runTime<.063)return {n:a.runTime<.026?131:a.runTime<.047?130:120,angle:.668-.4*a.runTime/.063};
+ // Distance selects the support leg. Lift only the two split drawings,
+ // keeping the head on a shallow arc while the long robe clears the heel.
  const u=phase%1;
- const i=u<.12?0:u<.28?1:u<.45?2:u<.64?3:u<.797?4:5;
- const flight=i===5;
- return {n:running[i+6*Math.floor(phase)],angle:.22+.06*Math.cos(2*Math.PI*phase),
-  lift:flight?17+4*Math.sin((u-.8)*Math.PI*5):0};
+ const i=u<.076?0:u<.183?1:u<.344?2:u<.538?3:u<.707?4:u<.841?5:6;
+ const n=running[i+7*Math.floor(phase)];
+ return {n,angle:.221+.084*Math.cos(2*Math.PI*(u+.168))+.024*Math.sin(phase*Math.PI),
+  lift:i===6?(n===113?24:21)+3.3*Math.sin((u-.841)*Math.PI/.159):0};
 }
 function kneel(fall){
  if(fall<.075)return {n:44,angle:-1.13};
@@ -284,6 +414,47 @@ function kneel(fall){
  if(fall<.486)return {n:46,angle:.12};
  return {n:47,angle:.025};
 }
+function alight(a){
+ const k=1-a.alight/touchTime;
+ if(k<.126)return {n:124,angle:.344};
+ if(k<.26)return {n:125,angle:.319};
+ if(k<.386)return {n:126,angle:.214};
+ if(k<.513)return {n:127,angle:.178};
+ if(k<.624)return {n:126,angle:.203};
+ if(k<.776)return {n:128,angle:.237};
+ if(a.run)return {n:k<.889?121:166,angle:.247};
+ return {n:k<.91?130:131,angle:.28+(k-.776)*2.01};
+}
+function glide(a){
+ const up=a.vz;
+ const t=1-a.launch/riseTime;
+ if(a.launch>0){
+  if(!a.air){
+   if(t<.35)return {n:139,lift:18,angle:.166};
+   if(t<.69)return {n:137,lift:5,angle:-.04};
+   return {n:135,angle:-.201};
+  }
+  if(t<.27)return {n:121,angle:.24};
+  if(t<.631)return {n:122,angle:.088,lift:-a.z};
+  return {n:132,angle:-.106,lift:-Math.min(a.z,8)};
+ }
+ // Lead with the knee, then let the far leg uncurl into the wind. The
+ // shorter foreshortened drawings share an eye line with the outstretched leg.
+ const angle=-.126-.205*Math.sin(a.flight*5.2)+.296*clamp(-up/530,0,1);
+ if(up>678)return {n:132,lift:4,angle};
+ if(up>522)return {n:123,angle};
+ if(up>417)return {n:133,lift:5,angle};
+ if(up>295)return {n:134,angle};
+ if(up>192)return {n:135,angle};
+ if(up>101)return {n:137,lift:10,angle};
+ if(up>36)return {n:136,angle};
+ if(up> -30)return {n:138,lift:33,angle};
+ if(up> -97)return {n:139,lift:27,angle};
+ if(up> -205)return {n:140,lift:8,angle};
+ if(up> -363)return {n:141,lift:10,angle};
+ if(up> -517)return {n:142,lift:4,angle};
+ return {n:143,angle:.344};
+}
 function landing(a){
  if(a.settle>.084)return {n:43,angle:.21};
  if(a.settle>.042)return {n:40,angle:.25};
@@ -291,6 +462,16 @@ function landing(a){
 }
 function dodge(a){
  const t=clamp(1-a.dash/dashDuration,0,1);
+ if(a.z>0){
+  if(a.passing&&t>.55){
+   const u=(t-.55)/.45;
+   const n=u<.225?188:u<.501?189:u<.742?190:183;
+   return {n,dir:n<190?a.dashDir:-a.dashDir,lift:10,
+    angle:n<190?-.2-u*.79:n===190?-2.53-(u-.501)*1.66:-1.96+3.7*(u-.742)};
+  }
+  return {n:t<.18?137:t<.69?112:t<.877?138:140,
+   lift:t<.18?6:t<.69?7:t<.877?28:4,angle:.16-.31*Math.sin(Math.PI*t)};
+ }
  if(a.retreat){
   const thresholds=[.082,.204,.336,.483,.605,.728,.862,1.01];
   const i=thresholds.findIndex(k=>k>t);
@@ -343,6 +524,10 @@ export function stance(a,hero,time,pole=false){
  if(a.stun)return a.stun>.114?{n:44,angle:pole?-2.35:-1.17}:{n:45,angle:pole?.45:.76};
  if(a.dash)return dodge(a);
  if(a.swing)return slash(a.swing,hero,pole);
+ if(hero&&a.pivot&&!a.guard&&a.z>0){
+  const k=1-a.pivot/turnDuration;
+  return {n:k<.22?183:k<.445?146:k<.66?145:137,lift:k<.445?3:k<.66?19:6,angle:-1.095+1.225*k};
+ }
  if(hero&&a.pivot&&!a.guard&&a.z<=0){
   const k=1-a.pivot/turnDuration;
   return {n:k<.17?93:k<.34?66:k<.54?71:k<.76?27:25,angle:-1.014+1.75*k};
@@ -350,7 +535,19 @@ export function stance(a,hero,time,pole=false){
  if(a.phase==='slash')return slash({t:a.duration-a.time,duration:a.duration,side:a.move,target:a.target},false,pole);
  if(a.phase==='wind')return wind(a,pole);
  if(a.crack>.79)return {n:a.crack>1.052?44:a.crack>.921?10:45,angle:a.crack>.921?pole?-2.25:-1.42:.61};
- if(a.z>0&&!a.guard)return airborne(a);
+ if(hero&&a.wheel&&!a.guard)return wheel(1-a.wheel/wheelTime,a.dir,a.z>0);
+ if(hero&&a.z>0){
+  const frame=glide(a);
+  if(a.guard)frame.angle=-.954;
+  return frame;
+ }
+ if(a.z>0)return airborne(a);
+ if(hero&&a.alight>0&&!a.guard)return alight(a);
+ if(hero&&a.after>0)return track(salute,1-a.after/flourishTime);
+ if(hero&&a.coast>0){
+  const k=1-a.coast/.162;
+  return {n:k<.265?120:k<.49?121:k<.715?130:131,angle:.227+.509*k};
+ }
  if(a.settle>0&&!a.guard)return landing(a);
  if(a.run)return move(a,hero,pole);
  if(a.guard||a.riposte>1.035){
@@ -359,6 +556,6 @@ export function stance(a,hero,time,pole=false){
  }
  if(a.lower>0)return {n:a.lower>.067?26:25,angle:base-1.71*a.lower/.125};
  if(!hero&&a.phase==='recover'&&a.time>.29)return {n:a.time>.45?27:25,angle:base+.12};
- const idle=standing[Math.floor(time*6.2+(hero?0:2))%standing.length];
+ const idle=(hero?breathing:standing)[Math.floor(time*6.2+(hero?0:2))%standing.length];
  return {n:idle,angle:base+.026*Math.sin(time*2.65+a.dir)};
 }

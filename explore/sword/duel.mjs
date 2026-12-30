@@ -4,7 +4,14 @@ export const gates=[530,2210,4090];
 export const endX=4540;
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
 export const STEP=1/120;
-export const runStride=164,walkStride=86;
+export const runStride=164;
+export const walkStride=86;
+export const touchTime=.192;
+export const riseTime=.079;
+export const sailSpeed=363;
+export const flourishTime=.635;
+export const wheelTime=.121;
+const pressWindow=.137;
 export const dashDuration=28*STEP;
 export const turnDuration=.175;
 const swingTime={cut:[.366,.353,.408],reply:.439,sky:.46,end:.84};
@@ -14,6 +21,22 @@ const smooth=u=>u*u*(3-2*u);
 export function strideAt(t){
  const u=clamp(t,0,1);
  return smooth(u)+1.26*u*u*(1-u)*(1-u);
+}
+// Gravity eases for the instant when the body changes direction. There is
+// no lock at the apex. The player can steer, step again or cut throughout.
+function gravity(v){
+ return 1620*(.422+.578*smooth(clamp(Math.abs(v)/247,0,1)));
+}
+export function flightHeight(p){
+ const v=Math.max(0,p.vz);
+ return p.z+v*v/3240+6.3*smooth(clamp(v/230,0,1));
+}
+// The travel to a target varies with height. The actual cutting edge and
+// the recovery on the far side keep their authored cadence.
+export function bladeTime(a){
+ const {t,duration,prepare}=a;
+ if(!prepare)return t/duration;
+ return t<prepare?.28*t/prepare:.28+.72*(t-prepare)/(duration-prepare);
 }
 function stretch(s,duration,rate){
  s.slow=s.dilation=duration;s.rate=rate;
@@ -46,7 +69,8 @@ function opponent(scene,index){
 export function journey(scene=0){
  return {scene,index:0,p:Object.assign(actor(232,100,1),{guard:false,guardAge:1,charge:0,
   cd:0,settle:0,air:1,combo:0,chain:0,riposte:0,guardCD:0,buffer:0,
-  pivot:0,passing:false,retreat:false,dashDir:1,dashSpan:0}),
+  pivot:0,passing:false,retreat:false,dashDir:1,dashSpan:0,
+  speed:0,runTime:0,coast:0,queueJump:0,launch:0,flight:0,alight:0,after:0,vault:0,ready:0,wheel:0}),
   e:opponent(scene,0),clock:0,elapsed:0,down:0,cleared:false,phase:'play',transition:0,
   hits:0,blocks:0,dodges:0,saves:0,wounds:0,deaths:0,learned:0,events:[],stop:0,slow:0,dilation:0,rate:1,finish:0};
 }
@@ -60,7 +84,7 @@ function cross(s,kind,attacker){
  const x=(p.x+e.x)*.5,z=(kind==='parry'?152:142)+p.z*.39;
  const until=s.clock+(kind==='parry'?.068:.038);
  p.bind={x,z,until,dir:front,attacking:p===attacker};
- if(p===attacker)p.swing.deflected={x,z,at:(p.swing.t+until-s.clock)/p.swing.duration};
+ if(p===attacker)p.swing.deflected={x,z,at:bladeTime({...p.swing,t:p.swing.t+until-s.clock})};
  e.bind={x,z,until,dir:-front,attacking:e===attacker};
  signal(s,kind,x,z,front);
 }
@@ -74,7 +98,7 @@ function footwork(s,a,distance,walk){
  a.step+=distance*a.dir/stride;
  if(Math.floor(a.step)!==prior){
   const drift=stride*(a.step-Math.round(a.step));
-  signal(s,'step',a.x+a.dir*((walk?37:62)-drift),0,a.dir,{soft:walk});
+  signal(s,'step',a.x+a.dir*((walk?37:57)-drift),0,a.dir,{soft:walk});
  }
 }
 function nextState(e,phase,duration){
@@ -95,6 +119,10 @@ function beginCut(s){
  // The glint can lead an enemy's collision by one tick more than a dash.
  // Let that crossing resolve before consuming a buffered counter.
  if(p.pivot&&p.slip&&glint(e)>0)return;
+ // A tap just above the floor belongs to the landing. A simultaneous
+ // leap and cut must show the toe leaving the ground before the dive.
+ if(p.z&&p.vz<0&&p.z<Math.min(54,-p.vz*.087+5))return;
+ if(p.launch>0||p.alight>touchTime-.026)return;
  // When two cuts connect, the last third of the return is already the
  // preparation for the next. A whiff still has to recover fully.
  if(last&&(!last.landed||last.type==='end'||last.type==='sky'||
@@ -103,39 +131,76 @@ function beginCut(s){
  const guarded=p.guard||p.lower>0;
  p.buffer=0;p.guard=false;p.pivot=0;p.slip=0;
  const dx=e.x-p.x,dist=Math.abs(dx);
+ const approach=p.dir;
  if(e.hp&&dist<490)p.dir=sign(dx);
- const sky=p.z>20;
+ const aerial=p.z>0;
  const ultimate=s.scene===2&&p.charge>=100&&e.hp&&dist<490;
  const counter=p.riposte>0;
- const art=ultimate?'end':sky&&s.scene>0?'sky':counter?'reply':'cut';
- p.combo=art==='cut'&&p.chain>0?(p.combo+1)%3:0;
+ const art=ultimate?'end':counter?'reply':aerial&&s.scene>0?'sky':'cut';
+ const plunge=aerial&&!ultimate;
+ // When the leap will carry us past the shoulder, complete the crossing
+ // and cut back. The hero travels on the old line while the torso turns.
+ if(plunge&&e.hp&&dist<52&&p.speed*approach>120)p.dir=-approach;
+ const reverse=plunge&&p.dir!==approach;
+ const carry=Math.max(0,p.speed*p.dir);
+ const landing=p.alight>0;
+ const entry=pivot?'pivot':plunge?'air':last?'link':guarded?'guard':landing?'land':
+  carry>87||p.run===1?'run':'rest';
+ const rush=entry==='run'||entry==='land';
+ p.combo=art==='cut'&&p.chain>0&&!plunge&&!rush?(p.combo+1)%3:0;
  p.chain=.685;
- const speed=art==='cut'?swingTime.cut[p.combo]:swingTime[art];
- const entry=pivot?'pivot':last?'link':guarded?'guard':p.run?'run':'rest';
- const span=art==='end'?530:art==='sky'?190:art==='reply'?157:[67,61,96][p.combo];
- const room=art==='end'?185:art==='sky'?155:art==='reply'?152:[142,145,166][p.combo];
- p.swing={type:art,t:0,duration:speed,landed:false,dir:p.dir,side:p.combo,entry,
-  travel:e.hp&&dist<490?clamp(dist-room,-123,span):span,advance:0,z0:p.z};
+ const runningCut=rush&&art==='cut';
+ const turnBack=runningCut&&approach!==p.dir;
+ const prepare=plunge?(reverse?.149:.115)+clamp(p.z/280,0,1)*.104:turnBack?.157:runningCut?.098:0;
+ const duration=plunge?prepare+.281:runningCut?prepare+.258:art==='cut'?swingTime.cut[p.combo]:swingTime[art];
+ const span=art==='end'?530:plunge?206:art==='reply'?157:runningCut?115:[67,61,96][p.combo];
+ const room=art==='end'?185:plunge?164:art==='reply'?152:runningCut?165:[142,145,166][p.combo];
+ p.swing={type:art,t:0,duration,prepare,landed:false,dir:p.dir,side:p.combo,entry,
+  plunge,reverse,turnBack,carry,room,span,tracking:!!e.hp&&dist<490,
+  travel:e.hp&&dist<490?clamp(dist-room,-123,span):span,advance:0,z0:p.z,v0:p.vz};
+ p.speed=0;p.alight=0;p.settle=0;p.after=0;p.coast=0;p.wheel=0;
  if(art==='end'){
-  learn(s);p.charge=0;p.inv=1.1;p.vz=0;p.z=Math.max(p.z,35);p.swing.z0=p.z;s.finish=1.05;
+  learn(s);p.charge=0;p.inv=1.1;p.vz=0;s.finish=1.05;
   signal(s,'gather');
- }else if(art==='sky'){
+ }else if(plunge){
   if(s.scene===1)learn(s);
-  p.vz=Math.min(p.vz,-100);p.inv=.26;
+  if(art==='reply')p.riposte=0;
+  p.inv=Math.max(p.inv,art==='cut'?.093:prepare+.113);
  }else if(art==='reply'){p.riposte=0;p.inv=.33}
- signal(s,'swish',p.x,p.z,p.dir,{art,entry,side:p.combo});
+ signal(s,'swish',p.x,p.z,p.dir,{art,entry,prepare,plunge,side:p.combo});
+}
+// Start on the tangent of the current jump and disappear down the
+// diagonal. The sole reaches the ground a fraction after the blade.
+function divePath(p,a){
+ const span=a.prepare+(a.reverse?.015:.026),u=clamp(a.t/span,0,1);
+ const tangent=clamp(a.v0*span,-a.z0*1.65,Math.min(42,a.z0*.78));
+ // A reverse cut stays high until the shoulders have passed one another.
+ // Differentiate the same curve for camera anticipation and dash cancels.
+ const turn=a.reverse&&a.z0>117?.76:0;
+ const v=u*(1-turn+turn*u),rate=1-turn+2*turn*u;
+ p.z=Math.max(0,a.z0*(1-smooth(v))+tangent*u*(1-u)**2);
+ p.vz=u<1?(6*a.z0*v*(v-1)*rate+tangent*(1-u)*(1-3*u))/span:-1;
 }
 function strike(s,k){
  const {p,e}=s,a=p.swing;
  const special=a.type==='end',sky=a.type==='sky',reply=a.type==='reply';
+ if(a.plunge&&p.z>0)divePath(p,a);
  if(k<.42&&!a.landed){
+  // A foe can step into the thrust during its wind-up. Keep the shoulder
+  // behind the point by shortening the last part of the approach.
+  if(a.tracking&&a.prepare&&e.hp){
+   const remaining=(e.x-p.x)*p.dir+a.advance-a.room;
+   a.travel=clamp(remaining,a.reverse?-219:-148,a.span);
+  }
   const close=a.travel<0;
   const t=clamp(k/(close?.26:.293),0,1);
-  const progress=close?strideAt(t):smooth(t*t*(1.7-.7*t));
+  const lead=a.carry&&(a.entry==='run'||a.entry==='land'||a.plunge)?
+   clamp(a.carry*a.prepare/Math.max(a.travel,1),0,.93):0;
+  const progress=close?strideAt(t):lead?smooth(t)+lead*t*(1-t)**2:smooth(t*t*(1.7-.7*t));
   const step=a.travel*progress;
   p.x+=p.dir*(step-a.advance);
   a.advance=step;
-  if(sky||special){
+  if(special){
    const drop=clamp(k/.34,0,1);
    const ceiling=Math.max(0,a.z0*(1-smooth(drop)));
    p.z=Math.min(p.z,ceiling);
@@ -143,17 +208,17 @@ function strike(s,k){
  }
  const dist=Math.abs(e.x-p.x);
  if(a.landed||k<.28||k>.7||!e.hp||e.inv>0)return;
- const range=special?530:sky?302:reply?272:222;
+ const range=special?530:sky?263:reply?272:222;
  if(dist>range||(e.x-p.x)*p.dir< -28||Math.abs(p.z-e.z)>(sky||special?360:134))return;
  a.landed=true;
  // Chiefs deflect pressure after two consecutive cuts, then return a quick thrust.
- if(e.chief&&!special&&!sky&&!reply&&e.crack<=0&&e.phase==='recover'&&e.posture===1){
+ if(e.chief&&!special&&!sky&&!reply&&!a.reverse&&e.crack<=0&&e.phase==='recover'&&e.posture===1){
   e.posture=0;e.dir=sign(p.x-e.x);e.move=2;e.turn++;e.vx=-e.dir*295;
   nextState(e,'wind',.54);p.vx=-p.dir*252;
   cross(s,'clash',p);signal(s,'tell',e.x,135,e.dir);
   s.stop=.063;return;
  }
- const guarded=!special&&!sky&&!reply&&e.phase!=='recover'&&e.crack<=0&&
+ const guarded=!special&&!sky&&!reply&&!(a.reverse&&p.dir===e.dir)&&e.phase!=='recover'&&e.crack<=0&&
     (e.phase==='wind'||(e.chief&&e.phase==='approach'))&&p.combo!==2;
  if(guarded){
   e.posture+=1;
@@ -181,12 +246,12 @@ function strike(s,k){
  }
  // A quarter beat of edge contact precedes the follow-through. Aim at
  // the same point as the ink strike, even when descending from a jump.
- a.target={x:e.x,z:e.z+(sky?81:special?108:reply?96:[118,107,94][a.side]),at:k};
- signal(s,'impact',a.target.x,a.target.z,p.dir,{art:a.type,side:a.side,entry:a.entry,final:!e.hp});
- s.stop=special?.139:reply?.079:sky?.061:[.036,.041,.055][a.side];
- if(special||reply||sky)stretch(s,special?.46:reply?.204:.154,special?.266:.46);
+ a.target={x:e.x,z:e.z+(a.plunge?86:special?108:reply?96:[118,107,94][a.side]),at:k};
+ signal(s,'impact',a.target.x,a.target.z,p.dir,{art:a.type,side:a.side,entry:a.entry,plunge:a.plunge,final:!e.hp});
+ s.stop=special?.139:reply?.079:sky||a.plunge?.061:[.036,.041,.055][a.side];
+ if(special||reply||sky||a.plunge)stretch(s,special?.46:reply?.204:.154,special?.266:.46);
  if(e.hp===0){
-  s.down=.88;stretch(s,special?.56:.364,special?.22:.32);s.stop=special?.15:.093;s.cleared=s.index===2;
+  p.ready=1;s.down=.88;stretch(s,special?.56:.364,special?.22:.32);s.stop=special?.15:.093;s.cleared=s.index===2;
   signal(s,'defeat',e.x,78,p.dir);
   if(s.index===1){s.saves++;signal(s,'rescue',e.x+173)}
   p.hp=Math.min(100,p.hp+16);
@@ -194,7 +259,20 @@ function strike(s,k){
 }
 function takeHit(s){
  const {p,e}=s,dx=p.x-e.x;
- if(e.hit||Math.abs(dx)>e.reach+12||Math.abs(p.z-e.z)>(e.move===1?66:141))return;
+ if(e.hit||Math.abs(dx)>e.reach+12)return;
+ const clearance=p.z-e.z-(e.move===1?66:141);
+ if(clearance>0){
+  // A blade that has already swept under the feet cannot cut again on
+  // descent. Only a close pass gets a breath of slow time, never a parry.
+  if(!p.dash&&dx*e.dir>=0&&Math.abs(dx)<e.reach-15){
+   e.hit=true;
+   if(clearance<54&&!p.swing&&!p.vault&&!p.inv){
+    p.vault=.29;stretch(s,.156,.57);
+    signal(s,'skim',p.x,p.z,p.dir);
+   }
+  }
+  return;
+ }
  // Passing through the live edge is risky. Dashing away or jumping safely
  // over a low sweep cannot pay out a free riposte.
  if(p.slip&&p.dashDir===-e.dir&&(p.dashStart-e.x)*e.dir>0&&dx*e.dir<=0){
@@ -214,7 +292,7 @@ function takeHit(s){
   }
  }else{
   p.hp=Math.max(0,p.hp-10-2*s.scene-(e.chief?4:0));s.wounds++;
-  p.stun=.245;p.inv=.66;p.swing=null;p.vx=e.dir*380;p.chain=0;p.buffer=0;p.pivot=0;
+  p.stun=.245;p.inv=.66;p.swing=null;p.vx=e.dir*380;p.chain=0;p.buffer=0;p.pivot=0;p.speed=0;p.queueJump=0;p.after=0;
   e.target={x:p.x,z:p.z+90,at:1-e.time/e.duration};
   signal(s,'wound',e.target.x,e.target.z,e.dir);s.stop=.07;
   if(!p.hp)s.phase='lost';
@@ -223,7 +301,12 @@ function takeHit(s){
 function body(a,dt,drag){
  a.x+=a.vx*dt;a.vx*=Math.exp(-drag*dt);
  if(a.z>0||a.vz!==0){
-  a.vz-=1620*dt;a.z+=a.vz*dt;
+  if(a.swing?.plunge&&a.z>0)return false;
+  // The push-off loads the front leg for a few frames. Keep the first
+  // millimetres of clearance in the simulation, not a second visual clock.
+  const load=a.launch>0&&a.air?smooth(clamp((riseTime-a.launch+dt)/.063,0,1)):1;
+  const g=a.speed==null?1620:gravity(a.vz)*(a.dash?.31:1);
+  a.vz-=g*dt*load;a.z+=a.vz*dt*load;
   if(a.z<=0){a.vz=0;a.z=0;return true}
  }
  return false;
@@ -232,7 +315,8 @@ function dash(s,dir){
  const {p,e}=s;
  p.dashStart=p.x;p.dash=dashDuration;p.slip=.272;p.cd=.61;
  p.inv=Math.max(p.inv,p.slip);p.dir=p.dashDir=dir||p.dir;p.pivot=0;
- p.swing=null;p.vx=0;p.vz=p.z?56:0;p.chain=0;
+ p.swing=null;p.vx=0;p.vz=p.z?clamp(p.vz*.26,-97,126):0;p.chain=0;
+ p.speed=p.launch=p.alight=p.after=p.coast=p.runTime=p.queueJump=p.wheel=0;
  // A passing step brakes just beyond the opposing shoulder. Retreats and
  // open-road dashes have a fixed length, regardless of the current target.
  const gap=(e.x-p.x)*p.dir;
@@ -241,25 +325,54 @@ function dash(s,dir){
  p.dashSpan=p.passing?clamp(gap+78,206,336):219;
  signal(s,'dash');
 }
+function launch(s){
+ const {p}=s,again=p.z>0;
+ if(again)p.air--;
+ p.vz=again?s.scene===1?620:524:798;
+ p.flight=p.queueJump=p.pivot=p.alight=p.after=p.settle=p.coast=p.vault=p.wheel=0;
+ p.launch=riseTime;
+ p.inv=Math.max(p.inv,.1);
+ const heel=again?34:Math.abs(p.speed)>175?46:15;
+ signal(s,again?'leap':'jump',p.x-heel*p.dir,p.z,p.dir,{speed:p.speed});
+}
+// Steering is quick on the ground. In flight, letting go of the key
+// leaves a little momentum. A deliberate reversal can still redirect it.
+function steer(p,dir,dt){
+ const air=p.z>0||p.vz>0;
+ const action=p.swing;
+ const progress=action?bladeTime(action):0;
+ const target=p.stun?0:action?progress<.39?0:progress<.74?96:254:p.guard?117:sailSpeed;
+ const brake=air&&!dir?1740:air?2910:dir&&p.speed*dir<0?8100:4630;
+ const was=p.speed;
+ p.speed+=clamp(dir*target-p.speed,-dt*brake,dt*brake);
+ if(was&&!dir&&!air&&!action&&!p.guard&&!p.stun&&!p.coast)p.coast=.162;
+ if(dir||p.guard||action||air)p.coast=0;
+ if(action)action.runningOut=!!dir&&p.dir===dir;
+ else if(!air&&!p.guard&&!p.stun&&dir&&!p.pivot&&was*dir<0&&dir*p.speed<=0)p.runTime=0;
+ return p.speed;
+}
 function moveHero(s,input,dt){
  const {p,e}=s,wasGuarding=p.guard;
- decay(p,['inv','stun','slip','cd','settle','chain','riposte','guardCD','buffer','lower','pivot'],dt);
+ decay(p,['inv','stun','slip','cd','settle','chain','riposte','guardCD','buffer','lower','pivot',
+  'queueJump','launch','alight','after','coast','vault','wheel'],dt);
  const dir=Number(!!input.right)-Number(!!input.left);
  if(input.attack)p.buffer=p.dash||input.dash?dashDuration+.097:.19;
- if(input.guard&&p.swing?.type==='cut'&&p.swing.t>.18){p.swing=null;p.buffer=0}
+ if(input.jump&&(!p.z||p.air||p.vz<0&&p.z<47))p.queueJump=pressWindow;
+ if(input.guard&&p.swing?.type==='cut'&&!p.swing.plunge&&p.swing.t>.18){p.swing=null;p.buffer=0}
  if(!p.stun){
   if(input.dash&&!p.cd&&p.swing?.type!=='end')dash(s,dir);
+  // A connected cut can spring into the next leap on the return stroke.
+  if(p.queueJump&&p.swing?.landed&&p.swing.type!=='end'&&bladeTime(p.swing)>.64&&!p.z){
+   p.swing=null;p.buffer=0;
+  }
   if(!p.dash&&!p.swing){
    // Finish the shoulder turn even if forward is still held on a touch pad.
    // A fresh input in the opposite direction can take over immediately.
-   if(dir&&!p.buffer&&!(p.pivot>turnDuration*.36&&dir===p.dashDir)){p.dir=dir;p.pivot=0}
-   if(input.jump&&(p.z===0||p.air>0)){
-    const again=p.z>0;
-    if(again)p.air--;
-    p.vz=again?530:684;p.pivot=0;
-    if(s.scene===1&&again)p.vz=642;
-    p.inv=Math.max(p.inv,.1);signal(s,again?'leap':'jump');
+   if(dir&&!p.buffer&&!input.guard&&!(p.pivot>turnDuration*.36&&dir===p.dashDir)){
+    if(p.dir!==dir&&!p.pivot&&!p.launch&&!p.alight)p.wheel=wheelTime;
+    p.dir=dir;p.pivot=0;
    }
+   if(p.queueJump&&(!p.z||p.air))launch(s);
    if(input.guard&&!p.guard&&!p.guardCD){p.guardAge=0;p.guardCD=.36}
    if(Math.abs(e.x-p.x)<390&&e.hp>0&&input.guard)p.dir=sign(e.x-p.x);
   }
@@ -269,8 +382,7 @@ function moveHero(s,input,dt){
  if(wasGuarding&&!p.guard)p.lower=.125;
  if(p.dash||p.stun||p.swing&&!p.bind?.attacking)p.bind=null;
  p.guardAge+=dt;
- const speed=dir*(p.stun?0:p.guard?117:p.swing?p.swing.t/p.swing.duration<.35?0:96:326);
- const from=p.x,walking=!p.vz&&!p.z&&!p.dash&&!p.swing;
+ const from=p.x,walking=!p.vz&&!p.z&&!p.dash&&!p.swing&&!p.stun;
  if(p.dash){
   p.dash=Math.max(0,p.dash-dt);
   if(p.dash<1e-8)p.dash=0;
@@ -279,18 +391,48 @@ function moveHero(s,input,dt){
   if(!p.dash&&p.passing&&(e.x-p.x)*p.dashDir<0){
    p.pivot=turnDuration;p.dir=-p.dashDir;
   }
- }else p.x+=speed*dt;
+ }else p.x+=steer(p,dir,dt)*dt;
+ const follow=p.swing;
  if(p.swing){
-  const a=p.swing;a.t+=dt;strike(s,a.t/a.duration);
-  if(a.t>=a.duration)p.swing=null;
+  const a=p.swing;a.t+=dt;
+  if(a.plunge&&a.t>=a.prepare-.073&&!a.released){
+   signal(s,'drop');a.released=true;
+  }
+  strike(s,bladeTime(a));
+  if(a.t>=a.duration){
+   p.swing=null;
+   if(a.runningOut){
+    p.runTime=.09;
+    // The outstretched boot becomes the next contact, not a restart.
+    p.step=Math.floor(p.step)+.013;
+   }
+  }
  }
+ const plunge=!!p.swing?.plunge;
  if(body(p,dt,8)){
-  p.air=1;p.settle=.14;signal(s,'land');
- }
+  p.air=1;p.launch=0;p.flight=0;p.wheel=0;
+  p.alight=p.swing||p.dash?0:touchTime;
+  if(p.alight&&p.speed)p.step=Math.floor(p.step)+.108;
+  signal(s,'land',p.x+p.dir*(plunge?57:40),0,p.dir,{speed:p.speed,plunge});
+ }else if(p.z>0)p.flight+=dt;
  const start=s.index?gates[s.index-1]-165:20;
  p.x=clamp(p.x,start,e.hp>0?gates[s.index]+375:endX+10);
- const travel=walking&&speed?sign(speed)*clamp((p.x-from)*sign(speed),0,Math.abs(speed*dt)):0;
+ const travel=walking&&p.speed?sign(p.speed)*clamp((p.x-from)*sign(p.speed),0,Math.abs(p.speed*dt)):0;
  footwork(s,p,travel,p.guard);
+ if(walking&&!travel&&dir)p.speed=0;
+ // Do not flash an upright idle drawing for one tick between the point
+ // and the next stride. The distance tracker resumes on the next tick.
+ if(follow&&!p.swing&&follow.runningOut&&!p.z&&p.speed*dir>0)p.run=1;
+ if(p.run===1&&dir)p.runTime+=dt;
+ else if(!p.z&&!p.alight&&!p.speed)p.runTime=0;
+ // The salute is entirely interruptible, including on the very first tick.
+ const still=!dir&&!p.buffer&&!p.guard&&!p.dash&&!p.z&&!p.stun&&!p.swing&&!p.queueJump;
+ if(!still)p.after=0;
+ else if(p.after<=flourishTime*.509&&p.after+dt>flourishTime*.509)signal(s,'salute');
+ if(p.ready&&!p.swing){
+  p.ready=0;
+  if(still){p.after=flourishTime;signal(s,'flourish')}
+ }
 }
 function enemy(s,dt){
  const {p,e,scene}=s,dx=p.x-e.x,d=Math.abs(dx);
@@ -330,7 +472,10 @@ function enemy(s,dt){
  }
  e.x=clamp(e.x,25,gates[s.index]+360);
  if(d<88&&p.z<55&&!p.dash&&p.inv<=0){
-  const push=(88-d)*.5*sign(dx);
+  // Ease out of a shared footprint over several ticks. Snapping each
+  // fighter half a body width on the first low frame also jars the lens.
+  const arriving=p.z&&p.vz<0?dx+p.speed*Math.min(.093,p.z/-p.vz):dx;
+  const push=Math.min((88-d)*.5,dt*306)*sign(arriving);
   p.x=Math.max(20,p.x+push);e.x=Math.max(18,e.x-push);
  }
 }
@@ -342,6 +487,7 @@ export function tick(s,input={},dt=STEP){
  if(s.stop>0){
   s.stop=Math.max(0,s.stop-dt);
   if(input.attack)s.p.buffer=.17;
+  if(input.jump)s.p.queueJump=pressWindow;
   return;
  }
  const time=dt*pace(s);
@@ -367,7 +513,9 @@ export function tick(s,input={},dt=STEP){
   if(body(s.e,time,6))signal(s,'land',s.e.x,0,s.e.dir,{soft:true});
   if(!s.down){
    if(s.index<2){s.e=opponent(s.scene,++s.index);if(s.scene===2&&s.e.chief)s.p.charge=Math.max(28,s.p.charge)}
-   else if(s.scene===2){s.phase='won';signal(s,'won')}
+   else if(s.scene===2){
+    if(!s.p.after){s.phase='won';signal(s,'won')}
+   }
    else if(s.p.x>=endX-70){s.transition=.58;signal(s,'leave')}
   }
  }

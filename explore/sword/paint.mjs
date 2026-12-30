@@ -1,8 +1,8 @@
-import {sprite} from './atlas.mjs?v=20261230-flow1';
-import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-flow1';
-import {clamp,lands,endX,glint} from './duel.mjs?v=20261230-flow1';
-import {camera,frameTarget} from './camera.mjs?v=20261230-flow1';
-import {figure,glyph,rig} from './figures.mjs?v=20261230-flow1';
+import {sprite} from './atlas.mjs?v=20261230-qinggong1';
+import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-qinggong1';
+import {clamp,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-qinggong1';
+import {camera,frameTarget} from './camera.mjs?v=20261230-qinggong1';
+import {figure,glyph,rig} from './figures.mjs?v=20261230-qinggong1';
 
 const ink='#101519',rice='#fffdf3',pi=Math.PI;
 const unit=i=>{const f=Math.sin(i*117.31+81.2)*63532.22;return f-Math.floor(f)};
@@ -149,17 +149,25 @@ function sprayStep(c,art,p,scene){
 }
 function trail(c,art,a,f){
  const {blade,k,h,angle,reach}=f;
- const start=blade?.type==='end'?.222:blade?.type==='reply'?.146:.119;
+ const running=blade?.type==='cut'&&['run','land'].includes(blade.entry);
+ const start=blade?.type==='end'?.222:blade?.plunge?.175:running?.182:blade?.type==='reply'?.146:.119;
  if(!blade||blade.deflected||k<start||k>.67)return;
- c.save();c.translate(a.x+a.dir*h[0],-a.z+h[1]);c.scale(a.dir,1);
+ c.save();c.translate(a.x+f.dir*h[0],-a.z+h[1]);c.scale(f.dir,1);
  c.globalAlpha*=Math.min(1,(k-start)*9,(.67-k)*3.7);
  c.rotate(angle);
- if(blade.side===2&&(!blade.type||blade.type==='cut')||blade.type==='end'||reach>150){
+ if(running){
+  // The running cut goes through a single line, then sheds its wake
+  // before the wrist folds. It has no overhead brushstroke.
+  const span=202+86*clamp((k-start)*8,0,1);
+  c.globalAlpha*=clamp((.51-k)*9,0,1);
+  sprite(c,art,'point',0,0,span,span*.124,.31,.51);
+  sprite(c,art,'silver',0,0,span*1.05,16,.32,.53);
+ }else if(blade.side===2&&(!blade.type||blade.type==='cut')||blade.type==='end'||reach>150){
   const end=blade.type==='end',span=end?623:338;
   sprite(c,art,'point',0,0,span,span*(end?.113:.134),.19,.54);
   sprite(c,art,'silver',0,0,span*.93,span*.05,.11,.5);
  }else{
-  const sky=blade.type==='sky',up=blade.side===1&&!sky&&blade.type!=='reply';
+  const sky=blade.plunge||blade.type==='sky',up=blade.side===1&&!sky&&blade.type!=='reply';
   const reply=blade.type==='reply';
   if(up){
    c.rotate(.196);
@@ -167,8 +175,12 @@ function trail(c,art,a,f){
   }else if(sky){
    // The leading half follows the point. Keep the heavy heel of the
    // descending brushstroke just ahead of the face, even at a steep dive.
-   c.rotate(-angle*.62+.105);
-   sprite(c,art,'falling',19,0,226,163,.338,.78);
+   c.rotate(-angle*.36+.028);
+   const edge=clamp((.59-k)*5,0,1);
+   c.globalAlpha*=edge;
+   sprite(c,art,'falling',18,0,236,154,.358,.735);
+   c.globalAlpha*=.77;
+   sprite(c,art,'silver',8,0,198,13,.224,.5);
   }else{
    // Leave the broad overhead stroke to the riposte.
    const length=reply?154:132;
@@ -180,7 +192,8 @@ function trail(c,art,a,f){
 function burst(c,assets,a,t,mode){
  const {kind,x,z,dir,art}=a;
  const kick=['land','jump','dash','leap','step'].includes(kind),parry=kind==='parry',big=art==='end'||a.finish||kind==='defeat';
- const size=kind==='step'?(a.soft?.205:.36):kick?(a.soft?.44:.82):big?1.18:parry?1.03:art==='cut'?[.62,.74,.91][a.side]:.91;
+ const stride=Math.min(1,Math.abs(a.speed||0)/sailSpeed);
+ const size=kind==='step'?(a.soft?.205:.465):kick?(a.soft?.44:a.plunge?1.18:kind==='leap'?.63:.756+.158*stride):big?1.18:parry?1.03:art==='cut'?[.62,.74,.91][a.side]:.91;
  c.save();c.translate(x,-z);c.scale(dir,1);
  const u=t/a.life,power=Math.sin(pi*u)**.57,fade=Math.min(1,(1-u)*2);
  c.globalAlpha=fade;
@@ -191,18 +204,30 @@ function burst(c,assets,a,t,mode){
   c.restore();return;
  }
  if(kick){
-  if(a.land===0){
+  if(kind==='leap'||z>8){
+   // Nothing solid forms under the foot. Only the spray, leaves or
+   // snow caught by the upward stroke follow the second step.
+   c.globalAlpha=.46*power*(1-u);
+   if(a.land===1){
+    c.save();c.rotate(-.18-.31*u);
+    sprite(c,assets,'sprig',-31-42*u,-7+28*u,53+22*u,26);
+    c.restore();
+   }else sprite(c,assets,a.land?'powder':'spray',-18-42*u,15*u,69+44*u,25);
+  }else if(a.land===0){
    sprite(c,assets,'ripple',0,0,(48+202*u)*size,6+23*u);
-   c.globalAlpha=power*.87;
-   sprite(c,assets,'water',-16,2,139*size,83*size,.5,.86);
-  }else if(a.land===1&&kind==='leap'){
-   c.rotate(.06*u);
-   sprite(c,assets,'cane',15,12,302,undefined,.89,.26);
+   c.globalAlpha=power*.94;
+   sprite(c,assets,'water',-16-37*u*stride,2,151*size,68*size*(1+.14*u),.5,.86);
+   if(a.plunge||kind==='land'||kind==='jump'){
+    c.globalAlpha*=.84;
+    sprite(c,assets,'wake',-5-20*u,3,(135+182*u)*size,38*size,.62,.83);
+   }
   }else if(a.land===2){
-   sprite(c,assets,'powder',-42,-11,141*size,71*size);
+   c.globalAlpha=power;
+   sprite(c,assets,'powder',-36-28*u,-11,169*size,61*size);
   }
+  c.globalAlpha=fade;
  }else{
-  if(art==='sky'||parry||art==='end'||a.finish||kind==='defeat'){
+  if(art==='sky'||a.plunge||parry||art==='end'||a.finish||kind==='defeat'){
    const scene=a.land;
    const force=art==='end'?1.48:parry?1.08:.92;
    c.save();c.translate(0,z-6);c.rotate(-.064-.12*(1-u));
@@ -226,7 +251,7 @@ function burst(c,assets,a,t,mode){
   const theta=kick?-pi*r:parry?2*pi*r:(r-.5)*3.8;
   const d=(1-Math.exp(-u*3.5))*size*(26+211*k*k);
   const dx=d*Math.cos(theta),dy=d*Math.sin(theta)+u*u*(kick?117:69);
-  if(kick&&dy>4)continue;
+  if(kick&&z<5&&dy>4)continue;
   c.save();c.translate(dx,dy);c.rotate(theta);
   if(mode===1&&i%3!==0){
    c.rotate(-theta);
@@ -274,12 +299,12 @@ export function painter(canvas,art,reduced=false){
   const {p,clock:t}=s;
   if(t===lastSample||reduced)return;
   lastSample=t;
-  if(p.swing||p.dash){
+  if(p.swing||p.dash||p.after||p.wheel){
    const {tip,angle,dir,reach}=rig(p,true,t,s.scene);
    edges.push({tip,angle,dir,reach,born:t});
   }
   while(edges.length&&t-edges[0].born>.062)edges.shift();
-  if((p.dash||p.swing?.type==='end'||p.swing?.type==='sky')&&t-lastEcho>.041){
+  if((p.dash||p.swing?.type==='end'||p.swing?.plunge&&p.z>28)&&t-lastEcho>(p.swing?.plunge?.067:.041)){
    echo.push({a:{...p,swing:p.swing&&{...p.swing}},born:t});lastEcho=t;
   }
   while(echo.length&&t-echo[0].born>.169)echo.shift();
@@ -408,7 +433,7 @@ export function painter(canvas,art,reduced=false){
   c.save();
   for(const g of echo){
    if(Math.hypot(p.x-g.a.x,p.z-g.a.z)<16)continue;
-   c.globalAlpha=(.169-t+g.born)*2.85;
+   c.globalAlpha=(.169-t+g.born)*(g.a.swing?.plunge?1.82:2.6);
    figure(c,g.a,true,g.born,role,true,art,false,mode);
   }
   c.restore();
@@ -431,6 +456,10 @@ export function painter(canvas,art,reduced=false){
    if(other.bind)glimmer(c,art,other,.67);
   }else if(pose.blade&&pose.k>.163&&pose.k<.52){
    glimmer(c,art,pose,.62*Math.sin((pose.k-.163)/.357*pi));
+  }
+  if(p.after>0){
+   const cut=1-p.after/flourishTime;
+   if(cut>.41&&cut<.81)glimmer(c,art,pose,.84*Math.sin(pi*(cut-.41)/.4));
   }
   if(!p.swing&&!pose.bind&&!p.dash&&(p.riposte>0||scene===2&&p.charge>=100)){
    const [x,z]=pose.tip;
@@ -464,8 +493,9 @@ export function painter(canvas,art,reduced=false){
    c.restore();
   }
   c.save();c.resetTransform();c.fillStyle=paper;c.fillRect(0,0,W,H);c.restore();
-  if(s.transition||s.clock<.34){
-   c.fillStyle='rgba(245,243,230,'+clamp(s.transition?1-s.transition/.58:1-s.clock/.34,0,1)+')';c.fillRect(0,0,w,h);
+  const reveal=scene?.34:.129;
+  if(!reduced&&(s.transition||s.clock<reveal)){
+   c.fillStyle='rgba(245,243,230,'+clamp(s.transition?1-s.transition/.58:1-s.clock/reveal,0,1)+')';c.fillRect(0,0,w,h);
   }
  }
  return {event,reset,draw,sample};

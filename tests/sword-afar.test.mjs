@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {journey, tick, retry, STEP, glint, runStride, walkStride, dashDuration, strideAt, pace} from '../explore/sword/duel.mjs';
+import {journey, tick, retry, STEP, glint, runStride, walkStride, dashDuration, strideAt, pace, sailSpeed, bladeTime} from '../explore/sword/duel.mjs';
 import {readFileSync} from 'node:fs';
 import {sheets,sprites} from '../explore/sword/atlas.mjs';
 import {plate,poses,masterPose} from '../explore/sword/motion.mjs';
@@ -219,8 +219,8 @@ test('A close riposte opens room for the blade before the hands reach the enemy'
 
 test('The pose library fits its alpha plates and the grip remains inside the art',()=>{
  const seen=new Set();
- for(let i=0;i<108;i++)for(const [hero,master] of [[true,false],[false,false],[false,true]]){
-  if(i>=60&&(master||hero!==(i<96)))continue;
+ for(let i=0;i<192;i++)for(const [hero,master] of [[true,false],[false,false],[false,true]]){
+  if(i>=60&&(master||hero!==(i<96||i>=108)))continue;
   const n=master?masterPose(i):i,key=plate(n,hero,master);
   assert.ok(poses.includes(key));
   if(!seen.has(key)){
@@ -367,4 +367,221 @@ test('The bind freezes body time while the lens follows the original direction o
   last=pace(s);
  }
  assert.equal(last,1);
+});
+
+function road(scene=0){
+ const s=journey(scene);
+ s.index=1;s.p.x=710;s.e.x=2210;
+ return s;
+}
+test('A run builds speed, brakes into a turn, then stops on the lead foot',()=>{
+ const s=road(),p=s.p;
+ tick(s,{right:true});
+ assert.ok(p.speed>0&&p.speed<sailSpeed*.24);
+ for(let i=0;i<24;i++)tick(s,{right:true});
+ assert.equal(p.speed,sailSpeed);
+ const turn=new Set();
+ for(let i=0;i<19;i++){
+  tick(s,{left:true});
+  turn.add(rig(p,true,s.clock,0).n);
+ }
+ for(const n of [184,185,186,187])assert.ok(turn.has(n));
+ assert.equal(p.speed,-sailSpeed);
+ const release=p.x;
+ for(let i=0;i<23;i++)tick(s);
+ assert.ok(p.x<release-5&&p.x>release-22);
+ assert.equal(p.speed,0);
+ assert.equal(p.run,0);
+ assert.equal(p.coast,0);
+ assert.ok(rig(p,true,s.clock,0).n>=176);
+});
+
+test('Takeoff, silent apex, leading heel and compression carry forward into the run',()=>{
+ const s=road(),p=s.p;
+ for(let i=0;i<42;i++)tick(s,{right:true});
+ const from=p.x,step=p.step,frames=new Set();
+ tick(s,{right:true,jump:true});
+ let previous=p.vz,crest=0,clearance=0;
+ run(s,()=>{
+  const f=rig(p,true,s.clock,0);
+  frames.add(f.n);
+  assert.ok(f.tip[1]>0);
+  assert.ok(p.vz<=previous);previous=p.vz;
+  assert.equal(p.step,step);
+  if(Math.abs(p.vz)<90)crest++;
+  clearance=Math.max(clearance,p.z);
+  return {right:true};
+ },()=>!p.z);
+ assert.ok(crest>=20&&crest<=40);
+ assert.ok(clearance>192&&clearance<210);
+ assert.ok(p.x-from>405&&p.x-from<442);
+ assert.ok(frames.size>=14);
+ assert.equal(s.events.filter(a=>a.kind==='land').length,1);
+ const landing=new Set();
+ for(let i=0;i<30;i++){
+  landing.add(rig(p,true,s.clock,0).n);
+  tick(s,{right:true});
+ }
+ for(const n of [124,125,126,127,128])assert.ok(landing.has(n));
+ assert.ok(!p.alight&&p.run===1&&p.speed===sailSpeed);
+ assert.ok(!landing.has(176)&&!landing.has(177)&&!landing.has(178)&&!landing.has(179));
+});
+
+test('A running strike or a buffered landing strike flows into the next running step',()=>{
+ for(const land of [true,false]){
+  const s=road(),p=s.p;
+  for(let i=0;i<30;i++)tick(s,{right:true});
+  if(land){
+   tick(s,{right:true,jump:true});
+   run(s,()=>({right:true}),()=>p.vz<0&&p.z<39);
+  }
+  tick(s,{right:true,attack:true});
+  run(s,()=>({right:true}),()=>!!p.swing);
+  assert.equal(p.swing.entry,land?'land':'run');
+  assert.equal(p.z,0);
+  const poses=new Set();
+  run(s,()=>{
+   poses.add(rig(p,true,s.clock,s.scene).n);
+   return {right:true};
+  },()=>!p.swing);
+  assert.ok(poses.has(161)&&poses.has(166)&&poses.has(167));
+  assert.equal(s.events.filter(a=>a.kind==='swish').length,1);
+  assert.equal(p.run,1);assert.equal(rig(p,true,s.clock,0).n,108);
+  assert.ok(p.speed>200);
+ }
+});
+
+test('The spear passes under the boots only once. A close clearance gives no free counter.',()=>{
+ const s=journey(1),p=s.p;
+ tick(s,{jump:true});
+ for(let i=1;i<200&&p.z;i++)tick(s,{jump:i===29});
+ assert.equal(s.events.filter(a=>a.kind==='skim').length,1);
+ assert.equal(s.dodges+s.wounds+s.blocks+p.riposte,0);
+ assert.equal(p.hp,100);
+ assert.equal(p.z,0);
+ const distant=road(1);
+ distant.e.phase='slash';distant.e.time=.17;distant.e.duration=.27;
+ distant.p.z=83;
+ tick(distant);assert.equal(distant.p.vault,0);
+});
+
+test('A single tap survives a running leap, a crossing, a double leap or the last millimetres before landing',()=>{
+ // A stationary training partner isolates the approach and wrist geometry
+ // from enemy reactions. Exercise every 60 Hz input time against a 120 Hz world.
+ const entries=new Set();
+ for(const scene of [0,1,2])for(const side of [-1,1])for(const again of [false,true]){
+  for(const running of [false,true])for(let delay=0;delay<200;delay+=2){
+   const s=road(scene),{p,e}=s;
+   e.x=1340;e.phase='recover';e.time=e.duration=5;
+   p.dir=side;e.dir=-side;p.x=e.x-side*(running?295:192);
+   const key=[scene,side,again,running,delay].join('/');
+   let struck=false;
+   for(let i=0;i<delay+80&&!struck;i++){
+    const travel=running&&i<delay;
+    tick(s,{right:travel&&side===1,left:travel&&side===-1,
+     jump:i===0||again&&i===39&&delay>39,attack:i===delay});
+    if(p.swing){
+     const f=rig(p,true,s.clock,scene);
+     assert.ok(f.tip[1]>=0,key);
+     assert.ok(bladeTime(p.swing)>=0&&bladeTime(p.swing)<=1,key);
+    }
+    for(const a of s.events)if(a.kind==='impact'){
+     const f=rig(p,true,s.clock,scene);
+     const dx=(a.x-p.x)*f.dir-f.h[0],dy=p.z-a.z-f.h[1];
+     assert.ok(dx>3&&Math.hypot(dx,dy)<f.reach+1,key);
+     assert.ok(Math.abs(dx*Math.sin(f.angle)-dy*Math.cos(f.angle))<1e-5,key);
+     entries.add(a.entry);struck=true;
+    }
+    s.events.length=0;
+   }
+   assert.ok(struck,key);
+  }
+ }
+ assert.deepEqual([...entries].sort(),['air','land','rest','run']);
+});
+
+test('The portrait lens protects the sword tip during a reverse dive and a last-frame landing turn',()=>{
+ for(const delay of [71,93,110,130,140,150])for(const side of [-1,1]){
+  const s=road(),{p,e}=s,lens=camera();
+  e.x=1340;e.phase='recover';e.time=e.duration=5;
+  p.x=e.x-side*295;p.dir=side;e.dir=-side;
+  let last;
+  for(let i=0;i<delay+70;i++){
+   tick(s,{right:side>0&&i<delay,left:side<0&&i<delay,jump:i===0,attack:i===delay});
+   for(const event of s.events)lens.event(event,s);
+   s.events.length=0;
+   if(i%2)continue;
+   const f=rig(p,true,s.clock,0),g=rig(e,false,s.clock,0);
+   const shot=lens.frame(s,9/16,f,g,1/60);
+   assert.ok(Math.abs(f.tip[0]-shot.cam)<shot.w/2-10);
+   assert.ok(shot.base>Math.max(f.tip[1],p.z+f.f.height+f.lift));
+   if(last)assert.ok(Math.abs(last.cam-shot.cam)<41);
+   last=shot;
+  }
+ }
+});
+
+test('A jump can cancel a connected return stroke. The post-duel flourish never locks movement.',()=>{
+ const s=road(),{p,e}=s;
+ e.x=p.x+170;
+ tick(s,{attack:true});
+ run(s,()=>({}),()=>p.swing?.landed&&!s.stop&&bladeTime(p.swing)>.52);
+ tick(s,{jump:true});
+ run(s,()=>({}),()=>!!p.z,12);
+ assert.equal(p.swing,null);
+ const victory=road();
+ victory.e.x=victory.p.x+170;victory.e.hp=1;
+ tick(victory,{attack:true});
+ run(victory,()=>({}),()=>victory.p.after>0);
+ const still=structuredClone(victory);
+ for(const input of [{right:true},{jump:true},{dash:true},{guard:true}]){
+  const copy=structuredClone(still);
+  tick(copy,input);
+  assert.equal(copy.p.after,0);
+  assert.ok(copy.p.speed||copy.p.z||copy.p.dash||copy.p.guard);
+ }
+ run(victory,()=>({}),()=>!victory.p.after);
+ assert.equal(victory.events.filter(a=>a.kind==='salute').length,1);
+});
+
+test('An unopposed low point reserves portrait space before the arm straightens',()=>{
+ const s=road(),lens=camera();
+ let last,cut=false;
+ for(let i=0;i<242;i++){
+  const {p,e}=s;
+  tick(s,{right:true,jump:i===0,attack:p.z>0&&p.z<34&&p.vz<0});
+  if(p.swing?.entry==='land')cut=true;
+  if(i%2)continue;
+  const pose=rig(p,true,s.clock,0);
+  const shot=lens.frame(s,9/16,pose,rig(e,false,s.clock,0),1/60);
+  assert.ok(Math.abs(pose.tip[0]-shot.cam)+17<shot.w/2);
+  if(last)assert.ok(Math.abs(last.cam-shot.cam)<36);
+  last=shot;
+ }
+ assert.equal(cut,true);
+});
+
+test('The summit master can meet a rooted finisher without the lens following every raised wrist',()=>{
+ const s=journey(2),lens=camera();
+ s.index=2;retry(s);
+ let last,hit=false;
+ for(let i=0;i<342;i++){
+  const {p,e}=s;
+  const ready=p.charge===100;
+  tick(s,{guard:!ready&&lateGuard(s),attack:ready});
+  assert.equal(p.z,0);
+  for(const event of s.events){
+   lens.event(event,s);
+   if(event.kind==='impact'&&event.art==='end')hit=true;
+  }
+  s.events.length=0;
+  if(i%2)continue;
+  const pose=rig(p,true,s.clock,2);
+  const shot=lens.frame(s,16/9,pose,rig(e,false,s.clock,2),1/60);
+  const horizon=shot.base/shot.h;
+  if(last)assert.ok(Math.abs(last-horizon)<.02);
+  assert.ok(shot.base-pose.tip[1]>10);
+  last=horizon;
+ }
+ assert.ok(hit);
 });
