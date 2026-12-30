@@ -194,12 +194,19 @@ function marquee(machine){
   }
  }
  bar(-.229,1.014,.458,.068,0xede6cd,.099);
- const type={W:[17,17,17,21,21,21,10],U:[17,17,17,17,17,17,14],
-  X:[17,17,10,4,10,17,17],I:[31,4,4,4,4,4,31],A:[14,17,17,31,17,17,17]};
- for(const [i,letter] of [...'WUXIA'].entries()){
+ // Five by seven capitals and a five-pixel x-height. Centre the
+ // whole word between the brass marks independently of its advance.
+ const word='Arcade',step=7,pixel=.00556;
+ const type={
+  A:[14,17,17,31,17,17,17],r:[0,0,22,25,16,16,16],
+  c:[0,0,14,17,16,17,14],a:[0,0,14,1,15,17,15],
+  d:[1,1,15,17,17,17,15],e:[0,0,14,17,31,16,14]
+ };
+ const centre=((word.length-1)*step+5)*.5;
+ for(const [i,letter] of [...word].entries()){
   type[letter].forEach((row,j)=>{
    for(let k=0;k<5;k++)if(row&(16>>k))
-    bar((i*8+k-18.5)*.0055,1.048+(2.5-j)*.0055,.0056,.0056,0x16221f);
+    bar((i*step+k-centre)*pixel,1.048+(2.5-j)*pixel,pixel+.0001,pixel+.0001,0x16221f);
   });
  }
  for(const side of [-1,1]){

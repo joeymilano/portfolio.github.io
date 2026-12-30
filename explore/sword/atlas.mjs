@@ -1,6 +1,10 @@
 // Source rectangles are in original WebP pixels. Keep the alpha gutters out
 // of neighbouring sprites; landscape washes feather into the paper at edges.
 const entries={
+ lacquer:{
+  silk:[0,50,1536,224],goldLine:[0,293,1536,236],
+  inkBand:[0,535,1536,224],bristles:[0,768,1536,256]
+ },
  groves:{
   willow:[0,0,561,510],reeds:[572,0,550,501],bough:[0,513,560,456],
   grove:[564,511,558,461],pine:[0,975,576,354],crag:[580,1018,542,383]
@@ -82,7 +86,7 @@ function tile(image,key,mode){
    g.fillStyle=fade;g.fillRect(0,0,w,h);
   }
  }
- const target={jian:384,shaft:600,leaf:42,sprig:64,shower:76,rain:81,
+ const target={goldLine:996,silk:816,inkBand:1024,bristles:1024,jian:384,shaft:600,leaf:42,sprig:64,shower:76,rain:81,
   swallows:156,wings:79,flake:32,snow:32,traveller:274,foot:308,flash:420}[key];
  let result=surface;
  if(target){

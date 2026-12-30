@@ -1,13 +1,13 @@
 import {lampBase,lampShade,baseRadius,shadeRadius} from './desk-layout.mjs?v=20261228-desk1';
-import {fitWorkbench} from './workbench.mjs?v=20261228-desk1';
+import {fitWorkbench} from './workbench.mjs?v=20261230-silk1';
 import {createLivePanel} from './live-panel.mjs?v=20261212-computer1';
 import {readPrint,validPrint,drawCells} from './pixel-print.mjs?v=20261212-computer1';
 import {finishPortrait} from './portrait-finish.mjs?v=20261228-desk1';
-import {finishHiFi} from './hi-fi-finish.mjs?v=20261230-flow1';
+import {finishHiFi} from './hi-fi-finish.mjs?v=20261230-silk1';
 import {addKeycaps} from './keycaps.mjs?v=20261228-desk1';
 import {createTyping} from './typing.mjs?v=20261228-desk1';
-import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261227-studio2';
-import {finishInterior} from './interior-finish.mjs?v=20261227-studio2';
+import {addShelfObjects,hangPrint} from './studio-fittings.mjs?v=20261230-silk1';
+import {finishInterior} from './interior-finish.mjs?v=20261230-silk1';
 import {createReefTank} from './reef-tank.mjs?v=20261212-optics1';
 import {createCreativeProps} from './creative-props.mjs?v=20260927-shelf7';
 import {createLighting} from './lighting.mjs?v=20261228-desk1';
@@ -421,7 +421,7 @@ try{
  const coverFile=tracked('cover',textures.loadAsync('/explore/assets/signals-artwork.jpg'));
  const sleeveFile=tracked('sleeve',textures.loadAsync('/images/yao-cover.jpg'));
  const gameFile=tracked('game',loader.loadAsync('/explore/assets/arcade-packed-ktx2.glb?v=20260929-ktx1',bytes('game')));
- const gameScreenFile=tracked('gameScreen',textures.loadAsync('/explore/sword/art/cabinet.webp'));
+ const gameScreenFile=tracked('gameScreen',textures.loadAsync('/explore/sword/art/cabinet.webp?v=20261230-silk1'));
  const creativePropsFile=Promise.all([sleeveFile,gameFile,gameScreenFile]).then(([sleeve,game,screen])=>createCreativeProps(scene,sleeve,game?.scene,screen));
  // Start network I/O before generating the reflection map on the GPU.
  const pmrem=new THREE.PMREMGenerator(renderer),env=new RoomEnvironment();

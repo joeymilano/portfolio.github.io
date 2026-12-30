@@ -1,4 +1,4 @@
-import {clamp,flightHeight,sailSpeed,wheelTime} from './duel.mjs?v=20261230-qinggong2';
+import {clamp,flightHeight,sailSpeed,wheelTime} from './duel.mjs?v=20261230-silk1';
 
 const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 
@@ -6,8 +6,11 @@ const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 // happens to be facing. An overtake must never reverse a live camera move.
 export function frameTarget(s,aspect){
  const {p,e}=s,tall=aspect<.93,dist=Math.abs(e.x-p.x);
- const engaged=(e.hp>0&&dist<510)||s.down>0;
- const weight=engaged?ease((510-dist)/155)*(s.down?ease(s.down/.34):1):0;
+ // Read a long thrust before the opponent steps into its path. Only
+ // the view changes here. The combatant must still cover the distance.
+ const stroke=tall&&p.swing?.stroke&&!p.swing.landed&&(e.x-p.x)*p.dir>0;
+ const engaged=(e.hp>0&&dist<(stroke?610:510))||s.down>0;
+ const weight=engaged?(stroke?1:ease((510-dist)/155))*(s.down?ease(s.down/.34):1):0;
  const away=tall&&(p.x-e.x)*p.dir>0;
  const mark=p.x+(e.x-p.x)*(away?.219:.5);
  const width=tall?Math.max(450,aspect*672):Math.max(720,aspect*454);

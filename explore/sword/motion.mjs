@@ -1,6 +1,6 @@
 // All coordinates refer to the painted masters. A motion changes drawing, never
 // deforms a silhouette. Right to left is a reflection of the whole sword plane.
-import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime,followTime} from './duel.mjs?v=20261230-qinggong2';
+import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime,followTime} from './duel.mjs?v=20261230-silk1';
 
 export const masterPlates=['peak-strike','peak-flight','peak-footwork'];
 const soloPlates=['pivot','draw','retreat','recoil','sprint','spring','soaring','dive','rush','poise','wheel','watch','peak-watch'];
@@ -385,6 +385,9 @@ function slash(blade,hero,pole){
  else if(hero){
   if(blade.deflected)keys=blade.side===1?deflectHigh:deflectLow;
   else if(blade.plunge)keys=dive;
+  else if(blade.stroke==='rise')keys=blade.entry==='link'?linkUp:rise;
+  else if(blade.stroke==='pierce')keys=blade.entry==='land'?lowPoint:runningPoint;
+  else if(blade.stroke==='fall')keys=blade.type==='reply'?guardCut:draw;
   else if(blade.entry==='pivot'&&['cut','reply'].includes(blade.type))keys=backhand;
   else if(blade.type==='cut'){
    if(blade.entry==='run')keys=runningPoint;

@@ -1,6 +1,6 @@
 // Both fighters are registered to the same ground, with an independent sword pivot.
-import {sprite} from './atlas.mjs?v=20261230-qinggong2';
-import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-qinggong2';
+import {sprite} from './atlas.mjs?v=20261230-silk1';
+import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-silk1';
 const tau=Math.PI*2;
 // Width, saturation and pitch are in world units so the glyphs grow as the
 // camera approaches. One raster atlas keeps cloth, particles and wakes cheap.

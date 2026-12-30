@@ -47,11 +47,11 @@ export function ensemble(ctx,bank){
   if(fade)source.stop(at+fade+.008);
   return {source,gain};
  }
- function accent(at,depth){
+ function accent(at,depth,hold=.064){
   const g=bed.gain;
   g.cancelScheduledValues(at);
   g.setTargetAtTime(depth,at,.008);
-  g.setTargetAtTime(1,at+.064,.087);
+  g.setTargetAtTime(1,at+hold,.087);
  }
  function move(index,at=ctx.currentTime,restart=false){
   if(scene===index&&!restart)return;
@@ -70,7 +70,7 @@ export function ensemble(ctx,bank){
   const dir=a.dir||1,pan=dir*.165;
   switch(a.kind){
    case 'parry':
-    accent(at,.63);
+    accent(at,.49,.121);
     play('clash',.52,at,1.06);
     play('metal',.285,at+.011,1.19,{offset:.158,pan:-pan,to:pan});
     break;
@@ -84,10 +84,13 @@ export function ensemble(ctx,bank){
     play('slash',.54,at,.71,{pan,lowpass:1850});break;
    case 'impact':{
     const end=a.art==='end',reply=a.art==='reply',heavy=a.final||end||reply||a.art==='sky';
-    const pitch=end?.72:reply?.89:a.art==='sky'?.81:[1.12,1,.82][a.side||0];
-    accent(at,end?.47:heavy?.66:.86);
+    const pitch=end?.72:a.stroke?{rise:1.19,pierce:.94,fall:.741}[a.stroke]:
+     reply?.89:a.art==='sky'?.81:[1.12,1,.82][a.side||0];
+    accent(at,end?.38:heavy?.62:a.breakGuard?.68:.86,end?.164:.064);
     play('slash',heavy?.61:.52,at,pitch,{pan});
-    if(heavy||a.side===2){
+    if(a.breakGuard)play('clash',.32,at+.012,.76,{pan:-pan,fade:.295});
+    if(a.stroke==='rise')play('metal',.18,at+.024,1.37,{offset:.195,pan,to:-pan,fade:.293});
+    if(heavy||a.side===2||a.stroke==='fall'){
      play('clash',.44,at,end?.34:.46,{pan,lowpass:end?590:830,fade:end?.32:.203});
      play('metal',end?.251:.15,at+.016,end?.8:1.18,{offset:.17,pan,to:-pan*.7,fade:end?.89:.366});
     }
@@ -124,6 +127,13 @@ export function ensemble(ctx,bank){
     if(a.plunge){
      play('air',.236,at,.608,{offset:.03,pan:-pan,fade:.22});break;
     }
+    if(a.stroke){
+     const thrust=a.stroke==='pierce',fall=a.stroke==='fall';
+     const travel=dir*(thrust?.43:.24);
+     play('air',fall?.61:.536,at,thrust?1.38:fall?.736:1.12,{offset:.042,pan:-travel,to:travel});
+     if(thrust)play('draw',.135,at,1.41,{offset:.073,pan:-pan,to:pan,fade:.22});
+     break;
+    }
     const reply=a.art==='reply',thrust=['run','land'].includes(a.entry);
     const speed=reply?.842:thrust?1.274:[1.04,1.23,.961][a.side||0];
     play('air',reply?.69:.564,at,speed,{offset:.035,pan:-dir*.32,to:dir*.21});
@@ -133,6 +143,9 @@ export function ensemble(ctx,bank){
    case 'gather':
     accent(at,.57);play('metal',.355,at,.8,{offset:.116});
     play('air',.59,at+.103,.7,{pan:-dir*.49,to:dir*.48});break;
+   case 'leave':
+    play('air',.38,at,.57,{offset:.05,pan:.62,to:-.57,fade:.55});
+    break;
    case 'won':play('draw',.55,at,.68);break;
   }
  }

@@ -53,6 +53,7 @@ const hooks=registerHooks({resolve(specifier,context,nextResolve){
   return specifier==='three'?{url:threeURL,shortCircuit:true}:nextResolve(specifier,context);
 }});
 const THREE=await import(threeURL);
+const {finishHiFi}=await import('../explore/hi-fi-finish.mjs');
 const {GLTFLoader}=await import('../vw-id-aura/vendor/addons/loaders/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../explore/vendor/meshopt_decoder.mjs');
 const {createAvatarMotion,idlePose,lidClosure}=await import('../explore/avatar-motion.mjs');
@@ -460,7 +461,8 @@ test('shelf detailing stays in three draw calls and the inset prints keep their 
    count+=geometry.getAttribute('position').count/3;
    geometry.computeBoundingBox();
    const {min,max}=geometry.boundingBox;
-   assert.ok(min.y>=1.024 && max.y<2.99);
+   assert.ok(min.y>=1.024 && max.y<1.85,'no ornament or base remains on the top shelf');
+   if(mesh.userData.item==='books')assert.ok(min.y>1.71&&max.y>1.84,'the middle stack remains pickable');
    assert.ok(min.x>=-1.84 && max.x<=-.96 && min.z>=-2.385 && max.z<=-1.87);
    for(const attr of ['position','normal','color'])assert.ok(geometry.getAttribute(attr).array.every(Number.isFinite));
   }
@@ -503,4 +505,32 @@ test('all 36 bindings stand upright, with each title between its own seams',asyn
    assert.ok(start>.052&&start+span<b.top-.05,'ink must clear both binding seams');
   }
  }
+});
+
+test('The cabinet lights spell Arcade in mixed case and keep the game hit target',()=>{
+ const scene=new THREE.Scene(),machine=new THREE.Group();
+ machine.name='game_console';scene.add(machine);
+ finishHiFi(scene);
+ const sign=machine.getObjectByName('arcade_marquee');
+ assert.equal(sign.userData.item,'games');
+ // Read the dots of the actual sign, excluding the backlight and trim.
+ const p=sign.geometry.getAttribute('position'),dots=[];
+ for(let i=0;i<p.count;i+=6){
+  const w=p.getX(i+1)-p.getX(i),h=p.getY(i+2)-p.getY(i);
+  if(Math.abs(w-h)<.0001)dots.push([p.getX(i),p.getY(i)]);
+ }
+ const left=Math.min(...dots.map(([x])=>x)),right=Math.max(...dots.map(([x])=>x));
+ const top=Math.max(...dots.map(([,y])=>y)),pitch=(right-left)/39;
+ assert.ok(Math.abs(left+right+pitch)<.001);
+ const grid=Array.from({length:7},()=>Array(40).fill('.'));
+ for(const [x,y] of dots)grid[Math.round((top-y)/pitch)][Math.round((x-left)/pitch)]='#';
+ assert.deepEqual(grid.map(line=>line.join('')),[
+  '.###...'+'.......'+'.......'+'.......'+'....#..'+'.....',
+  '#...#..'+'.......'+'.......'+'.......'+'....#..'+'.....',
+  '#...#..'+'#.##...'+'.###...'+'.###...'+'.####..'+'.###.',
+  '#####..'+'##..#..'+'#...#..'+'....#..'+'#...#..'+'#...#',
+  '#...#..'+'#......'+'#......'+'.####..'+'#...#..'+'#####',
+  '#...#..'+'#......'+'#...#..'+'#...#..'+'#...#..'+'#....',
+  '#...#..'+'#......'+'.###...'+'.####..'+'.####..'+'.###.'
+ ]);
 });

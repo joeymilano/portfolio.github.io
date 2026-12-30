@@ -1,8 +1,9 @@
-import {poses} from './motion.mjs?v=20261230-qinggong2';
-import {sheets} from './atlas.mjs?v=20261230-qinggong2';
-import {journey, retry, tick, STEP, lands, glint} from './duel.mjs?v=20261230-qinggong2';
-import {painter,coverWeather} from './paint.mjs?v=20261230-qinggong2';
-import {music} from './music.mjs?v=20261230-qinggong2';
+import {inkTrace} from './ink.mjs?v=20261230-silk1';
+import {poses} from './motion.mjs?v=20261230-silk1';
+import {sheets} from './atlas.mjs?v=20261230-silk1';
+import {journey, retry, tick, STEP, lands, glint, brushCut} from './duel.mjs?v=20261230-silk1';
+import {painter,coverWeather} from './paint.mjs?v=20261230-silk1';
+import {music} from './music.mjs?v=20261230-silk1';
 
 const keymap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyK:'guard',
  ArrowUp:'jump',KeyW:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyL:'dash'};
@@ -15,7 +16,9 @@ const icons={
 };
 const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
 const action=(name,text)=>'<button type="button" data-cmd="'+name+'">'+text+'</button>';
-const asset=name=>new URL('art/'+name+'.webp',import.meta.url).href;
+const asset=name=>new URL('art/'+name+'.webp'+(lands.includes(name.replace(/-tall$/,''))?'?v=20261230-silk1':''),import.meta.url).href;
+const forms={KeyU:[64,-112],KeyI:[164,0],KeyO:[64,112]};
+const inkKeys=Object.keys(forms);
 const announce=(phase,detail={})=>window.dispatchEvent(new CustomEvent('studio:game',{detail:{phase,...detail}}));
 const editions=[['烟雨','Ink wash'],['字拓','Letterpress'],['夜渡','Nightfall']];
 const places=[['江南烟雨','Rainfall'],['风起竹海','Bamboo Gale'],['雪山之巅','Snowline']];
@@ -28,7 +31,7 @@ export function mountSword(host,language='zh'){
  const dialog=host.closest('dialog'),sounds=music();
  let lang=language,game,mode='title',art={},forced=false,clean=false,loading=false,raf=0,last=0,debt=0;
  let taughtClean=false,tip='',tipEnd=0,pending={},pressed=new Set(),touches=new Map(),ended=false,format='';
- let encounter,arrival=0;
+ let crossing=null,encounter,arrival=0,pen=null,usedStroke=false,toolsAt=0,guardUntil=0;
  let edition=Math.max(0,['ink','type','night'].indexOf(new URLSearchParams(window.location.search).get('art')));
  const t=(zh,en)=>lang==='zh'?zh:en;
  const local=pair=>pair[lang==='zh'?0:1];
@@ -38,7 +41,8 @@ export function mountSword(host,language='zh'){
  root.innerHTML=`
   <div class="sw-cover">
    <div class="sw-ink"></div>
-   <div class="sw-mark"><img alt="仗剑天涯" src="${asset('title')}"><span>A SWORD AFAR</span></div>
+   <div class="sw-mark"><img draggable="false" fetchpriority="high" alt="仗剑天涯" src="${asset('inscription')}"><span>A SWORD AFAR</span></div>
+   <canvas class="sw-stroke" aria-hidden="true" hidden></canvas>
    <div class="sw-draw">${action('start','')}<span role="alert" hidden></span></div>
   </div>
   <div class="sw-stage" hidden><div class="sw-frame">
@@ -55,10 +59,11 @@ export function mountSword(host,language='zh'){
    <div class="sw-touch">
     ${['left','right','jump','dash','attack','guard'].map(key=>'<button type="button" tabindex="-1" data-hold="'+key+'"></button>').join('')}
    </div>
+   <button type="button" class="sw-wait" data-cmd="cross" hidden></button>
    <div class="sw-menu" hidden></div>
   </div></div>`;
  host.append(root);
- const frame=find('.sw-frame'),cover=find('.sw-cover'),stage=find('.sw-stage'),canvas=find('canvas'),menu=find('.sw-menu');
+ const frame=find('.sw-frame'),cover=find('.sw-cover'),stage=find('.sw-stage'),canvas=find('.sw-frame canvas'),menu=find('.sw-menu');
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const brush=painter(canvas,art,reduced);
  const fetching=new Map();
@@ -75,7 +80,7 @@ export function mountSword(host,language='zh'){
     // the missing drawing, leaving the rest of the decoded cast intact.
     await new Promise(resolve=>setTimeout(resolve,320));
     if(signal.aborted)return;
-    im=new Image();im.src=url+'?retry=1';await im.decode();
+    im=new Image();im.src=url+(url.includes('?')?'&':'?')+'retry=1';await im.decode();
    }
    let frame=im;
    if(poses.includes(name)&&typeof createImageBitmap==='function'){
@@ -83,17 +88,46 @@ export function mountSword(host,language='zh'){
     // pixels without decompressing a whole plate at the first sword stroke.
     try{frame=await createImageBitmap(im)}catch{}
    }
-   if(signal.aborted)frame.close?.();else art[name]=frame;
+   if(signal.aborted)frame.close?.();
+   else{
+    art[name]=frame;
+    if(loading)progress();
+   }
   }
   const ready=decode().finally(()=>fetching.delete(name));
   fetching.set(name,ready);return ready;
  }
  if(!reduced&&typeof IntersectionObserver==='function'){
-  loadImage('weather').then(()=>coverWeather(find('.sw-ink'),art,signal)).catch(()=>{});
+  Promise.all(['weather','lacquer'].map(loadImage)).then(()=>coverWeather(find('.sw-ink'),art,signal)).catch(()=>{});
  }
  const button=name=>find('[data-cmd="'+name+'"]');
- const keys=[...poses,...sheets,...lands.flatMap(n=>[n,n+'-tall'])];
+ // Only the river must finish decoding before the first input can play.
+ // Load both crops together so a rotation never depends on the network.
+ const landKeys=lands.map(n=>[n,n+'-tall']);
+ const peak=name=>name.startsWith('peak-');
+ landKeys[2].push(...poses.filter(peak));
+ const keys=[...landKeys[0],...poses.filter(k=>!peak(k)),...sheets,'foil','glance'];
  const prepare=()=>Promise.all(keys.map(loadImage));
+ const later=i=>Promise.all(landKeys[i].map(loadImage));
+ function progress(){
+  const fraction=keys.filter(k=>art[k]).length/keys.length;
+  cover.style.setProperty('--ready',Math.max(.08,fraction));
+ }
+ function checkCrossing(){
+  const next=game.scene+1;
+  if(crossing?.pending||!game.transition||landKeys[next].every(n=>art[n]))return;
+  const request={pending:true};crossing=request;
+  const retry=button('cross');
+  retry.disabled=true;retry.hidden=false;retry.textContent=t('研墨中…','Preparing…');
+  later(next).then(()=>{
+   if(signal.aborted||crossing!==request)return;
+   crossing=null;retry.hidden=true;last=0;
+  }).catch(()=>{
+   if(signal.aborted||crossing!==request)return;
+   request.pending=false;
+   retry.textContent=t('重试','Retry');retry.disabled=false;
+  });
+ }
  // The standalone page is a direct game visit. In the studio wait for
  // intent so browsing another project never fetches all the combat plates.
  let preparing=false;
@@ -116,12 +150,12 @@ export function mountSword(host,language='zh'){
  }
  const actorBar=find('.sw-fighter i'),enemyBar=find('.sw-enemy i'),charge=find('.sw-fighter b');
  const hint=find('.sw-hint'),location=find('.sw-locale'),enemyName=find('.sw-enemy span');
- const help=()=>touch?t('跃　闪　斩　守','Jump, dash, strike, guard'):
-  t('A D 行　 W 跃　 L 闪　 J 斩　 K 守','A D  Move　W  Jump　L  Dash　J  Strike　K  Guard');
+ const help=()=>touch?t('轻划出剑　上挑　横刺　下劈','Swipe to rise, thrust or cut'):
+  t('A D 行　 W 跃　 L 闪　 J 斩　 K 守　 U 挑　 I 刺　 O 劈','A D  Move　W  Jump　L  Dash　J  Strike　K  Guard　U I O  Rise / thrust / cleave');
  function labels(){
   root.lang=lang;root.setAttribute('aria-label',t('仗剑天涯','A Sword Afar'));
   canvas.setAttribute('aria-label',root.getAttribute('aria-label')+' · '+help());
-  button('start').textContent=loading?t('研墨中…','Preparing…'):t('拔　剑','Draw sword');
+  button('start').textContent=loading?t('研墨中…','Preparing…'):t('拔剑','Draw sword');
   find('.sw-mark span').hidden=lang==='zh';
   find('.sw-draw span').hidden=true;
   find('.sw-fighter span').textContent=t('无名','Wanderer');
@@ -150,7 +184,8 @@ export function mountSword(host,language='zh'){
  }
  const observer=new ResizeObserver(resize);observer.observe(frame);
  function release(){
-  pressed.clear();touches.clear();pending={};
+  pressed.clear();touches.clear();pending={};pen=null;guardUntil=0;
+  find('.sw-stroke').hidden=true;
   for(const el of root.querySelectorAll('.pressed'))el.classList.remove('pressed');
  }
  function toggleScreen(fromButton=false){
@@ -171,8 +206,12 @@ export function mountSword(host,language='zh'){
   const {scene,p,e,down,elapsed}=game;
   const boss=e.chief,road=e.phase==='wait'&&Math.abs(e.x-p.x)>455||!down&&!e.hp;
   if(!road&&e!==encounter){encounter=e;arrival=elapsed}
+  frame.classList.toggle('reveal-tools',touch||elapsed<toolsAt||elapsed<2.35);
+  const focus=brush.focused()||game.transition>0;
+  frame.classList.toggle('binding',focus);
+  frame.dataset.scene=lands[scene];frame.dataset.gate=String(game.index+1);
   if(clean)return;
-  frame.classList.toggle('introduce',!road&&elapsed-arrival<2.6);
+  frame.classList.toggle('introduce',!focus&&!road&&elapsed-arrival<1.88);
   text(location,local(places[scene]));
   text(enemyName,road?'':local((boss?bosses:foes)[scene]));
   actorBar.style.transform='scaleX('+p.hp*.01+')';enemyBar.style.transform='scaleX('+(road?0:e.hp/e.max)+')';
@@ -191,15 +230,23 @@ export function mountSword(host,language='zh'){
     msg=[t('J 斩　 K 守','J  Strike　 K  Guard'),t('W 跃　 J 斩','W  Jump　 J  Dive'),t('J 蓄剑意','J  Charge')][scene];
    }
   }
+  if(!usedStroke&&game.blocks+game.dodges>0&&p.riposte>0&&!p.swing&&!p.dash)
+   msg=t('划屏回锋','Swipe to counter');
+  if(!usedStroke&&touch&&scene===0&&!game.index&&elapsed<1.94&&!p.swing&&!cue&&!p.guard)
+   msg=t('划屏出剑','Swipe to strike');
   if(touch&&scene===1&&!game.index&&game.clock<2.4&&!p.swing)msg=t('跃　·　斩','Jump　·　Strike');
   // The takeoff and the heel plant occupy the lower centre of a wide shot.
   // Let the player see both boots once movement has begun.
   if(p.z||p.alight||p.dash||p.after||p.wheel||p.run&&!cue&&!p.riposte)msg='';
   if(elapsed<tipEnd&&!cue)msg=tip;
+  if(focus&&!p.riposte)msg='';
   text(hint,msg);hint.hidden=!msg;
-  frame.dataset.scene=lands[scene];frame.dataset.gate=String(game.index+1);
  }
- function draw(dt){brush.draw(game,dt,edition);frame.dataset.art=String(edition);hud()}
+ function draw(dt){
+  brush.draw(game,dt,edition);
+  if(pen?.field&&pen.drag)brush.trace(pen);
+  frame.dataset.art=String(edition);hud();
+ }
  function changeArt(){
   edition=(edition+1)%editions.length;labels();
   feedback(local(editions[edition]),1.28);draw(0);
@@ -209,8 +256,11 @@ export function mountSword(host,language='zh'){
   const title=paused?t('歇脚','Paused'):lost?t('惜败','Fallen'):t('一剑天涯','Beyond the peaks');
   const main=paused?t('继续','Resume'):lost?t('再战','Try again'):t('重来','Again');
   menu.hidden=false;
-  menu.innerHTML='<div><h2>'+title+'</h2>'+
-   action('resume',main)+action('back',t('收剑','Exit'))+'</div>';
+  const guide=paused?(touch?t('轻划　挑 · 刺 · 劈','Swipe up, across or down'):
+   t('U 挑　 I 刺　 O 劈','U Rise　I Thrust　O Cleave')):'';
+  menu.innerHTML='<div><h2>'+title+'</h2><div class="sw-choices">'+
+   action('resume',main)+action('back',t('收剑','Exit'))+'</div>'+
+   (guide?'<span class="sw-guide">'+guide+'</span>':'')+'</div>';
   button('resume').focus({preventScroll:true});
  }
  function setMode(next){
@@ -220,8 +270,10 @@ export function mountSword(host,language='zh'){
   find('.sw-touch').inert=!current;
   button('restore').disabled=!current;
   stage.hidden=home;cover.hidden=!home;menu.hidden=home||current;
+  if(home){crossing=null;button('cross').hidden=true}
   sounds.pause(!current&&mode!=='won');
   if(dialog)dialog.classList.toggle('dueling',!home);
+  if(!current)for(const sheet of frame.querySelectorAll('.sw-opening'))sheet.remove();
   if(current){
    resize();canvas.focus({preventScroll:true});
    cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
@@ -237,18 +289,49 @@ export function mountSword(host,language='zh'){
   if(!ended)announce('end',{result:'exit',scene:game.scene+1});
   setMode('title');announce('collapse');
  }
- function play(){
+ // The opening stroke parts the actual title painting. The halves are
+ // composited over live combat, so there is no cutscene or input lock.
+ function partCover(cut){
+  if(!cut||dialog||reduced||!cover.animate)return;
+  const {width:w,height:h}=cover.getBoundingClientRect();
+  const size=Math.hypot(w,h),a=cut.slope*(cut.dir||1);
+  const x=Math.cos(a)*size*1.6,y=Math.sin(a)*size*1.6;
+  const ox=w*cut.cx,oy=h*cut.cy;
+  const style=getComputedStyle(find('.sw-ink'));
+  for(const side of [-1,1]){
+   const half=document.createElement('div');
+   half.className='sw-opening';half.ariaHidden='true';
+   half.style.backgroundImage=style.backgroundImage;
+   half.style.backgroundPosition=style.backgroundPosition;
+   const u=-y*side,v=x*side;
+   const at=(i,j)=>ox+i*x+j*u+'px '+(oy+i*y+j*v)+'px';
+   half.style.clipPath='polygon('+[at(-1,0),at(1,0),at(1,1),at(-1,1)].join(',')+')';
+   frame.append(half);
+   const split=half.animate([
+    {transform:'translate(0,0)',opacity:1},
+    {transform:'translate('+u*.19+'px,'+v*.19+'px)',opacity:.85,offset:.33},
+    {transform:'translate('+u*.58+'px,'+v*.58+'px)',opacity:0}
+   ],{duration:285,easing:'cubic-bezier(.15,.56,.32,1)',fill:'forwards'});
+   split.onfinish=split.oncancel=()=>half.remove();
+  }
+ }
+ function play(opening=null){
   if(clean)toggleScreen();
+  toolsAt=0;usedStroke=false;delete frame.dataset.stroke;
   game=journey();tip='';tipEnd=0;ended=false;brush.reset();sounds.restart();
   announce('expand');announce('start');
+  partCover(opening);
   setMode('play');
+  if(opening)drawCut(opening);
+  // A dropped later request is retried at the crossing, with progress intact.
+  later(1).then(()=>{if(!signal.aborted)return later(2)}).catch(()=>{});
  }
- async function start(){
+ async function start(opening=null){
   if(loading||mode!=='title')return;
-  sounds.start();loading=true;labels();
+  sounds.start();loading=true;progress();cover.classList.add('preparing');labels();
   try{
    await prepare();
-   if(!signal.aborted){play();if(document.hidden)pause()}
+   if(!signal.aborted){play(opening);if(document.hidden)pause()}
   }catch(error){
    if(!signal.aborted){
     sounds.pause(true);console.error(error);
@@ -256,7 +339,7 @@ export function mountSword(host,language='zh'){
     find('.sw-draw span').textContent=t('载入失败，请重试','Could not load. Try again.');
    }
   }finally{
-   loading=false;button('start').textContent=t('拔　剑','Draw sword');
+   loading=false;cover.classList.remove('preparing');button('start').textContent=t('拔剑','Draw sword');
   }
  }
  function resume(){
@@ -265,25 +348,40 @@ export function mountSword(host,language='zh'){
   if(mode==='pause'||mode==='lost')setMode('play');
  }
  function press(action){
+  // A tap during the visible warning lasts through blade release. Holding
+  // early still uses the ordinary guard and cannot buy a perfect parry.
+  if(action==='guard'&&glint(game.e)>0)guardUntil=game.clock+.25;
   if(['jump','dash','attack','guard'].includes(action))pending[action]=true;
  }
  function loop(now){
   // Audio-device startup can predate the first presentation timestamp.
   // Never spend that time on a buffered attack before it has been shown.
   const dt=last?Math.min((now-last)/1000,game.elapsed<=STEP?1/60:.09):STEP;last=now;debt+=dt;
+  if(crossing){
+   debt=0;raf=requestAnimationFrame(loop);return;
+  }
   const held=new Set([...pressed,...touches.values()]);
-  while(debt>=STEP&&game.phase==='play'){
+  while(debt>=STEP&&game.phase==='play'&&!crossing){
    const {p}=game;
    const free=!game.stop;
-   const input={left:held.has('left'),right:held.has('right'),guard:held.has('guard'),
+   const still=pen?.field&&!pen.drag&&(pen.block||game.elapsed-pen.born>.164);
+   const input={left:held.has('left'),right:held.has('right'),guard:held.has('guard')||still||guardUntil>game.clock&&glint(game.e)>0,
     attack:held.has('attack')&&!p.guard,...pending};
    tick(game,input);debt-=STEP;
    brush.sample(game);
    if(free)pending={};
    for(const a of game.events){
     brush.event(a,game);sounds.cue(a);
+    if(a.kind==='swish')frame.dataset.stroke=a.stroke||a.entry;
+    if(['parry','clash','wound','evade','enter'].includes(a.kind))guardUntil=0;
     if(a.kind==='parry'&&game.blocks===1)announce('parry');
-    if(a.kind==='enter')tipEnd=0;
+    if(a.kind==='leave')checkCrossing();
+    if(a.kind==='enter'){
+     tipEnd=0;
+     if(game.scene===2&&!navigator.connection?.saveData){
+      for(const key of ['far','far-tall'])loadImage(key).catch(()=>{});
+     }
+    }
    }
    game.events.length=0;
   }
@@ -302,19 +400,30 @@ export function mountSword(host,language='zh'){
  listen(root,'click',e=>{
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(!cmd)return;
-  const commands={start,pause,resume,back,brush:changeArt,format:changeFormat,clean:()=>toggleScreen(true),restore:toggleScreen,
+  const commands={start,pause,resume,back,cross:checkCrossing,brush:changeArt,format:changeFormat,clean:()=>toggleScreen(true),restore:toggleScreen,
    sound:()=>{sounds.toggle();labels()}};
   commands[cmd]();
   if(mode==='play')canvas.focus({preventScroll:true});
  });
  listen(window,'keydown',e=>{
-  if(mode==='title'||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(mode==='title'){
+   if(!dialog&&!e.repeat&&['KeyJ','Enter','Space'].includes(e.code)){
+    e.preventDefault();start();
+   }
+   return;
+  }
   if(e.key==='Escape'){
    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cancel();return;
   }
   if(mode==='pause'&&e.code==='KeyP'&&!e.repeat){resume();return}
   if(mode!=='play')return;
   if(e.code==='Space'&&e.target.tagName==='BUTTON')return;
+  if(inkKeys.includes(e.code)){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!e.repeat)drawCut(brushCut(...forms[e.code]));
+   return;
+  }
   const key=keymap[e.code];
   if(!key&&!['KeyP','KeyV','KeyH','KeyB'].includes(e.code))return;
   e.preventDefault();e.stopImmediatePropagation();
@@ -327,6 +436,80 @@ export function mountSword(host,language='zh'){
  });
  listen(window,'keyup',e=>{pressed.delete(keymap[e.code])});
  listen(root,'contextmenu',e=>e.preventDefault());
+ function drawCut(ink){
+  if(mode!=='play'||!ink)return;
+  pending.stroke=ink;
+  usedStroke=true;
+ }
+ // A pen or finger can start anywhere on the painting. The six touch
+ // buttons use their own captures, so a moving thumb never steals a cut.
+ function force(e){return e.pointerType==='pen'?Math.max(.1,e.pressure):.5}
+ function beginLine(e,field){
+  if(pen||loading||e.button!==0)return;
+  e.preventDefault();
+  const target=field?canvas:cover;
+  target.setPointerCapture(e.pointerId);
+  const b=target.getBoundingClientRect();
+  const x=e.clientX-b.left,y=e.clientY-b.top;
+  pen={field,id:e.pointerId,b,x,y,dx:0,dy:0,drag:false,limit:Math.max(16,Math.min(33,Math.min(b.width,b.height)*.046)),
+   points:[{x,y,force:force(e)}],born:game?.elapsed||0,block:field&&glint(game.e)>0};
+  if(pen.block)press('guard');
+  if(!field){
+   const sheet=find('.sw-stroke');
+   const density=Math.min(devicePixelRatio||1,2,1920/Math.max(b.width,b.height));
+   sheet.width=Math.round(b.width*density);sheet.height=Math.round(b.height*density);
+   warmCover();
+  }
+ }
+ function moveLine(e){
+  if(!pen||pen.id!==e.pointerId)return;
+  const q=pen;
+  q.dx=e.clientX-q.b.left-q.x;q.dy=e.clientY-q.b.top-q.y;
+  const length=Math.hypot(q.dx,q.dy);
+  q.drag=length>=q.limit;
+  const x=q.x+q.dx,y=q.y+q.dy,prev=q.points[q.points.length-1];
+  if(Math.hypot(x-prev.x,y-prev.y)>=Math.max(2,q.limit*.13)){
+   if(q.points.length===65)q.points=q.points.filter((_,i)=>!(i%2));
+   q.points.push({x,y,force:force(e)});
+  }
+  if(!q.field){
+   const slash=find('.sw-stroke');
+   slash.hidden=!q.drag;
+   const ctx=slash.getContext('2d');
+   ctx.clearRect(0,0,slash.width,slash.height);
+   if(q.drag)inkTrace(ctx,art,q);
+  }
+ }
+ function endLine(e){
+  if(!pen||pen.id!==e.pointerId)return;
+  if(e.type==='pointerup')moveLine(e);
+  const q=pen;
+  pen=null;find('.sw-stroke').hidden=true;
+  if(e.type!=='pointerup')return;
+  if(q.drag){
+   const cut=brushCut(q.dx,q.dy);
+   if(q.field)drawCut(cut);
+   else if(Math.hypot(q.dx,q.dy)>q.limit*1.72){
+    start({...cut,cx:(q.x+q.dx*.5)/q.b.width,cy:(q.y+q.dy*.5)/q.b.height});
+   }
+  }else if(q.field&&mode==='play'&&!q.block&&game.elapsed-q.born<=.164)press('attack');
+ }
+ listen(cover,'pointerdown',e=>{
+  if(mode==='title'&&!e.target.closest('button'))beginLine(e,false);
+ });
+ listen(canvas,'pointerdown',e=>{
+  if(mode!=='play')return;
+  if(e.button===2){e.preventDefault();canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,'guard');press('guard')}
+  else beginLine(e,true);
+ });
+ listen(root,'pointermove',e=>{
+  if(pen)moveLine(e);
+  else if(mode==='title'&&!reduced&&e.pointerType==='mouse'){
+   const b=cover.getBoundingClientRect();
+   cover.style.setProperty('--pan',(.5-(e.clientX-b.left)/b.width)*.95+'%');
+   cover.style.setProperty('--tilt',(.5-(e.clientY-b.top)/b.height)*.92+'%');
+  }else if(mode==='play'&&!touch)toolsAt=game.elapsed+2.1;
+ });
  listen(root,'pointerdown',e=>{
   const el=e.target.closest('[data-hold]');
   if(mode!=='play'||!el)return;
@@ -334,6 +517,7 @@ export function mountSword(host,language='zh'){
   touches.set(e.pointerId,el.dataset.hold);el.classList.add('pressed');press(el.dataset.hold);
  });
  function up(e){
+  endLine(e);
   touches.delete(e.pointerId);
   if(![...touches.values()].includes(e.target.dataset.hold))e.target.classList.remove('pressed');
  }

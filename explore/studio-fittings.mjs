@@ -238,12 +238,12 @@ export function addFittings(scene,room,mobile,day){
  if(room.getObjectByName('monitor_screen'))chassis(scene,mobile,day);
 }
 
-// Two finishes for the listening stand and one for the porcelain study and
-// horizontal books. Dimensions are metres. All the pieces stay in world space.
+// Two finishes for the listening stand and one for the horizontal books.
+// Dimensions are metres. All the pieces stay in world space.
 export function addShelfObjects(scene,mobile){
  const satin=batch(scene,'Headphones · anodized yokes',{metalness:.7,roughness:.31,envMapIntensity:.87});
  const soft=batch(scene,'Headphones · padded band',{roughness:.61,envMapIntensity:.39});
- const china=batch(scene,'Porcelain study and monographs',{roughness:.34,envMapIntensity:.51});
+ const books=batch(scene,'Stacked monographs',{roughness:.34,envMapIntensity:.51});
  const gold=0xc59659,ink=0x1c2023,pad=0x363032,walnut=0x69341e;
  const seg=mobile?20:32,sides=mobile?6:10;
  const pivot=new T.Vector3(-1.22,1.025,-2.094);
@@ -294,23 +294,10 @@ export function addShelfObjects(scene,mobile){
  for(const mesh of [satin.build(),soft.build()]){
   mesh.userData.item='music';mesh.castShadow=true;
  }
- // Continuous trefoil in warm white porcelain. The swept tube curves,
- // twisting between light and shade. Ease it down until it rests on its plinth.
- const points=[];
- for(let i=0;i<60;i++){
-  const t=i*Math.PI/30;
-  points.push(new T.Vector3(.071*(Math.sin(t)+2*Math.sin(2*t)),.069*(Math.cos(t)-2*Math.cos(2*t)),.071*Math.sin(3*t)));
- }
- const form=new T.TubeGeometry(new T.CatmullRomCurve3(points,true),mobile?60:108,.037,mobile?10:16,true);
- form.rotateY(-.31).rotateZ(.12);form.computeBoundingBox();
- form.translate(-1.49,2.452-form.boundingBox.min.y,-2.111);
- china.add(form,0xefe3c7);
- china.add(new RoundedBoxGeometry(.38,.039,.21,1,.006).translate(-1.49,2.424,-2.112),0x353130);
- china.add(new T.BoxGeometry(.37,.008,.2).translate(-1.49,2.448,-2.112),gold);
  let y=1.715;
  for(const [w,h,angle,cover] of [[.345,.048,.025,0x2d4042],[.34,.037,-.10,0xb06039],[.305,.044,.064,0xe2d1ac]]){
   const slab=(width,height,depth,dy,dz,hex,dx=0)=>{
-   china.add(new T.BoxGeometry(width,height,depth).translate(dx,y+dy,dz).rotateY(angle).translate(-1.603,0,-2.088),hex);
+   books.add(new T.BoxGeometry(width,height,depth).translate(dx,y+dy,dz).rotateY(angle).translate(-1.603,0,-2.088),hex);
   };
   slab(w-.012,h-.005,.206,h/2,-.006,0xc8b99f);
   for(const v of [.002,h-.002])slab(w,.004,.228,v,0,cover);
@@ -319,8 +306,8 @@ export function addShelfObjects(scene,mobile){
   slab(w*.36,.004,.001,h/2,.116,cover===0xe2d1ac?ink:0xeabf89);
   y+=h;
  }
- const study=china.build();
- study.castShadow=true;study.userData.item='books';
+ const stack=books.build();
+ stack.castShadow=true;stack.userData.item='books';
 }
 
 // A recessed print, linen mat, inner brass edge and anti-reflective glazing.

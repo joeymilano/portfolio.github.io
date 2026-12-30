@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {journey, tick, retry, STEP, glint, runStride, walkStride, dashDuration, strideAt, pace, sailSpeed, bladeTime} from '../explore/sword/duel.mjs';
+import {journey, tick, retry, STEP, glint, runStride, walkStride, dashDuration, strideAt, pace, sailSpeed, bladeTime, brushCut} from '../explore/sword/duel.mjs';
 import {readFileSync} from 'node:fs';
 import {sheets,sprites} from '../explore/sword/atlas.mjs';
 import {plate,poses,masterPose} from '../explore/sword/motion.mjs';
 import {registration,rig} from '../explore/sword/figures.mjs';
 import {lens} from '../explore/sword/depth.mjs';
+import {swordKnot,inkScreen} from '../explore/sword/ink.mjs';
 import {camera} from '../explore/sword/camera.mjs';
 import {framing} from '../explore/sword/paint.mjs';
 
@@ -684,4 +685,151 @@ test('A late vault cannot retarget an attack that has already committed',()=>{
   assert.equal(p.hp,100);
   assert.equal(e.dir,-1);
  }
+});
+
+test('Freehand cuts use screen slope on both sides, including nearly vertical gestures',()=>{
+ for(const dir of [1,-1]){
+  assert.equal(brushCut(dir*100,-54).form,'pierce');
+  assert.equal(brushCut(dir*100,-63).form,'rise');
+  assert.equal(brushCut(dir*100,80).form,'fall');
+  assert.equal(brushCut(dir*100,33).dir,dir);
+  assert.equal(brushCut(0,dir*230).dir,0);
+  assert.equal(brushCut(0,dir*230).slope,dir*1.26);
+ }
+ for(const input of [[0,0],[0,.1],[Infinity,1],[NaN,0]])assert.equal(brushCut(...input),null);
+});
+
+function training(scene,dir,dist,phase='recover'){
+ const s=journey(scene);
+ s.index=1;
+ s.p.x=1480;s.p.dir=dir;
+ Object.assign(s.e,{x:s.p.x+dir*dist,dir:-dir,phase,time:1.2,duration:1.2});
+ return s;
+}
+test('A cut connects only while the active drawing can physically reach the target',()=>{
+ const counts={rise:0,pierce:0,fall:0};
+ for(const dir of [1,-1])for(const turn of [true,false])for(const reply of [true,false])
+ for(const dy of [-140,-43,0,41,126])for(let dist=72;dist<=468;dist+=9){
+  const s=training(0,dir,dist);
+  const {p,e}=s;
+  if(turn)p.dir*=-1;
+  if(reply)p.riposte=.81;
+  const stroke=brushCut(108*dir,dy);
+  tick(s,{stroke});
+  // The opponent takes the first recoil step after contact in this tick.
+  let contact=e.x;
+  run(s,()=>{contact=e.x;return {}},()=>!p.swing||s.hits);
+  const hit=s.events.find(a=>a.kind==='impact');
+  if(!hit){
+   assert.ok(dist>290,stroke.form+' short at '+dist);
+   assert.equal(p.dash,0);
+   continue;
+  }
+  counts[stroke.form]++;
+  const f=rig(p,true,s.clock,0);
+  const x=(hit.x-p.x)*dir-f.h[0],y=p.z-hit.z-f.h[1];
+  assert.equal(f.dir,dir);
+  assert.equal(hit.slope,stroke.slope);
+  assert.ok(Math.abs(hit.x-contact)<=25.01);
+  assert.ok(x>3&&Math.hypot(x,y)<=f.reach+.01);
+  assert.ok(Math.abs(x*Math.sin(f.angle)-y*Math.cos(f.angle))<.01);
+  assert.ok(bladeTime(p.swing)>=.28&&bladeTime(p.swing)<=.36);
+  if(!dy)assert.ok(Math.abs(f.angle)<.017);
+  if(stroke.form==='rise')assert.ok(e.vz>0&&f.angle<0);
+  if(stroke.form==='fall')assert.ok(f.angle>0);
+ }
+ for(const n of Object.values(counts))assert.ok(n>135);
+});
+test('Guarded thrusts rebound. Cleaving the preparation opens the guard. Neither is a free crossing.',()=>{
+ for(const scene of [0,1,2])for(const dir of [-1,1])for(const dy of [0,121]){
+  const s=training(scene,dir,207,'wind');
+  const {p,e}=s;
+  tick(s,{stroke:brushCut(dir*85,dy)});
+  run(s,()=>({}),()=>s.hits||p.bind);
+  if(!dy){
+   assert.ok(s.events.some(a=>a.kind==='clash'));
+   assert.equal(e.hp,e.max);
+   assert.ok(p.swing.deflected);
+  }else{
+   assert.ok(s.events.some(a=>a.kind==='impact'&&a.breakGuard));
+   assert.equal(e.hp,e.max-24);
+   assert.ok(e.stun>0&&e.crack>0);
+  }
+  run(s,()=>({}),()=>!p.swing);
+  assert.equal(p.dash,0);
+  assert.ok((e.x-p.x)*dir>0);
+ }
+});
+test('A swipe can begin on the glint or during hit-stop. A level reply alone crosses and turns.',()=>{
+ for(const scene of [0,1,2])for(const dir of [1,-1])for(const dy of [-110,0,110])for(const late of [false,true]){
+  const s=training(scene,dir,298,'wait'),{p,e}=s;
+  const stroke=brushCut(dir*90,dy);
+  run(s,()=>({}),()=>glint(e)>0);
+  tick(s,{guard:true,stroke:late?null:stroke});
+  run(s,()=>({guard:true}),()=>s.blocks===1);
+  assert.ok(s.stop>0);
+  if(late)tick(s,{stroke});
+  run(s,()=>({}),()=>s.hits>0);
+  const impact=s.events.find(a=>a.kind==='impact');
+  assert.equal(impact.art,'reply');assert.equal(impact.stroke,stroke.form);
+  assert.equal(p.ink,null);
+  assert.equal(p.riposte,0);
+  run(s,()=>({}),()=>!p.swing&&!p.dash);
+  assert.equal(s.events.filter(a=>a.kind==='swish').length,1);
+  assert.equal(s.events.some(a=>a.kind==='dash'),!dy);
+  assert.equal(p.dir,dy?dir:-dir);
+  assert.ok((e.x-p.x)*p.dir>0);
+  assert.equal(s.wounds,0);
+ }
+});
+test('Freehand input buffered on the heel, in flight, and during a retry keeps the right motion',()=>{
+ const s=training(1,1,228);
+ const {p}=s;
+ tick(s,{jump:true});
+ run(s,()=>({}),()=>p.z>106);
+ tick(s,{stroke:brushCut(13,99)});
+ assert.ok(p.swing.plunge);
+ assert.equal(p.swing.stroke,null);
+ assert.equal(p.swing.type,'sky');
+ run(s,()=>({}),()=>!p.z&&!p.swing);
+ p.z=14;p.vz=-389;
+ tick(s,{stroke:brushCut(88,0)});
+ run(s,()=>({}),()=>p.swing);
+ assert.equal(p.swing.entry,'land');
+ assert.equal(p.swing.stroke,'pierce');
+ s.stop=.06;tick(s,{stroke:brushCut(13,-99)});
+ retry(s);
+ assert.equal(s.p.ink,null);
+ for(let i=0;i<32;i++)tick(s);
+ assert.equal(s.p.swing,null);
+});
+test('The knot stays on the projected pommel through running, reversal, flight and impact',()=>{
+ const s=journey(),knot=swordKnot(),{p}=s;
+ for(let n=0;n<523;n++){
+  tick(s,{right:n<84,left:n>132&&n<216,jump:[34,86].includes(n),dash:n===213,attack:n===122||n===274});
+  const f=rig(p,true,s.clock,s.scene),grip=29*(f.projection??1);
+  knot.sample(p,f,s.clock);
+  const q=knot.points();
+  assert.equal(q.length,11);
+  assert.ok(Math.abs(q[0].x-p.x-f.dir*(f.h[0]-grip*Math.cos(f.angle)))<.01);
+  assert.ok(Math.abs(q[0].y+p.z-f.h[1]+grip*Math.sin(f.angle))<.01);
+  for(let j=1;j<q.length;j++){
+   assert.ok(Math.hypot(q[j].x-q[j-1].x,q[j].y-q[j-1].y)<=5.901);
+   assert.ok(q[j].y<0);
+  }
+  const tip=q.at(-1).x;
+  knot.sample(p,f,s.clock);
+  assert.equal(q.at(-1).x,tip);
+ }
+ knot.reset();assert.equal(knot.points().length,0);
+});
+test('Cut-ins stay out of flight, respect reduced motion and clear on a new scene',()=>{
+ const s=journey(),off=inkScreen({},true),on=inkScreen({});
+ s.p.z=135;on.event({kind:'evade'},s);assert.ok(!on.focused());
+ s.p.z=0;
+ off.event({kind:'parry'},s);assert.ok(!off.focused());
+ on.event({kind:'parry'},s);assert.ok(on.focused());
+ on.event({kind:'clash'},s);assert.ok(!on.focused());
+ on.event({kind:'impact',art:'reply'},s);assert.ok(on.focused());
+ on.event({kind:'enter'},s);assert.ok(!on.focused());
 });

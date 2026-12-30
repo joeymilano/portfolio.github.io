@@ -1,8 +1,9 @@
-import {sprite} from './atlas.mjs?v=20261230-qinggong2';
-import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-qinggong2';
-import {clamp,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-qinggong2';
-import {camera,frameTarget} from './camera.mjs?v=20261230-qinggong2';
-import {figure,glyph,rig} from './figures.mjs?v=20261230-qinggong2';
+import {swordKnot,inkScreen,inkTrace} from './ink.mjs?v=20261230-silk1';
+import {sprite} from './atlas.mjs?v=20261230-silk1';
+import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-silk1';
+import {clamp,journey,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-silk1';
+import {camera,frameTarget} from './camera.mjs?v=20261230-silk1';
+import {figure,glyph,rig} from './figures.mjs?v=20261230-silk1';
 
 const ink='#101519',rice='#fffdf3',pi=Math.PI;
 const unit=i=>{const f=Math.sin(i*117.31+81.2)*63532.22;return f-Math.floor(f)};
@@ -149,7 +150,7 @@ function sprayStep(c,art,p,scene){
 }
 function trail(c,art,a,f){
  const {blade,k,h,angle,reach}=f;
- const running=blade?.type==='cut'&&['run','land'].includes(blade.entry);
+ const running=blade?.stroke?blade.stroke==='pierce':blade?.type==='cut'&&['run','land'].includes(blade.entry);
  const start=blade?.type==='end'?.222:blade?.plunge?.175:running?.182:blade?.type==='reply'?.146:.119;
  if(!blade||blade.deflected||k<start||k>.67)return;
  c.save();c.translate(a.x+f.dir*h[0],-a.z+h[1]);c.scale(f.dir,1);
@@ -167,7 +168,7 @@ function trail(c,art,a,f){
   sprite(c,art,'point',0,0,span,span*(end?.113:.134),.19,.54);
   sprite(c,art,'silver',0,0,span*.93,span*.05,.11,.5);
  }else{
-  const sky=blade.plunge||blade.type==='sky',up=blade.side===1&&!sky&&blade.type!=='reply';
+  const sky=blade.plunge||blade.type==='sky',up=blade.stroke==='rise'||blade.side===1&&!sky&&blade.type!=='reply';
   const reply=blade.type==='reply';
   if(up){
    c.rotate(.196);
@@ -286,21 +287,24 @@ function grain(context){
 export const framing=frameTarget;
 export function painter(canvas,art,reduced=false){
  const c=canvas.getContext('2d',{alpha:false}),paper=grain(c);
- const lensMove=camera(reduced);
- let weather=0,previous=0;
+ const lensMove=camera(reduced),tassel=swordKnot(),screen=inkScreen(art,reduced);
+ let weather=0,previous=0,passage=null;
  let drops=[],echo=[],lastEcho=-1,burstTime=0,sky=0,wounded=0,stamp=null,scene=-1;
  let edges=[],origin=null,lastSample=-1;
  function reset(){
-  weather=0;previous=0;lensMove.reset();drops=[];echo=[];lastEcho=-1;burstTime=0;sky=0;wounded=0;stamp=null;
-  edges=[];origin=null;lastSample=-1;
+  weather=0;previous=0;passage=null;lensMove.reset();drops=[];echo=[];lastEcho=-1;burstTime=0;sky=0;wounded=0;stamp=null;
+  edges=[];origin=null;lastSample=-1;tassel.reset();screen.reset();
  }
  function sample(s){
   if(scene!==s.scene){reset();scene=s.scene}
   const {p,clock:t}=s;
-  if(t===lastSample||reduced)return;
+  if(t===lastSample)return;
   lastSample=t;
+  const sword=rig(p,true,t,s.scene);
+  tassel.sample(p,sword,t);
+  if(reduced)return;
   if(p.swing||p.dash||p.after||p.wheel){
-   const {tip,angle,dir,reach}=rig(p,true,t,s.scene);
+   const {tip,angle,dir,reach}=sword;
    edges.push({tip,angle,dir,reach,born:t});
   }
   while(edges.length&&t-edges[0].born>.062)edges.shift();
@@ -311,6 +315,7 @@ export function painter(canvas,art,reduced=false){
  }
  function event(a,s){
   if(a.kind==='enter'){reset();return}
+  screen.event(a,s);
   lensMove.event(a,s);
   const k=a.kind;
   const impact=['impact','parry','defeat','clash','wound'].includes(k);
@@ -326,13 +331,38 @@ export function painter(canvas,art,reduced=false){
   }
   if(k==='wound')wounded=.35;
   if(k==='evade'){
-   stamp={text:'掠影',born:s.elapsed,life:.8};
+   stamp=null;
    drops.push({...a,land:s.scene,born:s.clock,life:.41});
   }
   if(k==='gather'){sky=1.22;stamp=null}
-  if(k==='parry'||k==='impact'&&a.art!=='cut'){
-   stamp={text:k==='parry'?'听雨':{sky:'乘风',reply:'回锋',end:'一剑开天'}[a.art],born:s.elapsed,life:a.art==='end'?1.5:.86};
+  if(k==='parry'||k==='wound')stamp=null;
+  if(k==='impact'&&a.art!=='cut'){
+   stamp={text:{sky:'乘风',reply:'回锋',end:'一剑开天'}[a.art],born:s.elapsed,life:a.art==='end'?1.38:.726};
   }
+ }
+ // Match the actual incoming framing, including the soles, figures and
+ // scale. The first pose stays still while the brush opens the next land.
+ function turnPage(s,mode,w,h){
+  const {width,height}=canvas;
+  if(!passage||passage.mode!==mode||passage.width!==width||passage.height!==height){
+   const next=document.createElement('canvas');
+   next.width=width;next.height=height;
+   painter(next,art,true).draw(journey(s.scene+1),0,mode);
+   passage={mode,width,height,next};
+  }
+  const u=clamp(1-s.transition/.58,0,1);
+  const dx=h*.204,x=w*1.27+dx-u*u*(3-2*u)*(w*1.54+dx*2);
+  c.save();
+  c.beginPath();c.moveTo(x+dx*.5,0);c.lineTo(x-dx*.5,h);
+  c.lineTo(w*2,h);c.lineTo(w*2,0);c.closePath();c.clip();
+  c.drawImage(passage.next,0,0,w,h);c.restore();
+  c.save();c.translate(x,h*.52);c.rotate(pi*.5+Math.atan(dx/h));
+  const breadth=Math.min(w*.526,h*.434);
+  sprite(c,art,'bristles',0,0,h*1.99,breadth*1.63);
+  sprite(c,art,'inkBand',0,0,h*1.98,breadth*.96);
+  sprite(c,art,'silk',0,-breadth*.13,h*1.73,breadth*.32);
+  sprite(c,art,'goldLine',0,-breadth*.13,h*1.72,breadth*.187);
+  c.restore();
  }
  function draw(s,dt=1/60,mode=0){
   sample(s);
@@ -346,16 +376,23 @@ export function painter(canvas,art,reduced=false){
   c.setTransform(ratio,0,0,ratio,0,0);
   c.fillStyle='#dfdfd5';c.fillRect(0,0,w,h);
   const image=art[lands[scene]+(tall?'-tall':'')]||art[lands[scene]];
-  const horizon=(tall?[.689,.78,.708]:[.828,.832,.812])[scene];
-  const scale=Math.max(w/image.width,base/horizon/image.height,(h-base)/(1-horizon)/image.height)*(1.075+(1-zoom)*.5);
-  const bw=image.width*scale,bh=image.height*scale;
-  const bx=-(bw-w)*(.22+.55*clamp(cam/endX,0,1));
-  c.drawImage(landscape(image,mode),clamp(bx+shift*.29-bank*.49,w-bw,0),base-bh*horizon,bw,bh);
-  const layers={scene,mode,w,h,tall,project,t,cam,base};
+  // The wet stone and snow lips were painted at different levels. Anchor
+  // each sole to the top plane. The vertical face of the ledge can extend
+  // down separately, so a deep phone does not crop the crown of the pine.
+  const horizon=(tall?[.719,.762,.704]:[.81,.783,.867])[scene];
+  const plate=landscape(image,mode,scene),line=plate.height*horizon;
+  const zoomOut=1.032+(1-zoom)*.28;
+  const bh=Math.max(base/horizon,Math.min(w*image.height/image.width,h*1.033))*zoomOut;
+  const bw=Math.max(w*zoomOut,Math.min(bh*image.width/image.height,w*(tall?1.206:1.39)));
+  const bx=-(bw-w)*(.18+.63*clamp(cam/endX,0,1));
+  const offset=clamp(bx+shift*.29-bank*.49,w-bw,0);
+  c.drawImage(plate,0,0,plate.width,line,offset,base-bh*horizon,bw,bh*horizon);
+  c.drawImage(plate,0,line-1,plate.width,plate.height-line+1,offset,base-1,bw,1+Math.max(h-base,bh*(1-horizon)));
+  const layers={scene,mode,w,h,tall,project,t,cam,base,duel:e.hp>0?clamp((498-Math.abs(p.x-e.x))/164,0,1):clamp(s.down*1.66,0,1)};
   scenery(c,art,layers);
   const mist=c.createLinearGradient(0,0,0,base);
   const fog=mode===2?'#b0edf1':'#fffdf3';
-  mist.addColorStop(0,fog+'00');mist.addColorStop(.72,fog+(mode===1?'85':mode===2?'13':'55'));mist.addColorStop(1,fog+'00');
+  mist.addColorStop(0,fog+'00');mist.addColorStop(.72,fog+(mode===1?'85':mode===2?'13':'1e'));mist.addColorStop(1,fog+'00');
   c.fillStyle=mist;c.fillRect(0,0,w,base);
   if(mode===2){
    halo(c,w*.5,base-104,Math.max(242,w*.4),'#b6eef34a','#adcce500');
@@ -374,6 +411,7 @@ export function painter(canvas,art,reduced=false){
    c.fillStyle='rgba(8,15,19,'+.8*eclipse+')';c.fillRect(0,0,w,h);
    halo(c,w*.5,base-88,280,'#f8f4dbaf','#f8f4db00');
   }
+  screen.behind(c,s,layers);
   const epicentre=origin&&{x:w*.5+origin.x-cam,y:base-origin.z};
   air(c,art,w,h,windTime,cam*.49,scene,false,burstTime*2,mode,epicentre);
   ground(c,art,w,h,base,cam,t,scene,mode);
@@ -389,18 +427,21 @@ export function painter(canvas,art,reduced=false){
    sprite(c,art,'foot',a.x,1,167*force,20*force);
    if(scene===0){
     c.save();c.globalAlpha*=.32*force;c.scale(1,-.68);
-    figure(c,a,hero,t,role,false,art,true,mode,hero?pose:other);c.restore();
+    figure(c,a,hero,t,role,false,art,true,mode,hero?pose:other);
+    if(hero)tassel.draw(c,art);
+    c.restore();
     sprite(c,art,'ripple',a.x,1,164+Math.sin(t*4.8)*12,21);
    }
    c.restore();
   }
   shadow(p,true);
   if(drawEnemy){c.save();c.globalAlpha=opacity;shadow(e,false);c.restore()}
-  if(s.index===1&&Math.abs(2340-cam)<w*.64+85){
+  if(s.index===1&&Math.abs(2440-cam)<w*.64+85){
    // The traveller sheltered by the second opponent walks free on victory.
-   c.save();const passer=project(2340+(e.hp?0:166*(1-s.down)),0,240);
+   c.save();const passer=project(2440+(e.hp?0:166*(1-s.down)),0,240);
    c.translate(passer.x-w*.5+cam,scene===0?-10:-13);
-   c.globalAlpha=(e.hp?1:opacity)*.84;
+   const gap=Math.min(Math.abs(passer.x-w*.5+cam-p.x),Math.abs(passer.x-w*.5+cam-e.x));
+   c.globalAlpha=(e.hp?1:opacity)*.81*clamp((gap-64)/59,0,1)*(screen.focused()?.17:1);
    sprite(c,art,'foot',0,0,73,8);
    if(!scene){
     c.save();c.globalAlpha*=.22;c.scale(1,-.65);
@@ -445,12 +486,14 @@ export function painter(canvas,art,reduced=false){
    c.save();c.globalAlpha=opacity;
    figure(c,e,false,t,role,false,art,false,mode,other);
    if(glint(e)){
+    glimmer(c,art,other,glint(e)*.83);
     const [x,z]=other.tip;
     sparks(c,art,x,-z,glint(e)*.73);
    }
    c.restore();
   }
   figure(c,p,true,t,role,false,art,false,mode,pose);
+  tassel.draw(c,art);
   if(pose.bind){
    glimmer(c,art,pose,.67);
    if(other.bind)glimmer(c,art,other,.67);
@@ -468,6 +511,7 @@ export function painter(canvas,art,reduced=false){
   drops=drops.filter(a=>t-a.born<a.life);
   for(const a of drops)burst(c,art,a,t-a.born,mode);
   c.restore();
+  screen.fore(c,s,layers);
   air(c,art,w,h,windTime,cam*1.31,scene,true,burstTime*2,mode,epicentre);
   foreground(c,art,layers);
   const vignette=c.createRadialGradient(w*.5,h*.46,h*.26,w*.5,h*.55,Math.hypot(h,w)*.61);
@@ -475,28 +519,33 @@ export function painter(canvas,art,reduced=false){
   c.fillStyle=vignette;c.fillRect(0,0,w,h);
   if(stamp&&s.elapsed-stamp.born<stamp.life){
    const a=(s.elapsed-stamp.born)/stamp.life;
-   const end=stamp.text.length>2,sz=end?(tall?43:Math.min(h*.108,46)):(tall?46:54);
+   const end=stamp.text.length>2,sz=end?Math.min(h*.112,tall?47:51):Math.min(h*.1,tall?40:42);
    c.save();c.globalAlpha=clamp((1-a)*2.8,0,1);
-   c.translate(w*(tall?.823:end?.903:.884),h*(tall?.226:end?.207:.255));
-   c.scale(1+.14*(1-a)**8,1+.14*(1-a)**8);
-   c.rotate(-.065);
+   c.translate(w*(tall?.825:end?.898:.9),h*(tall?.214:end?.209:.225));
+   const swell=reduced?1:1+.095*(1-a)**6;
+   c.scale(swell,swell);c.rotate(-.047);
+   c.save();c.rotate(pi*.5);
+   const count=stamp.text.length,space=sz*(count-1)*.5;
+   c.globalAlpha*=.93;
+   sprite(c,art,'inkBand',space-sz*.265,0,sz*(count+2.35),sz*2.48);
+   sprite(c,art,'silk',space+sz*.47,-sz*.633,sz*(count+1.78),sz*.55);
+   c.restore();
    c.font=sz+'px Swords, STKaiti, KaiTi, serif';c.textAlign='center';
    for(const [i,ch] of [...stamp.text].entries()){
     if(a*16<i)break;
     const posX=(end?[0,.037,-.04,.02][i]:0)*sz;
     const posY=i*sz*.978;
-    c.fillStyle=mode===2||end&&eclipse>.2?rice:ink;
-    c.shadowColor=mode===2||end&&eclipse>.2?ink:rice;c.shadowBlur=9*ratio;
-    c.lineWidth=2.1;c.strokeStyle=mode===2||end&&eclipse>.2?'#10151970':'#fffdf394';
-    c.strokeText(ch,posX,posY);c.fillText(ch,posX,posY);
+    c.fillStyle=i===0&&end?'#f4d397':rice;
+    c.fillText(ch,posX,posY);
    }
    c.restore();
   }
   c.save();c.resetTransform();c.fillStyle=paper;c.fillRect(0,0,W,H);c.restore();
-  const reveal=scene?.34:.129;
-  if(!reduced&&(s.transition||s.clock<reveal)){
-   c.fillStyle='rgba(245,243,230,'+clamp(s.transition?1-s.transition/.58:1-s.clock/reveal,0,1)+')';c.fillRect(0,0,w,h);
+  if(!reduced&&s.transition&&s.transition<.58)turnPage(s,mode,w,h);
+  if(!reduced&&!scene&&s.clock<.105){
+   c.fillStyle='rgba(245,243,230,'+(1-s.clock/.105)+')';c.fillRect(0,0,w,h);
   }
  }
- return {event,reset,draw,sample};
+ function trace(line){inkTrace(c,art,line)}
+ return {event,reset,draw,sample,trace,focused:screen.focused};
 }

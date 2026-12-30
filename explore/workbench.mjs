@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mouse,lampBase,lampElbow,lampShade,baseRadius,shadeRadius,positionKeyboard,xz} from './desk-layout.mjs?v=20261228-desk1';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {batch} from './studio-fittings.mjs?v=20261227-studio2';
+import {batch} from './studio-fittings.mjs?v=20261230-silk1';
 
 // Millimetre sections of a one-piece palm shell. Reduce the top height
 // towards the buttons, keeping a flat contact plane on the desk.

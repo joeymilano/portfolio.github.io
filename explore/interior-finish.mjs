@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {collections} from './collections-data.mjs?v=turntable1';
-import {addFittings} from './studio-fittings.mjs?v=20261227-studio2';
+import {addFittings} from './studio-fittings.mjs?v=20261230-silk1';
 
 // One small, mipmapped tile for the room. R contains broad mottling, G individual
 // fibres, B fine dust. Different cuts of the same stock share this single sampler.

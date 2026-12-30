@@ -1,5 +1,5 @@
-import {clamp} from './duel.mjs?v=20261230-qinggong2';
-import {sprite} from './atlas.mjs?v=20261230-qinggong2';
+import {clamp} from './duel.mjs?v=20261230-silk1';
+import {sprite} from './atlas.mjs?v=20261230-silk1';
 // Rectilinear perspective. The duel travels on the z=0 plane. A positive z
 // puts a point across the river, negatives bring it in front of both swords.
 export function lens(w,h,floor,x,bank=0){
@@ -17,7 +17,10 @@ export function scenery(c,art,view){
  function place(key,x,y,width,alpha,anchor=.95,flip=false){
   if(x< -width*.5||x>w+width*.5)return;
   c.save();c.translate(x,y);if(flip)c.scale(-1,1);
-  c.globalAlpha=alpha*(paper?.43:1);
+  const travel=['wings','swallows'].includes(key)?1:
+   1-view.duel*clamp((.53-Math.abs(x/w-.5))/.19,0,1);
+  if(travel<.015){c.restore();return}
+  c.globalAlpha=alpha*travel*(paper?.43:1);
   sprite(c,art,key,0,0,width,undefined,.5,anchor,mode);
   c.restore();
  }
@@ -32,8 +35,8 @@ export function scenery(c,art,view){
   // Hull and reflections share the same painted waterline. Keep it in
   // the open channel, even while crossing the river at full speed.
   const drift=Math.sin(t*.34)*22;
-  const boat=project(385+drift,0,653);
-  place('ferry',boat.x,base-15+Math.sin(t*2.3)*.67,103,.65,.638);
+  const boat=project(94+drift,0,653);
+  place('ferry',boat.x,base-h*.046+Math.sin(t*2.3)*.67,83,.47,.638);
   place('ferry',project(1640+drift,0,180).x,base-8,269,.86,.638,true);
   place('ferry',project(3548+drift,0,235).x,base-11,221,.83,.638);
   // The river painting has its own left bridge. Reveal the more distant
@@ -44,7 +47,7 @@ export function scenery(c,art,view){
  }else if(scene===1){
   for(const x of [936,2914,4510]){
    const pos=project(x,0,625);
-   place('pavilion',pos.x,base-9,303,.81,.947,x===2914);
+   place('pavilion',pos.x,base-13,267,.71,.947,x===2914);
   }
   for(const x of [1425,3372]){
    const pos=project(x,0,192);
@@ -74,12 +77,12 @@ export function foreground(c,art,view){
  const {scene,mode,tall,w,h,t,cam}=view;
  const sway=Math.sin(t*.76)*.012;
  const scroll=Math.sin(cam/207);
- const near=mode===1?.44:mode===2?.91:1;
+ const near=(mode===1?.44:mode===2?.91:1)*(scene===2?.49:scene===1?.72:.82);
  const head=Math.min(tall?w*.52:w*.34,h*.447);
  c.save();
  c.translate(w+head*(.23+.1*scroll),-head*.135);
  c.scale(-1,1);c.rotate(sway-.095);
- c.globalAlpha=.92*near;
+ c.globalAlpha=(scene===2?.045:.91)*near;
  sprite(c,art,['willow','bough','pine'][scene],0,0,head,undefined,0,0,mode);
  c.restore();
  for(let i=0;i<2;i++){
@@ -118,7 +121,7 @@ function inkLevels(){
  typeRow=new Uint32Array(g.getImageData(0,0,strip.width,16).data.buffer);
  return typeRow;
 }
-export function landscape(image,mode){
+export function landscape(image,mode,scene=0){
  if(mode===0)return image;
  let bank=plates.get(image);
  if(!bank){bank=[];plates.set(image,bank)}
@@ -132,8 +135,11 @@ export function landscape(image,mode){
   g.drawImage(image,0,0);
   const data=g.getImageData(0,0,image.width,image.height),p=data.data;
   for(let i=0;i<p.length;i+=4){
-   const k=(p[i+1]/255)**2;
-   p[i]=3+76*k*k;p[i+1]=10+89*k;p[i+2]=19+91*k;
+   const r=p[i],g=p[i+1],b=p[i+2],k=(g/255)**2;
+   // Keep lit windows, reflected lanterns and the cloth on the summit
+   // warm. The gold ground in the grove takes a cooler indigo glaze.
+   const red=scene===1?0:clamp((r-g-15)/37,0,1)*clamp((r-b-14)/32,0,1);
+   p[i]=3+69*k*k+red*r*1.13;p[i+1]=9+85*k+red*g*.61;p[i+2]=18+98*k+red*b*.25;
   }
   g.putImageData(data,0,0);
   bank[mode]=g.canvas;

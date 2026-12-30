@@ -13,8 +13,24 @@ export const flourishTime=.635;
 export const wheelTime=.121;
 export const followTime=.106;
 const pressWindow=.137;
+// Resolve in screen space. The world camera is free to move between touch
+// down and release. Direction selects a technique, not a hit or a target.
+export function brushCut(dx,dy){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<1)return null;
+ const angle=Math.atan2(dy,Math.abs(dx));
+ return {form:Math.abs(angle)<.52?'pierce':dy<0?'rise':'fall',
+  slope:clamp(angle,-1.26,1.26),dir:Math.abs(dx)>Math.abs(dy)*.28?Math.sign(dx):0};
+}
 export const dashDuration=28*STEP;
 export const turnDuration=.175;
+// Active blade drawings for the three freehand cuts are held between
+// .28 and .36. The point works across the width of the torso. A missed
+// stroke must not score when the foe walks into the recovering wrist.
+const forms={
+ rise:{prepare:.114,recover:.282,span:119,room:152,side:1,damage:13,level:121},
+ pierce:{prepare:.091,recover:.248,span:178,room:173,side:2,damage:15,level:120},
+ fall:{prepare:.168,recover:.335,span:96,room:149,side:0,damage:18,level:96}
+};
 const swingTime={cut:[.366,.353,.408],reply:.439,sky:.46,end:.84};
 const smooth=u=>u*u*(3-2*u);
 // The push takes less time than the glide. Integrate displacement rather
@@ -70,7 +86,7 @@ function opponent(scene,index){
 }
 export function journey(scene=0){
  return {scene,index:0,p:Object.assign(actor(232,100,1),{guard:false,guardAge:1,charge:0,
-  cd:0,settle:0,air:1,combo:0,chain:0,riposte:0,guardCD:0,buffer:0,
+  cd:0,settle:0,air:1,combo:0,chain:0,riposte:0,guardCD:0,buffer:0,ink:null,
   pivot:0,passing:false,retreat:false,dashDir:1,dashSpan:0,
   speed:0,runTime:0,coast:0,queueJump:0,launch:0,flight:0,alight:0,after:0,vault:0,ready:0,wheel:0,heelTurn:false}),
   e:opponent(scene,0),clock:0,elapsed:0,down:0,cleared:false,phase:'play',transition:0,
@@ -133,13 +149,18 @@ function beginCut(s){
  const guarded=p.guard||p.lower>0;
  p.buffer=0;p.guard=false;p.pivot=0;p.slip=0;
  const dx=e.x-p.x,dist=Math.abs(dx);
- const approach=p.dir;
+ const approach=p.dir,ink=p.ink;
+ p.ink=null;
  if(e.hp&&dist<490)p.dir=sign(dx);
+ else if(ink?.dir)p.dir=ink.dir;
  const aerial=p.z>0;
  const ultimate=s.scene===2&&p.charge>=100&&e.hp&&dist<490;
  const counter=p.riposte>0;
  const art=ultimate?'end':counter?'reply':aerial&&s.scene>0?'sky':'cut';
  const plunge=aerial&&!ultimate;
+ // In flight the downward line already belongs to the dive. The drawn
+ // angle still drives the cut through the painted ground on contact.
+ const stroke=ink&&!plunge&&!ultimate?ink.form:null;
  // When the leap will carry us past the shoulder, complete the crossing
  // and cut back. The hero travels on the old line while the torso turns.
  if(plunge&&e.hp&&dist<52&&p.speed*approach>120)p.dir=-approach;
@@ -154,15 +175,17 @@ function beginCut(s){
   carry>87||p.run===1?'run':'rest';
  const rush=entry==='run'||entry==='land';
  p.combo=art==='cut'&&p.chain>0&&!plunge&&!rush?(p.combo+1)%3:0;
+ const form=forms[stroke];
+ if(form)p.combo=form.side;
  p.chain=.685;
  const runningCut=rush&&art==='cut';
- const turnBack=runningCut&&(approach!==p.dir||turning&&turnStart<.72);
- const prepare=plunge?(reverse?.149:.115)+clamp(p.z/280,0,1)*.104:turnBack?.157:runningCut?.098:0;
- const duration=plunge?prepare+.281:runningCut?prepare+.258:art==='cut'?swingTime.cut[p.combo]:swingTime[art];
- const span=art==='end'?530:plunge?206:art==='reply'?157:runningCut?115:[67,61,96][p.combo];
- const room=art==='end'?185:plunge?164:art==='reply'?152:runningCut?165:[142,145,166][p.combo];
+ const turnBack=(runningCut||!!stroke)&&(approach!==p.dir||turning&&turnStart<.72);
+ const prepare=form?form.prepare+(turnBack?.056:0):plunge?(reverse?.149:.115)+clamp(p.z/280,0,1)*.104:turnBack?.157:runningCut?.098:0;
+ const duration=form?prepare+form.recover:plunge?prepare+.281:runningCut?prepare+.258:art==='cut'?swingTime.cut[p.combo]:swingTime[art];
+ const span=form?form.span:art==='end'?530:plunge?206:art==='reply'?157:runningCut?115:[67,61,96][p.combo];
+ const room=form?form.room:art==='end'?185:plunge?164:art==='reply'?152:runningCut?165:[142,145,166][p.combo];
  p.swing={type:art,t:0,duration,prepare,landed:false,dir:p.dir,side:p.combo,entry,
-  plunge,reverse,turnBack,turnStart,carry,room,span,tracking:!!e.hp&&dist<490,
+  stroke,slope:ink?.slope,plunge,reverse,turnBack,turnStart,carry,room,span,tracking:!!e.hp&&dist<490,
   travel:e.hp&&dist<490?clamp(dist-room,-123,span):span,advance:0,z0:p.z,v0:p.vz};
  p.speed=0;p.alight=0;p.settle=0;p.after=0;p.coast=0;p.wheel=0;
  if(art==='end'){
@@ -173,7 +196,7 @@ function beginCut(s){
   if(art==='reply')p.riposte=0;
   p.inv=Math.max(p.inv,art==='cut'?.093:prepare+.113);
  }else if(art==='reply'){p.riposte=0;p.inv=.33}
- signal(s,'swish',p.x,p.z,p.dir,{art,entry,prepare,plunge,side:p.combo});
+ signal(s,'swish',p.x,p.z,p.dir,{art,entry,prepare,plunge,side:p.combo,stroke,slope:ink?.slope});
 }
 // Start on the tangent of the current jump and disappear down the
 // diagonal. The sole reaches the ground a fraction after the blade.
@@ -213,8 +236,9 @@ function strike(s,k){
   }
  }
  const dist=Math.abs(e.x-p.x);
- if(a.landed||k<.28||k>.7||!e.hp||e.inv>0)return;
- const range=special?530:sky?263:reply?272:222;
+ const form=forms[a.stroke];
+ if(a.landed||k<.28||k>(form?.36:.7)||!e.hp||e.inv>0)return;
+ const range=form?209:special?530:sky?263:reply?272:222;
  if(dist>range||(e.x-p.x)*p.dir< -28||Math.abs(p.z-e.z)>(sky||special?360:134))return;
  a.landed=true;
  // Chiefs deflect pressure after two consecutive cuts, then return a quick thrust.
@@ -224,8 +248,9 @@ function strike(s,k){
   cross(s,'clash',p);signal(s,'tell',e.x,135,e.dir);
   s.stop=.063;return;
  }
- const guarded=!special&&!sky&&!reply&&!(a.reverse&&p.dir===e.dir)&&e.phase!=='recover'&&e.crack<=0&&
-    (e.phase==='wind'||(e.chief&&e.phase==='approach'))&&p.combo!==2;
+ const breakGuard=a.stroke==='fall'&&e.phase==='wind'&&!e.crack;
+ const guarded=!breakGuard&&!special&&!sky&&!reply&&!(a.reverse&&p.dir===e.dir)&&e.phase!=='recover'&&e.crack<=0&&
+    (e.phase==='wind'||(e.chief&&e.phase==='approach'))&&(p.combo!==2||a.stroke==='pierce');
  if(guarded){
   e.posture+=1;
   if(e.posture<3){
@@ -234,27 +259,37 @@ function strike(s,k){
   }
  }
  e.posture=e.chief&& !sky&&!reply&&!special&&e.phase==='recover'?1:0;
- const dmg=special?82:reply?36:sky?26:p.combo===2?19:12;
+ const dmg=special?82:reply?36:sky?26:breakGuard?24:form?form.damage:p.combo===2?19:12;
  s.hits++;e.hp=Math.max(0,e.hp-dmg);
  if(!special)p.charge=Math.min(100,p.charge+(reply?25:sky?24:14));
  if(e.chief&&s.scene===2&&e.hp>0&&e.hp<=49&&!special)p.charge=100;
  e.inv=.17;e.stun=e.chief&&e.phase==='slash'&&!reply&&!sky&&!special?0:special?.57:reply?.32:.14;
  e.vx=p.dir*(special?640:reply?382:sky?332:[144,171,308][a.side]);
+ const lift=a.stroke==='rise'&&e.stun>0;
+ if(lift)e.stun=Math.max(e.stun,.39);
+ if(breakGuard){e.posture=0;e.stun=.27}
  const behind=p.dir===e.dir;
- const reaction=behind||sky||a.side===2?'body':a.side===1||special?'lift':'high';
+ const reaction=lift?'lift':behind||sky||a.side===2?'body':a.side===1||special?'lift':'high';
  if(e.stun||!e.hp){
   e.reaction={kind:reaction,born:s.clock,duration:reply||special?.305:sky?.216:.188};
-  if(reaction==='lift')e.vz=special?195:138;
+  if(reaction==='lift')e.vz=lift?(reply?583:491):special?195:138;
  }
- if((e.phase!=='wind'||reply||sky||special||guarded)&&!(e.chief&&e.phase==='slash'&&!e.hit&&!special&&!sky&&!reply)){
+ if((e.phase!=='wind'||reply||sky||special||guarded||breakGuard)&&!(e.chief&&e.phase==='slash'&&!e.hit&&!special&&!sky&&!reply)){
   nextState(e,'recover',special?.87:.46);
-  if(sky||reply)e.crack=.6;
+  if(sky||reply||breakGuard)e.crack=.6;
  }
  // A quarter beat of edge contact precedes the follow-through. Aim at
  // the same point as the ink strike, even when descending from a jump.
- a.target={x:e.x,z:e.z+(a.plunge?86:special?108:reply?96:[118,107,94][a.side]),at:k};
- signal(s,'impact',a.target.x,a.target.z,p.dir,{art:a.type,side:a.side,entry:a.entry,plunge:a.plunge,final:!e.hp});
+ if(form){
+  const line=clamp(dist,117,184);
+  const pitch=a.stroke==='pierce'?clamp(Math.tan(a.slope)*(line-94),-24,24):0;
+  const level=clamp(form.level-pitch,e.z+59,e.z+149);
+  a.target={x:p.x+line*p.dir,z:level,at:k};
+ }else a.target={x:e.x,z:e.z+(a.plunge?86:special?108:reply?96:[118,107,94][a.side]),at:k};
+ signal(s,'impact',a.target.x,a.target.z,p.dir,{art:a.type,side:a.side,entry:a.entry,plunge:a.plunge,stroke:a.stroke,slope:a.slope,breakGuard,final:!e.hp});
  s.stop=special?.139:reply?.079:sky||a.plunge?.061:[.036,.041,.055][a.side];
+ if(a.stroke==='pierce'&&reply)a.follow=true;
+ if(breakGuard){s.stop=.078;stretch(s,.167,.48)}
  if(special||reply||sky||a.plunge)stretch(s,special?.46:reply?.204:.154,special?.266:.46);
  if(e.hp===0){
   p.ready=1;s.down=.88;stretch(s,special?.56:.364,special?.22:.32);s.stop=special?.15:.093;s.cleared=s.index===2;
@@ -363,7 +398,8 @@ function moveHero(s,input,dt){
  decay(p,['inv','stun','slip','cd','settle','chain','riposte','guardCD','buffer','lower','pivot',
   'queueJump','launch','alight','after','coast','vault','wheel'],dt);
  const dir=Number(!!input.right)-Number(!!input.left);
- if(input.attack)p.buffer=p.dash||input.dash?dashDuration+.097:.19;
+ if(!p.buffer)p.ink=null;
+ if(input.attack&&!p.ink)p.buffer=p.dash||input.dash?dashDuration+.097:.19;
  if(input.jump&&(!p.z||p.air||p.vz<0&&p.z<47))p.queueJump=pressWindow;
  if(input.guard&&p.swing?.type==='cut'&&!p.swing.plunge&&p.swing.t>.18){p.swing=null;p.buffer=0}
  if(!p.stun){
@@ -411,7 +447,13 @@ function moveHero(s,input,dt){
    signal(s,'drop');a.released=true;
   }
   strike(s,bladeTime(a));
-  if(a.t>=a.duration){
+  // A level riposte carries the swordsman through the opening. Never
+  // grant the crossing on a whiff or on contact with a guarded blade.
+  if(a.follow&&bladeTime(a)>=.414&&!p.stun){
+   dash(s,p.dir);
+   p.passing=true;
+   p.dashSpan=clamp((e.x-p.x)*p.dir+97,206,336);
+  }else if(a.t>=a.duration){
    p.swing=null;
    if(a.runningOut){
     p.runTime=.09;
@@ -515,9 +557,13 @@ function enemy(s,dt){
 export function tick(s,input={},dt=STEP){
  if(s.phase!=='play')return;
  s.elapsed+=dt;
+ if(input.stroke){
+  s.p.ink=input.stroke;
+  s.p.buffer=s.p.dash?dashDuration+.126:input.guard&&glint(s.e)>.001?.369:.268;
+ }
  if(s.stop>0){
   s.stop=Math.max(0,s.stop-dt);
-  if(input.attack)s.p.buffer=.17;
+  if(input.attack&&!s.p.ink)s.p.buffer=.17;
   if(input.jump)s.p.queueJump=pressWindow;
   return;
  }
