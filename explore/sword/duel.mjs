@@ -11,6 +11,7 @@ export const riseTime=.079;
 export const sailSpeed=363;
 export const flourishTime=.635;
 export const wheelTime=.121;
+export const followTime=.106;
 const pressWindow=.137;
 export const dashDuration=28*STEP;
 export const turnDuration=.175;
@@ -64,13 +65,14 @@ function opponent(scene,index){
  const chief=index===2,rank=scene+index;
  const a=actor(gates[index],(chief?84:38)+rank*12,-1);
  return Object.assign(a,{phase:'wait',time:0,duration:1,turn:0,move:0,chief,
-  reach:scene===1?277:223,posture:0,hit:false,crack:0});
+  reach:scene===1?277:223,posture:0,hit:false,crack:0,
+  gaze:0,duck:0,swivel:0,clearance:0});
 }
 export function journey(scene=0){
  return {scene,index:0,p:Object.assign(actor(232,100,1),{guard:false,guardAge:1,charge:0,
   cd:0,settle:0,air:1,combo:0,chain:0,riposte:0,guardCD:0,buffer:0,
   pivot:0,passing:false,retreat:false,dashDir:1,dashSpan:0,
-  speed:0,runTime:0,coast:0,queueJump:0,launch:0,flight:0,alight:0,after:0,vault:0,ready:0,wheel:0}),
+  speed:0,runTime:0,coast:0,queueJump:0,launch:0,flight:0,alight:0,after:0,vault:0,ready:0,wheel:0,heelTurn:false}),
   e:opponent(scene,0),clock:0,elapsed:0,down:0,cleared:false,phase:'play',transition:0,
   hits:0,blocks:0,dodges:0,saves:0,wounds:0,deaths:0,learned:0,events:[],stop:0,slow:0,dilation:0,rate:1,finish:0};
 }
@@ -141,7 +143,11 @@ function beginCut(s){
  // When the leap will carry us past the shoulder, complete the crossing
  // and cut back. The hero travels on the old line while the torso turns.
  if(plunge&&e.hp&&dist<52&&p.speed*approach>120)p.dir=-approach;
- const reverse=plunge&&p.dir!==approach;
+ // A cut can take over a rotation already in progress. If the player
+ // turns back again, unwind from the same pose instead of flipping across it.
+ const turning=p.wheel>0;
+ const turnStart=turning?(p.dir===approach?1-p.wheel/wheelTime:p.wheel/wheelTime):0;
+ const reverse=plunge&&(p.dir!==approach||turning&&turnStart<.72);
  const carry=Math.max(0,p.speed*p.dir);
  const landing=p.alight>0;
  const entry=pivot?'pivot':plunge?'air':last?'link':guarded?'guard':landing?'land':
@@ -150,13 +156,13 @@ function beginCut(s){
  p.combo=art==='cut'&&p.chain>0&&!plunge&&!rush?(p.combo+1)%3:0;
  p.chain=.685;
  const runningCut=rush&&art==='cut';
- const turnBack=runningCut&&approach!==p.dir;
+ const turnBack=runningCut&&(approach!==p.dir||turning&&turnStart<.72);
  const prepare=plunge?(reverse?.149:.115)+clamp(p.z/280,0,1)*.104:turnBack?.157:runningCut?.098:0;
  const duration=plunge?prepare+.281:runningCut?prepare+.258:art==='cut'?swingTime.cut[p.combo]:swingTime[art];
  const span=art==='end'?530:plunge?206:art==='reply'?157:runningCut?115:[67,61,96][p.combo];
  const room=art==='end'?185:plunge?164:art==='reply'?152:runningCut?165:[142,145,166][p.combo];
  p.swing={type:art,t:0,duration,prepare,landed:false,dir:p.dir,side:p.combo,entry,
-  plunge,reverse,turnBack,carry,room,span,tracking:!!e.hp&&dist<490,
+  plunge,reverse,turnBack,turnStart,carry,room,span,tracking:!!e.hp&&dist<490,
   travel:e.hp&&dist<490?clamp(dist-room,-123,span):span,advance:0,z0:p.z,v0:p.vz};
  p.speed=0;p.alight=0;p.settle=0;p.after=0;p.coast=0;p.wheel=0;
  if(art==='end'){
@@ -329,7 +335,8 @@ function launch(s){
  const {p}=s,again=p.z>0;
  if(again)p.air--;
  p.vz=again?s.scene===1?620:524:798;
- p.flight=p.queueJump=p.pivot=p.alight=p.after=p.settle=p.coast=p.vault=p.wheel=0;
+ p.flight=p.queueJump=p.pivot=p.alight=p.after=p.settle=p.coast=p.vault=0;
+ if(p.wheel)p.heelTurn=!again;
  p.launch=riseTime;
  p.inv=Math.max(p.inv,.1);
  const heel=again?34:Math.abs(p.speed)>175?46:15;
@@ -369,7 +376,12 @@ function moveHero(s,input,dt){
    // Finish the shoulder turn even if forward is still held on a touch pad.
    // A fresh input in the opposite direction can take over immediately.
    if(dir&&!p.buffer&&!input.guard&&!(p.pivot>turnDuration*.36&&dir===p.dashDir)){
-    if(p.dir!==dir&&!p.pivot&&!p.launch&&!p.alight)p.wheel=wheelTime;
+    if(p.dir!==dir&&!p.pivot){
+     // A turn that will finish on the floor starts on the leading boot.
+     // Carry it through contact, including a reversal on the landing tick.
+     if(!p.wheel)p.heelTurn=!!(p.alight||p.launch&&p.air||p.vz<0&&p.z<(110-p.vz)*wheelTime);
+     p.wheel=wheelTime-p.wheel;
+    }
     p.dir=dir;p.pivot=0;
    }
    if(p.queueJump&&(!p.z||p.air))launch(s);
@@ -410,7 +422,8 @@ function moveHero(s,input,dt){
  }
  const plunge=!!p.swing?.plunge;
  if(body(p,dt,8)){
-  p.air=1;p.launch=0;p.flight=0;p.wheel=0;
+  p.air=1;p.launch=0;p.flight=0;
+  if(p.wheel)p.heelTurn=true;
   p.alight=p.swing||p.dash?0:touchTime;
   if(p.alight&&p.speed)p.step=Math.floor(p.step)+.108;
   signal(s,'land',p.x+p.dir*(plunge?57:40),0,p.dir,{speed:p.speed,plunge});
@@ -434,12 +447,29 @@ function moveHero(s,input,dt){
   if(still){p.after=flourishTime;signal(s,'flourish')}
  }
 }
+// Read the flying swordsman's height without changing the attack clock,
+// reach, or committed facing. The eyes move first, then the knees give.
+function watchFlight(e,p,oldDir,dt){
+ const gap=Math.abs(p.x-e.x),high=p.z-e.z;
+ const near=smooth(clamp((362-gap)/101,0,1));
+ const arc=Math.atan2(Math.max(0,high-14),Math.max(18,gap));
+ const gaze=near*smooth(clamp((high-14)/66,0,1))*Math.min(1,.183+arc*.664);
+ const duck=smooth(clamp((174-gap)/112,0,1))*smooth(clamp((high-68)/69,0,1));
+ e.gaze+=(gaze-e.gaze)*(1-Math.exp(-dt*(gaze>e.gaze?27:18)));
+ e.duck+=(duck-e.duck)*(1-Math.exp(-dt*22));
+ e.clearance=high;
+ e.swivel=Math.max(0,e.swivel-dt);
+ if(oldDir!==e.dir&&high>99&&e.gaze>.35)e.swivel=followTime;
+ // Straighten to pivot on the planted heel. Sink again only after turning.
+ if(e.swivel)e.duck=Math.min(e.duck,.24);
+}
 function enemy(s,dt){
  const {p,e,scene}=s,dx=p.x-e.x,d=Math.abs(dx);
  decay(e,['inv','stun','crack'],dt);
  if(body(e,dt,8))signal(s,'land',e.x,0,e.dir,{soft:true});
  e.run=0;
- if(e.stun)return;
+ if(e.stun){e.gaze=e.duck=e.swivel=0;return}
+ const oldDir=e.dir;
  e.time-=dt;
  if(e.phase==='wait'){
   if(d<455)nextState(e,'approach',.32);
@@ -470,6 +500,7 @@ function enemy(s,dt){
   if(e.turn%3===0&&d<190)e.vx=-e.dir*460;
   nextState(e,'approach',.19);
  }
+ watchFlight(e,p,oldDir,dt);
  e.x=clamp(e.x,25,gates[s.index]+360);
  if(d<88&&p.z<55&&!p.dash&&p.inv<=0){
   // Ease out of a shared footprint over several ticks. Snapping each

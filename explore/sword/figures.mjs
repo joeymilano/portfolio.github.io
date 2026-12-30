@@ -1,6 +1,6 @@
 // Both fighters are registered to the same ground, with an independent sword pivot.
-import {sprite} from './atlas.mjs?v=20261230-qinggong1';
-import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-qinggong1';
+import {sprite} from './atlas.mjs?v=20261230-qinggong2';
+import {stance,plate,registerMotion,masterPose} from './motion.mjs?v=20261230-qinggong2';
 const tau=Math.PI*2;
 // Width, saturation and pitch are in world units so the glyphs grow as the
 // camera approaches. One raster atlas keeps cloth, particles and wakes cheap.
@@ -165,6 +165,32 @@ const eyes=[
  [565,781],
  [850,786],
  [1199,784],
+ // watch
+ [208,32],
+ [562,37],
+ [925,43],
+ [1275,65],
+ [200,400],
+ [555,432],
+ [936,472],
+ [1316,442],
+ [195,764],
+ [530,764],
+ [882,760],
+ [1239,760],
+ // peak-watch
+ [211,36],
+ [555,44],
+ [923,49],
+ [1290,72],
+ [220,404],
+ [571,426],
+ [961,478],
+ [1344,452],
+ [216,771],
+ [527,774],
+ [872,767],
+ [1311,785],
 ];
 // Type is a second rendering of the actual pose. Sample coverage and tone
 // once per cell, preserving the contour, negative space and the white coat.
@@ -220,7 +246,7 @@ function print(image,n,f,hero,mode,cloth=0){
  // The outstretched fist and a trailing heel share a gutter on this plate.
  if(n===41)g.clearRect(687-f.x,619-f.y,36,110);
  if(n===42)g.clearRect(0,0,19,601-f.y);
- const grade=Math.floor(n/12);
+ const grade=n>=192?2:Math.floor(n/12);
  const lift=hero?[0,10,17,16,25,17,19,18,0,19,18,17,24,17,20,21][grade]:[0,-3,4,-1,-3,0,0,0,3][grade];
  const slope=hero?[1,1.03,1.10,1.075,1.045,1.108,1.09,1.085,1,1.11,1.104,1.102,1.12,1.105,1.106,1.108][grade]:[1,1.055,1.04,1.014,1,1,1,1,1.034][grade];
  const pixels=g.getImageData(0,0,f.width,f.h),d=pixels.data;
@@ -249,15 +275,20 @@ function print(image,n,f,hero,mode,cloth=0){
  poses.set(id,{mode,canvas:result});return result;
 }
 export function rig(a,hero,t,role){
- const pole=!hero&&role===1,reach=pole?202:124;
+ const pole=!hero&&role===1;
  const master=!hero&&role===2&&a.chief;
  const pose=stance(a,hero,t,pole),{lift=0,bind,dir=a.dir}=pose;
+ const reach=(pole?202:124)*(pose.projection??1);
  const n=master?masterPose(pose.n):pose.n;
  const f=registration(n,hero,master),[x,y]=f.grip;
  const h=[x,y+f.pad-lift];
  const point=pose.blade?.target||pose.blade?.deflected;
  const aim=q=>Math.atan2(a.z-q.z-h[1],(q.x-a.x)*dir-h[0]);
  let angle=bind?aim(bind):pose.angle;
+ if(pose.guardHeight!=null){
+  const theta=Math.asin(Math.max(-.58,Math.min(.41,(-h[1]-pose.guardHeight)/reach)));
+  angle+=(Math.max(pose.watchAngle,theta)-angle)*pose.guardWeight;
+ }
  if(point&&(point.x-a.x)*dir>h[0]+8){
   const hold=Math.min(1,Math.max(0,1-(pose.k-point.at)/.11));
   angle+=(aim(point)-angle)*hold*hold;
@@ -280,7 +311,7 @@ export function figure(c,a,hero,t,role,ghost,art,reflection=false,mode=0,pose=ri
  c.save();c.translate(a.x,-a.z+f.pad-lift);c.scale(dir,1);
  // The shaft passes behind the coat. Draw its forward section again over
  // the near arm, then restore the actual fingers around the grip.
- const grip=pole?91:31;
+ const grip=(pole?91:31)*(pose.projection??1);
  const extent=grip+reach;
  function blade(){
   c.save();c.translate(x,y);c.rotate(angle);

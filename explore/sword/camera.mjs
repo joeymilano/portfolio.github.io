@@ -1,4 +1,4 @@
-import {clamp,flightHeight,sailSpeed,wheelTime} from './duel.mjs?v=20261230-qinggong1';
+import {clamp,flightHeight,sailSpeed,wheelTime} from './duel.mjs?v=20261230-qinggong2';
 
 const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 

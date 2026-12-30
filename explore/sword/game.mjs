@@ -1,8 +1,8 @@
-import {poses} from './motion.mjs?v=20261230-qinggong1';
-import {sheets} from './atlas.mjs?v=20261230-qinggong1';
-import {journey, retry, tick, STEP, lands, glint} from './duel.mjs?v=20261230-qinggong1';
-import {painter,coverWeather} from './paint.mjs?v=20261230-qinggong1';
-import {music} from './music.mjs?v=20261230-qinggong1';
+import {poses} from './motion.mjs?v=20261230-qinggong2';
+import {sheets} from './atlas.mjs?v=20261230-qinggong2';
+import {journey, retry, tick, STEP, lands, glint} from './duel.mjs?v=20261230-qinggong2';
+import {painter,coverWeather} from './paint.mjs?v=20261230-qinggong2';
+import {music} from './music.mjs?v=20261230-qinggong2';
 
 const keymap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyJ:'attack',KeyK:'guard',
  ArrowUp:'jump',KeyW:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyL:'dash'};

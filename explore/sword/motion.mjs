@@ -1,9 +1,9 @@
 // All coordinates refer to the painted masters. A motion changes drawing, never
 // deforms a silhouette. Right to left is a reflection of the whole sword plane.
-import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime} from './duel.mjs?v=20261230-qinggong1';
+import {clamp,dashDuration,turnDuration,bladeTime,riseTime,touchTime,flourishTime,wheelTime,followTime} from './duel.mjs?v=20261230-qinggong2';
 
 export const masterPlates=['peak-strike','peak-flight','peak-footwork'];
-const soloPlates=['pivot','draw','retreat','recoil','sprint','spring','soaring','dive','rush','poise','wheel'];
+const soloPlates=['pivot','draw','retreat','recoil','sprint','spring','soaring','dive','rush','poise','wheel','watch','peak-watch'];
 export const poses=['ebony','ivory','stride','stride-white','strike','strike-white',
  'flight','flight-white','footwork','footwork-white',...masterPlates,...soloPlates];
 // Crop, root X, knuckles XY, world height, top/sole of black and white coats.
@@ -205,6 +205,32 @@ const drawings=[
  [366,716,717,1086,552,699,845,176,728,1078],
  [735,715,1075,1086,898,1036,852,174,725,1076],
  [1089,715,1448,1086,1244,1106,832,175,724,1081],
+ // watch
+ [19,2,303,365,184,247,149,188,11,357],
+ [374,11,670,365,542,619,114,183,20,355],
+ [734,19,1061,364,905,994,100,178,29,356],
+ [1092,43,1443,366,1262,1355,138,166,53,356],
+ [13,380,304,724,178,269,459,176,389,716],
+ [352,407,671,721,524,502,554,159,419,716],
+ [692,430,1074,723,883,1044,619,146,446,716],
+ [1084,414,1437,724,1243,1410,580,156,427,716],
+ [13,735,316,1081,172,249,887,174,746,1072],
+ [343,736,691,1081,529,575,892,175,746,1072],
+ [714,731,1056,1080,889,862,885,177,743,1072],
+ [1083,726,1436,1080,1257,1148,828,179,737,1071],
+ // peak-watch
+ [6,0,290,371,177,249,154,189,8,363],
+ [349,7,674,371,540,619,112,185,20,364],
+ [701,20,1056,369,900,996,104,179,32,362],
+ [1069,42,1442,369,1263,1360,139,166,57,361],
+ [5,373,310,722,170,282,449,176,381,712],
+ [336,386,667,720,517,513,556,164,401,712],
+ [681,416,1079,719,871,1051,617,148,429,708],
+ [1080,391,1438,721,1255,1377,539,159,406,712],
+ [4,728,316,1086,167,249,899,178,739,1075],
+ [330,735,693,1086,522,587,901,174,751,1075],
+ [702,737,1070,1086,890,870,894,176,749,1075],
+ [1072,732,1448,1086,1252,1411,841,178,745,1076],
 ];
 
 // The summit master leads with a raised guard rather than resting at the hip.
@@ -214,6 +240,7 @@ const silver=[
  [20,351],[19,351],[20,353],[23,353],[388,713],[388,714],[388,714],[389,714],[758,1067],[756,1070],[757,1067],[761,1073],
 ];
 export function masterPose(n){
+ if(n>=192)return n+12;
  if(n>=96)return [26,45,44,44,40,43,46,40,44,44,45,46][n-96];
  if(n>=24)return n;
  return ({2:29,3:34,9:42,10:45})[n]??24;
@@ -225,9 +252,9 @@ export function plate(n,hero,master=false){
 }
 export function registerMotion(n,hero,master=false){
  const [x,y,right,bottom,root,fx,fy,size,topA,soleA,topB,soleB]=drawings[n-12];
- const [top,sole]=master?silver[n-24]:hero||n>=60?[topA,soleA]:[topB,soleB];
+ const [top,sole]=master&&n<60?silver[n-24]:hero||n>=60?[topA,soleA]:[topB,soleB];
  const scale=size/(sole-top),h=bottom-y;
- const reverse=n>=66&&n<=71||n>=92&&n<=95||n===182||n===183||n===187||n>=190;
+ const reverse=n>=66&&n<=71||n>=92&&n<=95||n===182||n===183||n===187||n===190||n===191||n===202||n===203||n===214;
  const v=master&&n===26?110:fy;
  return {x,y,width:right-x,h,height:h*scale,scale,pad:(bottom-sole)*scale,reverse,
   left:(reverse?root-right:x-root)*scale,grip:[(reverse?root-fx:fx-root)*scale,(v-bottom)*scale]};
@@ -306,7 +333,7 @@ const lowPoint=[
  [0,125,.27],[.053,126,.219],[.123,128,.16],[.182,158,-.115],...runningPoint.slice(4)
 ];
 const dive=[
- [0,145,-.314,21],[.049,146,-.974,2],[.109,147,-1.49],[.165,148,-.967],
+ [0,144,-.182,2],[.027,145,-.45,21],[.059,146,-.974,2],[.109,147,-1.49],[.165,148,-.967],
  [.242,149,-.051,9],[.28,149,.298,6],[.332,150,.387,8],[.365,151,.273],
  [.426,152,.167],[.518,153,.034],[.581,152,.143],[.659,154,.174],[.718,128,.351],
  [.806,155,.395],[.894,131,.594],[1,176,.74]
@@ -341,9 +368,9 @@ function track(keys,k){
 }
 // Start with the old facing. Cross the vertical as the leading wrist
 // passes in front of the face, then commit the new side of the sword.
-function wheel(t,dir,air,cut=false){
+function wheel(t,dir,air,cut=false,plant=false){
  if(!air){
-  const n=t<.24?184:t<.46?186:t<.683?185:187;
+  const n=plant&&t<.175?129:t<.31?184:t<.46?186:t<.683?185:187;
   const angle=t<.56?.242-t*3.24:-1.57+(t-.56)*4.15;
   return {n,angle,dir:t<.56?-dir:dir};
  }
@@ -366,8 +393,9 @@ function slash(blade,hero,pole){
    else if(blade.entry==='link')keys=blade.side===1?linkUp:linkPoint;
   }
  }
- const frame=blade.reverse&&k<.181?wheel(k/.181,blade.dir,true,true):
-  blade.turnBack&&k<.19?wheel(k/.19,blade.dir,false,true):track(keys,k);
+ const start=blade.turnStart||0;
+ const frame=blade.reverse&&k<.181?wheel(start+(1-start)*k/.181,blade.dir,true,true):
+  blade.turnBack&&k<.19?wheel(start+(1-start)*k/.19,blade.dir,false,true,blade.entry==='land'):track(keys,k);
  if(hero&&blade.runningOut&&!blade.deflected&&blade.type!=='end'&&k>.746){
   frame.n=k<.84?165:k<.937?166:167;frame.angle=.226+.04*(1-k);
  }
@@ -382,6 +410,34 @@ function slash(blade,hero,pole){
   frame.angle-=1.10*clamp((k-.76)/.24,0,1);
  }
  return {...frame,blade,k};
+}
+// Against a high crossing, lower the blade and follow the eyes across
+// the centreline. Its on-screen length shortens as it faces the lens.
+function watch(a,pole){
+ if(a.swivel){
+  const u=clamp(1-a.swivel/followTime,0,1);
+  const n=200+Math.min(3,Math.floor(u*4));
+  return {n,dir:u<.5?-a.dir:a.dir,angle:pole?.042:.158,
+   projection:.117+.883*Math.abs(Math.cos(Math.PI*u))};
+ }
+ const winding=a.phase==='wind';
+ const ready=winding?wind(a,pole):{n:25,angle:idleAngle(false,pole)};
+ // Lead with the eyes, then sink through the extended hand. Unfold
+ // into the real wind-up before release, even if the jumper stays high.
+ const weight=clamp(Math.min((a.gaze-.055)/.304,(a.clearance-12)/68,
+  winding?(a.time-.009)/.142:1),0,1);
+ if(!weight)return ready;
+ const low=winding&&a.move===1&&a.time<.29;
+ let n=192+(a.gaze<.39?0:a.gaze<.59?1:a.gaze<.75?2:3);
+ if(a.duck>.18)n=a.duck<.32?196:a.duck<.49?195:a.duck<.73?199:198;
+ if(low&&weight>.72)n=a.duck<.4?199:198;
+ if(weight<.72){
+  if(ready.n===2||ready.n===29)n=weight<.18?ready.n:weight<.43?29:28;
+  else if(ready.n===32)n=weight<.24?32:weight<.51?197:40;
+  else if(weight<.43)n=ready.n;
+ }
+ return {n,guardHeight:clamp(a.clearance-29,66,pole?138:157),
+  guardWeight:weight,angle:ready.angle,watchAngle:low?.09:-.28};
 }
 function wind(a,pole){
  const k=1-a.time/a.duration;
@@ -533,9 +589,10 @@ export function stance(a,hero,time,pole=false){
   return {n:k<.17?93:k<.34?66:k<.54?71:k<.76?27:25,angle:-1.014+1.75*k};
  }
  if(a.phase==='slash')return slash({t:a.duration-a.time,duration:a.duration,side:a.move,target:a.target},false,pole);
+ if(!hero&&!a.run&&!a.z&&a.crack<.79&&(a.swivel||a.gaze>.055&&a.clearance>12))return watch(a,pole);
  if(a.phase==='wind')return wind(a,pole);
  if(a.crack>.79)return {n:a.crack>1.052?44:a.crack>.921?10:45,angle:a.crack>.921?pole?-2.25:-1.42:.61};
- if(hero&&a.wheel&&!a.guard)return wheel(1-a.wheel/wheelTime,a.dir,a.z>0);
+ if(hero&&a.wheel&&!a.guard)return wheel(1-a.wheel/wheelTime,a.dir,a.z>0&&!a.heelTurn,false,a.heelTurn);
  if(hero&&a.z>0){
   const frame=glide(a);
   if(a.guard)frame.angle=-.954;

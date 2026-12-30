@@ -1,8 +1,8 @@
-import {sprite} from './atlas.mjs?v=20261230-qinggong1';
-import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-qinggong1';
-import {clamp,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-qinggong1';
-import {camera,frameTarget} from './camera.mjs?v=20261230-qinggong1';
-import {figure,glyph,rig} from './figures.mjs?v=20261230-qinggong1';
+import {sprite} from './atlas.mjs?v=20261230-qinggong2';
+import {lens,foreground,scenery,landscape} from './depth.mjs?v=20261230-qinggong2';
+import {clamp,lands,endX,glint,flourishTime,sailSpeed} from './duel.mjs?v=20261230-qinggong2';
+import {camera,frameTarget} from './camera.mjs?v=20261230-qinggong2';
+import {figure,glyph,rig} from './figures.mjs?v=20261230-qinggong2';
 
 const ink='#101519',rice='#fffdf3',pi=Math.PI;
 const unit=i=>{const f=Math.sin(i*117.31+81.2)*63532.22;return f-Math.floor(f)};

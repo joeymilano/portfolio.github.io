@@ -219,8 +219,8 @@ test('A close riposte opens room for the blade before the hands reach the enemy'
 
 test('The pose library fits its alpha plates and the grip remains inside the art',()=>{
  const seen=new Set();
- for(let i=0;i<192;i++)for(const [hero,master] of [[true,false],[false,false],[false,true]]){
-  if(i>=60&&(master||hero!==(i<96||i>=108)))continue;
+ for(let i=0;i<204;i++)for(const [hero,master] of [[true,false],[false,false],[false,true]]){
+  if(i>=192?hero:i>=60&&(master||hero!==(i<96||i>=108)))continue;
   const n=master?masterPose(i):i,key=plate(n,hero,master);
   assert.ok(poses.includes(key));
   if(!seen.has(key)){
@@ -584,4 +584,104 @@ test('The summit master can meet a rooted finisher without the lens following ev
   last=horizon;
  }
  assert.ok(hit);
+});
+
+test('Turning on the landing foot carries the point across the body, including a turn just before touchdown',()=>{
+ for(const side of [-1,1])for(const delay of [-8,-1,0,1,5,9,16]){
+  const s=road(),{p}=s;
+  p.x=1420;
+  p.dir=side;
+  const forward={right:side===1,left:side===-1},back={right:side===-1,left:side===1};
+  for(let i=0;i<30;i++)tick(s,forward);
+  const warm=structuredClone(s);
+  tick(warm,{...forward,jump:true});
+  let land=0;
+  while(warm.p.z&&land<200){tick(warm,forward);land++}
+  const turn=land+delay,frames=new Set();
+  let previous;
+  for(let i=0;i<=turn+22;i++){
+   tick(s,{...(i<turn?forward:back),jump:i===0});
+   const pose=rig(p,true,s.clock,0);
+   if(i>=turn&&p.wheel){
+    frames.add(pose.n);
+    assert.ok(Math.hypot(pose.tip[0]-previous[0],pose.tip[1]-previous[1])<115);
+   }
+   previous=pose.tip;
+  }
+  for(const n of [129,186,185,187])assert.ok(frames.has(n));
+  assert.equal(s.events.filter(a=>a.kind==='land').length,1);
+  assert.equal(p.dir,-side);
+  assert.equal(p.speed,-side*sailSpeed);
+ }
+});
+
+test('A landing pivot can feed a cut or a new jump without resetting to the starting side',()=>{
+ for(const action of ['attack','jump']){
+  const s=road(),{p}=s;
+  tick(s,{right:true,jump:true});
+  run(s,()=>({right:true}),()=>p.alight>0);
+  for(let i=0;i<5;i++)tick(s,{left:true});
+  const wrist=rig(p,true,s.clock,0);
+  tick(s,{left:true,[action]:true});
+  const follow=rig(p,true,s.clock,0);
+  assert.ok(Math.hypot(follow.tip[0]-wrist.tip[0],follow.tip[1]-wrist.tip[1])<120);
+  if(action==='attack'){
+   assert.equal(p.swing.entry,'land');
+   assert.ok(p.swing.turnStart>0&&p.swing.turnBack);
+   assert.equal(s.events.filter(a=>a.kind==='swish').length,1);
+  }else{
+   assert.ok(p.z>0&&p.wheel>0);
+   assert.equal(s.events.filter(a=>a.kind==='jump').length,2);
+  }
+ }
+});
+
+test('Guards read a high crossing and reclaim their wind-up without changing reach or release time',()=>{
+ for(const scene of [0,1,2])for(const move of [0,1,2])for(const side of [-1,1]){
+  const s=journey(scene);s.index=2;retry(s);
+  const {p,e}=s,base=scene===2?204:192;
+  p.x=e.x-side*172;p.dir=side;
+  e.dir=-side;e.move=move;e.phase='wind';e.duration=e.time=1.28;
+  const reach=e.reach,drawings=new Set();
+  let turned=false,projected=false,previous;
+  for(let i=0;i<175;i++){
+   tick(s,{jump:i===0,left:side===-1,right:side===1});
+   const pose=rig(e,false,s.clock,scene);
+   assert.equal(e.reach,reach);
+   if(e.phase==='slash'){
+    assert.ok(s.clock>=1.28&&s.clock<1.28+STEP);
+    assert.equal(pose.reach,scene===1?202:124);
+    break;
+   }
+   if(pose.n>=base){
+    drawings.add(pose.n-base);
+    assert.equal(plate(pose.n,false,pose.master),scene===2?'peak-watch':'watch');
+    if(p.z>172)assert.ok(pose.tip[1]<p.z);
+   }
+   if(previous)assert.ok(Math.hypot(pose.tip[0]-previous[0],pose.tip[1]-previous[1])<155);
+   previous=pose.tip;
+   if(e.dir===side)turned=true;
+   if(pose.projection<.3)projected=true;
+  }
+  for(const n of [0,1,6,8,9,10,11])assert.ok(drawings.has(n));
+  assert.ok(turned&&projected);
+  assert.equal(e.phase,'slash');
+  assert.equal(s.events.filter(a=>a.kind==='enemy').length,1);
+ }
+});
+
+test('A late vault cannot retarget an attack that has already committed',()=>{
+ for(const scene of [0,1,2]){
+  const s=journey(scene),{p,e}=s;
+  p.x=e.x-61;p.speed=sailSpeed;
+  e.phase='wind';e.duration=.85;e.time=.288;
+  run(s,(_,i)=>{
+   assert.equal(e.dir,-1);
+   assert.equal(e.swivel,0);
+   return {right:true,jump:i===0};
+  },()=>e.phase==='recover',180);
+  assert.ok(p.x>e.x);
+  assert.equal(p.hp,100);
+  assert.equal(e.dir,-1);
+ }
 });
