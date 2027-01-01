@@ -1,6 +1,8 @@
-import {Turns,intent} from './tour.mjs?v=20270101-voice1'
+import {Turns,intent} from './tour.mjs?v=20270101-studio2'
+import {inquiry,gallery,gameChoice} from './business.mjs?v=20270101-studio2'
+import {gameProjects,resumePath} from '../content.mjs?v=20270101-voice1'
 const api='https://joey-studio-90-7m4p.super666joey.workers.dev/api/'
-const stylesheet=new URL('./stage.css?v=20270101-voice1',import.meta.url).href
+const stylesheet=new URL('./stage.css?v=20270101-studio2',import.meta.url).href
 let styles
 function loadStyles(){
  if(!styles)styles=new Promise(resolve=>{
@@ -12,7 +14,7 @@ function loadStyles(){
  return styles
 }
 
-export function install(slot,language,modal,exit,emitFrame){
+export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
  const zh=language==='zh',t=(cn,en)=>zh?cn:en
  const life=new AbortController(),{signal}=life
  let disposed=false,previousLight=null,available=false,pending=false
@@ -21,41 +23,104 @@ export function install(slot,language,modal,exit,emitFrame){
  shell.setAttribute('aria-label',t('与 AI Joey 对话','Talk to AI Joey'))
  const terms='<a href="https://vivix.ai/terms-of-service" target="_blank" rel="noopener">'+t('服务条款','terms')+'</a>'
  const privacy='<a href="https://vivix.ai/privacy-policy" target="_blank" rel="noopener">'+t('隐私政策','privacy policy')+'</a>'
+ const greeting=t('嗨，我是 AI Joey。\n聊个项目，还是聊聊工作机会？','Hi, I’m AI Joey.\nHave a project in mind, or a role to fill?')
+ const contact=inquiry()
+ let selection=['modu','cat','cards'].includes(initialGame)?initialGame:'sword'
+ const night=document.documentElement.dataset.lightMode==='night'
+ const review=document.createElement('dialog')
+ review.id='joey-letter'
+ review.setAttribute('aria-labelledby','letter-title')
+ review.innerHTML=`
+ <div class="letterhead"><small>JOEY ZHAO　 /　 SHANGHAI</small><button type="button" id="closeLetter" aria-label="${t('关闭','Close')}">×</button></div>
+ <h2 id="letter-title">${t('联系 Joey','Contact Joey')}</h2>
+ <div class="letter-type"><button id="commission">${t('项目合作','Project')}</button><button id="role">${t('工作机会','Job opportunity')}</button><a id="cv" href="${resumePath(language)}" target="_blank" rel="noopener">${t('简历','Résumé')} ↗</a></div>
+ <textarea maxlength="620" rows="7" id="brief" autocomplete="off" aria-label="${t('可编辑的邮件草稿','Editable draft')}"></textarea>
+ <p>${t('请核对需求，补充预算或时间。由你在邮箱里发送。','Check the details and add timing or budget. Send it from your email app.')}</p>
+ <div class="letter-actions"><button id="compose">${t('在邮箱中打开','Open email app')} ↗</button><button id="copyLetter">${t('复制内容','Copy draft')}</button></div>
+ <span id="copyNotice" role="status"></span><div class="address">super666joey@gmail.com</div>`
  slot.innerHTML=`
- <div class="joey-heading"><i class="joey-bars" aria-hidden="true"></i><strong>${t('和 AI Joey 聊聊','Talk to AI Joey')}</strong><small>01:30</small></div>
- <p>${t('问我《魔都人生》怎么玩，或打断我说「想听歌」。','Ask about my Shanghai game. Interrupt me with “Play something you wrote.”')}</p>
+ <div class="joey-heading"><i class="joey-bars" aria-hidden="true"></i><strong>${t('和 AI Joey 聊聊','Talk to AI Joey')}</strong><small>01:30</small><button type="button" id="callLang" aria-label="${t('Switch to English','切换到中文')}">${t('EN','中文')}</button></div>
+ <p>${t('有项目想做，或在找设计师？','Have a project in mind or a role to fill?')}</p>
  <div id="choices" hidden>
- <p>${t('中文预录问候后由 AI 实时回答。90 秒含连接和结尾 4 秒作品展示。不开摄像头。','A recorded Mandarin hello leads into live AI replies in English or Chinese. The 90 seconds include connection time and a 4-second outro. No camera.')}</p>
- <label><input type="checkbox" id="agree"><span>${t('我已满 18 岁，接受 '+terms+' 并了解'+privacy+'。同意 Vivix 和腾讯云 TRTC 处理文字或语音（可能含声纹）。本站不保存对话，Vivix 可能留存数据用于模型改进。','I’m 18+, accept the '+terms+', have read the '+privacy+' and agree to Vivix and Tencent TRTC processing my text or voice, including possible voiceprints. This site does not save chats. Vivix may retain data for model improvement.')}</span></label>
- <div class="joey-actions"><button id="voice" type="button" disabled>${t('开麦聊聊','Start voice chat')}</button><button id="typing" type="button" disabled>${t('只用文字','Use text')}</button></div>
- </div>
+ <label><input type="checkbox" id="agree"><span>${t('我已满 18 岁，接受'+terms+'及'+privacy+'，同意处理语音或文字。','I’m 18+, accept the '+terms+' and '+privacy+' and consent to voice or text processing.')}</span></label>
+ <details><summary>${t('语音与隐私说明','Voice and privacy details')}</summary><p>${t('预录开场后由 AI 实时回答。90 秒含连接和 4 秒收尾。不开摄像头。Vivix 和腾讯云 TRTC 处理文字或语音，可能包含声纹。本站不保存对话，Vivix 可能留存数据用于改进模型。合作草稿仅在本页整理。','Recorded greeting, then live AI replies. 90 seconds include setup and a 4-second outro. No camera. Vivix and Tencent TRTC process text or voice, possibly including voiceprints. This site does not save chats. Vivix may retain data for model improvement. Drafts stay on this page.')}</p></details></div>
+ <div class="joey-actions"><button id="voice" type="button" disabled hidden>${t('开麦聊','Voice')}</button><button id="typing" type="button" disabled hidden>${t('打字聊','Text')}</button><button type="button" id="write">${t('直接联系','Contact')} ↗</button></div>
  <div role="status" id="notice"></div>`
+ const svg=d=>'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">'+d+'</svg>'
+ const mike=svg('<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5v3"/><path class="off" d="M3 3l18 18"/>')
+ const keyboard=svg('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/>')
+ const x=svg('<path d="M6 6l12 12M6 18L18 6"/>')
  shell.innerHTML=`
  <section id="dialogue" data-step="chat" data-view="room">
  <div id="liveview"></div><video playsinline preload="none" id="intro" disablepictureinpicture></video>
  <div class="veil"></div>
- <div class="mast"><div id="autograph"></div><span>SHANGHAI &nbsp; / &nbsp; AI STUDIO</span></div>
- <div class="bar"><button id="skip" hidden>${t('返回工作室','Back to studio')}</button><span id="seconds">01:30</span><button id="leave">${t('结束对话 ×','End call ×')}</button></div>
+ <div class="mast"><div id="autograph"></div><span id="seconds">01:30</span></div>
+ <div class="bar"><button id="contact" title="${t('结束对话，编辑合作邮件','End the call and edit an email')}">${t('联系 Joey','Contact Joey')} ↗</button><button id="skip" hidden>${t('返回','Back')}</button><button id="leave" aria-label="${t('结束对话','End call')}" title="${t('结束对话','End call')}">${x}</button></div>
  <div id="project" hidden>
- <p class="eyeline" id="location"></p>
+ <img id="caseImage" alt="" hidden>
+ <div class="copy"><p class="eyeline" id="location"></p>
  <h2 id="artifact"></h2><p id="detail"></p>
- <div class="actions"><button id="spin" hidden>${t('播放试听','Play sample')}</button><a id="visit" rel="noopener" target="_blank"></a></div>
- <div id="track" hidden><i></i></div></div>
+ <div class="actions"><button id="spin" hidden>${t('播放试听','Play sample')}</button><a id="visit" rel="noopener" target="_blank"></a>
+ <button id="nextCase" hidden>${t('下一个','Next')} →</button></div>
+ <div id="track" hidden><i></i></div></div></div>
  <div id="deck">
- <nav id="views" aria-label="${t('选择镜头','Change camera')}"><button data-to="joey">01　Joey</button><button data-to="games">02　${t('街机','Arcade')}</button><button data-to="music">03　${t('唱片机','Vinyl')}</button></nav>
  <div id="chat">
  <div id="caps" aria-live="polite"></div>
- <div class="state"><b></b><span id="status" role="status"></span><button id="resume" hidden>${t('点一下听声音','Tap for sound')}</button></div>
- <div id="ask"><button id="mic" type="button" aria-pressed="false">${t('开麦','Mic on')}</button><input id="line" autocomplete="off" aria-label="${t('问 AI Joey','Ask AI Joey')}" placeholder="${t('随时插话，或打字提问…','Interrupt or type a question…')}" maxlength="160"><button id="submit" aria-label="${t('发送','Send')}" type="button">↑</button></div>
+ <div class="state"><b aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span id="status" role="status"></span><button id="resume" hidden>${t('点一下听声音','Tap for sound')}</button></div>
  </div>
- <div id="recap" hidden><strong id="result"></strong><span id="receipt" role="status"></span><button id="backToRoom">${t('继续逛工作室 ↗','Explore the room ↗')}</button></div>
+ <div id="controls">
+ <nav id="views" aria-label="${t('选择镜头','Select view')}"><button data-to="joey">Joey</button><button data-to="case">${t('案例','Work')}</button><button data-to="games">${t('街机','Arcade')}</button><button data-to="music">${t('唱片','Vinyl')}</button></nav>
+ <div id="ask"><button id="mic" type="button" aria-pressed="false">${mike}</button><button id="keys" aria-label="${t('切换打字','Toggle keyboard')}" aria-expanded="false" aria-controls="composeLine">${keyboard}</button>
+ <div id="composeLine" hidden><input id="line" autocomplete="off" aria-label="${t('问 AI Joey','Ask AI Joey')}" placeholder="${t('问问 Joey…','Ask Joey…')}" maxlength="160"><button id="submit" aria-label="${t('发送','Send')}" type="button">${svg('<path d="M12 19V5m-6 6 6-6 6 6"/>')}</button></div></div></div>
+ <div id="recap" hidden><strong id="result"></strong><span id="receipt" role="status"></span><button id="draft">${t('写合作邮件','Draft an email')} ↗</button><button id="backToRoom">${t('继续逛','Explore')}</button></div>
  </div></section>`
- const elements=new Map([...shell.querySelectorAll('[id]'),...slot.querySelectorAll('[id]')].map(x=>[x.id,x]))
+ const elements=new Map([...shell.querySelectorAll('[id]'),...review.querySelectorAll('[id]'),...slot.querySelectorAll('[id]')].map(x=>[x.id,x]))
  const $=id=>elements.get(id)
  const el=$('dialogue'),intro=$('intro')
+ let draftRole=null
+ const letters=new Map()
+ function changeRole(role){
+  if(draftRole!==null&&$('brief').dataset.edited)letters.set(draftRole,$('brief').value)
+  delete $('brief').dataset.edited
+  contact.lead.role=draftRole=role
+  $('commission').setAttribute('aria-pressed',String(!role))
+  $('role').setAttribute('aria-pressed',String(role))
+  $('brief').value=letters.get(role)??contact.draft(zh).body
+  $('copyNotice').textContent=''
+ }
+ function openLetter(){
+  if(disposed||review.open)return
+  if(!ended&&started)finish(t('对话结束','Call ended'))
+  else if(!started){release();enabled()}
+  cutRecord()
+  changeRole(contact.lead.role)
+  document.body.append(review);review.showModal()
+ }
+ $('callLang').onclick=()=>window.dispatchEvent(new Event('studio:toggle-language'))
+ $('brief').oninput=()=>{$('brief').dataset.edited='yes'}
+ $('commission').onclick=()=>changeRole(false)
+ $('role').onclick=()=>changeRole(true)
+ $('write').onclick=$('contact').onclick=$('draft').onclick=openLetter
+ review.onclose=()=>{if(!started&&!disposed)enabled()}
+ $('closeLetter').onclick=()=>review.close()
+ $('compose').onclick=()=>{
+  if(!$('brief').value.trim()){$('brief').focus();return}
+  const enc=s=>encodeURIComponent(s.toWellFormed?.()??s)
+  location.href='mailto:super666joey@gmail.com?subject='+enc(contact.draft(zh).subject)+'&body='+enc($('brief').value)
+ }
+ $('copyLetter').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('brief').value);$('copyNotice').textContent=t('已复制','Copied')}
+  catch{$('brief').select();$('copyNotice').textContent=t('已选中，请复制','Selected. Copy the text.')}
+ }
+ function keyboardMode(open,focus){
+  $('composeLine').hidden=!open
+  $('keys').setAttribute('aria-expanded',String(open))
+  el.toggleAttribute('data-typing',open)
+  if(open&&focus)$('line').focus()
+ }
+ $('keys').onclick=()=>keyboardMode($('composeLine').hidden,true)
  function enter(){
   previousLight=document.documentElement.dataset.lightMode
-  document.documentElement.dataset.lightMode='day'
   document.body.dataset.joey='active'
   window.dispatchEvent(new CustomEvent('joey:call',{detail:true}))
   modal.close();emitFrame()
@@ -66,16 +131,16 @@ export function install(slot,language,modal,exit,emitFrame){
   disposed=true
   life.abort()
   if(started&&!ended)finish(t('下次见。','See you.'))
-  clearTimeout(cutTimer);clearTimeout(pendingShot);clearTimeout(entryTimer);clearInterval(clock);clearTimeout(duckTimer)
+  clearTimeout(cutTimer);clearTimeout(entryTimer);clearInterval(clock);clearTimeout(duckTimer)
   sceneChange++;cutRecord(true);release()
   intro.pause();intro.removeAttribute('src');intro.load()
   if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
   if(previousLight){
    delete document.body.dataset.joey
-   document.documentElement.dataset.lightMode=previousLight
    window.dispatchEvent(new CustomEvent('studio:tour',{detail:{id:'room'}}))
    window.dispatchEvent(new CustomEvent('joey:call',{detail:false}))
   }
+  review.close();review.remove();letters.clear()
   shell.close();shell.remove()
   slot.replaceChildren()
  }
@@ -84,16 +149,38 @@ const views=[...$('views').querySelectorAll('[data-to]')],turns=new Turns(), res
 const signature=document.querySelector('svg.signature')?.cloneNode(true)
 if(signature){signature.querySelector('title')?.remove();signature.removeAttribute('aria-labelledby');signature.setAttribute('aria-hidden','true')}
 if(signature)$('autograph').append(signature)
-const status=t=>$('status').textContent=t, caption=t=>$('caps').textContent=t
+const status=t=>$('status').textContent=t
+let subtitleTimer,answerShown=false
+const caption=text=>{clearTimeout(subtitleTimer);$('caps').textContent=text;$('caps').scrollTop=0}
+// Render readable phrases, even when the whole reply arrives before the first audio.
+function speakCaption(text){
+ const parts=text.trim().split(/(?<=[。！？!?，,、；：]|\. )|\s+/u).filter(Boolean)
+ const chunks=[]
+ const cost=s=>[...s].reduce((n,c)=>n+(/[^\x00-\x7f]/.test(c)?1:.51),0)
+ let line=''
+ for(const part of parts){
+  const space=/[a-z0-9,?.!]$/i.test(line)&&/^[a-z0-9]/i.test(part)?' ':''
+  if(line&&cost(line+space+part)>Math.min(38,Math.max(25,innerWidth/10))){chunks.push(line);line=''}
+  line+=(line?space:'')+part
+ }
+ if(line)chunks.push(line)
+ function next(){
+  const phrase=chunks.shift()
+  if(ended||!phrase)return
+  caption(phrase)
+  if(chunks.length)subtitleTimer=setTimeout(next,Math.max(1450,cost(phrase)*171))
+ }
+ next()
+}
 const event=(type,value)=>window.dispatchEvent(new CustomEvent('joey:state',{detail:{type,value}}))
 const tell=(msg)=>$('notice').textContent=msg
 let view='room',started=false,ended=false,owner,clock,deadline,watchdog,requesting=false
-let upstreamEnd=Infinity,closingShot=false,rtc,ws,pub,ctx,raw,tx,hold,feed,joined=false,ready=false,video=false,busy=false,queued='',waiting,answer='',cutTimer,entryTimer,pendingShot,sceneChange=0,sdk
+let upstreamEnd=Infinity,closingShot=false,rtc,ws,pub,ctx,raw,tx,hold,feed,joined=false,ready=false,video=false,busy=false,queued='',waiting,answer='',cutTimer,entryTimer,sceneChange=0,sdk
 const song=new Audio()
 song.preload='none';song.src='/explore/joey/silk.mp3'
 let musicBus,songBuffer,recording,recordAt=0,offset=0,soundToken=0,ducking=false,duckTimer
-const state=()=>{if(ready&&!ended)status(raw?t('正在听 · 可以随时打断','Listening · Interrupt anytime'):t('文字对话 · 麦克风已关闭','Text chat · Mic off'))}
-const emit=()=>window.dispatchEvent(new CustomEvent('studio:tour',{detail:{id:view,playing:!!recording}}))
+const state=()=>{if(ready&&!ended)status(raw?t('正在听','Listening'):t('打字聊','Text mode'))}
+const emit=()=>window.dispatchEvent(new CustomEvent('studio:tour',{detail:{id:view==='case'?(ended?'desk':'joey'):view,playing:!!recording}}))
 function audio(){
  if(!ctx){
   ctx=new AudioContext()
@@ -132,26 +219,45 @@ async function spin(){
  progress()
 }
 $('spin').onclick=()=>recording?cutRecord():spin()
-function project(id){
- const game=id==='games'
- $('project').hidden=!game&&id!=='music'
- if($('project').hidden)return
- $('location').textContent=game?'02　/　ARCADE · 1992':'03　/　VINYL · 00:28'
- $('artifact').textContent=game?t('魔都人生','Modu Life'):t('丝电回路','Silk Circuit')
- $('detail').textContent=game?t('十八岁，五张牌。你会在上海过怎样的一生？','Shanghai, age 18. What will you do with five cards?'):'Silk Circuit　/　Joey Zhao'
- $('visit').textContent=game?t('进入游戏 ↗','Play ↗'):t('听完整版 ↗','Full track ↗')
- $('visit').href=game?'https://modulife.pages.dev/':'https://music.163.com/#/song?id=3428818648'
- $('spin').hidden=$('track').hidden=game
+let index=0
+const games={
+ sword:[t('仗剑天涯','A Sword Afar'),t('水墨江湖，一剑启程。','Step into a world of ink and steel.'),'/explore/?item=games&lang='+language],
+ modu:[gameProjects[0].title[language],gameProjects[0].description[language],gameProjects[0].path],
+ cat:[gameProjects[1].title[language],gameProjects[1].description[language],gameProjects[1].path],
+ cards:[gameProjects[2].title[language],gameProjects[2].description[language],gameProjects[2].path]
 }
+function project(id){
+ const game=id==='games',work=id==='case'
+ $('project').hidden=!game&&id!=='music'&&!work
+ if($('project').hidden)return
+ const [key,,name,path,image,cn,en]=gallery[index]
+ const [title,desc,href]=games[selection]
+ const localized=link=>{
+  if(!zh&&(['/finfold','/missionget-glasses','/tesserax/','/delivery-chaos'].includes(link)||link.startsWith('/writing/')))return '/en'+link
+  if(['/signals-lineage','/unifyux','/ctrip'].includes(link))return link+'?lang='+language
+  return link
+ }
+ $('location').textContent=work?'SELECTED WORK　/　'+String(index+1).padStart(2,'0'):game?'ARCADE　 /　 PLAY':'VINYL　 /　 00:28'
+ $('artifact').textContent=work?name:game?title:t('丝电回路','Silk Circuit')
+ $('detail').textContent=work?t(cn,en):game?desc:'Silk Circuit　/　Joey Zhao'
+ $('visit').textContent=(work?t('看详情','View work'):game?t('玩游戏','Play'):t('听完整版','Full track'))+' ↗'
+ $('visit').href=work?localized(path)+(key==='studio'?'?lang='+language:''):game?localized(href):'https://music.163.com/#/song?id=3428818648'
+ $('visit').title=t('结束通话并打开','End call and open')
+ $('caseImage').hidden=$('nextCase').hidden=!work
+ if(work)$('caseImage').src=key==='ai'&&!zh?image.replace('-zh-','-en-'):key==='studio'&&night?image.replace('day-','night-'):image
+ $('spin').hidden=$('track').hidden=id!=='music'
+}
+$('nextCase').onclick=()=>{index=(index+1)%gallery.length;project('case')}
 function move(id,play=false){
  if(disposed)return
- clearTimeout(pendingShot);clearTimeout(cutTimer)
+ clearTimeout(cutTimer)
  const epoch=++sceneChange
  if(id!=='music')cutRecord(true)
  view=id;el.dataset.view=view;emit();event('view',id)
  views.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.to===id)))
  $('project').hidden=true
- if(view!=='joey'){delete el.dataset.live;stopIntro()}
+ if(view!=='joey'&&view!=='case'){delete el.dataset.live;stopIntro()}
+ if(view==='case'){project(id);if(ready&&!ended&&intro.paused)el.dataset.live='';return}
  if(view==='games'||view==='music'){
   setTimeout(()=>{if(epoch===sceneChange)project(id)},matchMedia('(prefers-reduced-motion: reduce)').matches?0:410)
   if(view==='music'&&play&&!recording){
@@ -169,21 +275,25 @@ function gate(on){
 }
 function stopIntro(){
  clearTimeout(entryTimer);intro.pause();delete el.dataset.intro
- if(!disposed&&ready&&!ended&&view==='joey')el.dataset.live=''
+ if($('caps').textContent===greeting)caption('')
+ if(!disposed&&ready&&!ended&&['joey','case'].includes(view))el.dataset.live=''
 }
 function interrupt(id,manual=false){
- clearTimeout(pendingShot)
  if(manual&&turns.active&&busy)send({type:'response.cancel',response_id:turns.active})
  turns.interrupt(id);waiting=null;answer='';busy=false;gate(false);stopIntro();caption('')
 }
-function direct(text){
- const action=intent(text,view)
+function direct(text,voice=false){
+ const match=contact.hear(text,voice)
+ if(match){
+  if(match.display){index=gallery.findIndex(row=>row[0]===match.key);move('case')}
+  return
+ }
+ const choice=gameChoice(text,selection)
+ const action=intent(text,view)||(choice!==selection?'games':null)
  if(action==='pause'){cutRecord();return}
  if(!action)return
- if(action==='games'&&/1992|一九九二/.test(text)&&view==='joey'){
-  const epoch=turns.epoch
-  pendingShot=setTimeout(()=>{if(turns.epoch===epoch&&!ended)move('games')},3650)
- }else if(action!==view||action==='music')move(action,true)
+ if(action==='games')selection=choice
+ if(action!==view||action==='music'||action==='games')move(action,true)
 }
 views.forEach(button=>button.onclick=()=>{
  if(started&&!ended){queued='';interrupt(null,true);duck(false);if(ready)state();else status(t('正在连接…','Connecting…'))}
@@ -191,7 +301,7 @@ views.forEach(button=>button.onclick=()=>{
  else move(button.dataset.to,true)
 })
 function micUI(){
- $('mic').textContent=raw?t('关麦','Mute'):t('开麦','Mic on');$('mic').setAttribute('aria-pressed',String(!!raw))
+ $('mic').title=raw?t('关麦','Mute'):t('开麦','Mic on');$('mic').setAttribute('aria-label',$('mic').title);$('mic').setAttribute('aria-pressed',String(!!raw))
 }
 let permission=0
 function release(){
@@ -242,9 +352,9 @@ $('mic').onclick=async()=>{
  if(!await capture()&&!ended)status(t('麦克风不可用，可以打字提问','Mic unavailable. Type instead.'))
 }
 function send(obj){if(!ended&&ws?.readyState===1)ws.send(JSON.stringify(obj))}
-function ask(text){
+function ask(text,replay=false){
  if(!text||ended)return
- interrupt(null,true);direct(text);caption(t('你　','You　')+text)
+ interrupt(null,true);if(!replay)direct(text);caption(t('你　','You　')+text)
  if(!ready){queued=text;status(t('接通后发送','Sending when connected'));return}
  const id='ask_'+crypto.randomUUID().slice(0,12)
  waiting=id;queued='';status(t('Joey 正在想…','Joey is thinking…'))
@@ -264,16 +374,16 @@ function message(e){
   if(!raw)return
   queued='';interrupt(d.item_id);duck(true);status(t('听你说…','Listening…'));event('listening');break
  case 'conversation.item.input_audio_transcription.completed':
-  if(turns.accepts(d.item_id)&&d.transcript&&raw){const speech=intent(d.transcript,view)==='games'?d.transcript.replace(/接机|阶机|街基|街鸡/g,'街机'):d.transcript;caption(t('你　','You　')+speech);direct(speech);event('heard');status(t('Joey 正在想…','Joey is thinking…'))}
+  if(turns.accepts(d.item_id)&&d.transcript&&raw){const speech=intent(d.transcript,view)==='games'?d.transcript.replace(/接机|阶机|街基|街鸡/g,'街机'):d.transcript;caption(t('你　','You　')+speech);direct(speech,true);event('heard');status(t('Joey 正在想…','Joey is thinking…'))}
   break
  case 'response.created':
-  if(turns.response(id)){busy=true;answer=''}break
+  if(turns.response(id)){busy=true;answer='';answerShown=false}break
  case 'response.output_text.delta':
-  if(turns.acceptsResponse(id)){answer+=d.delta||'';caption(answer)}break
+  if(turns.acceptsResponse(id)){answer+=d.delta||'';if(!answerShown)caption(answer)}break
  case 'response.output_text.done':
-  if(turns.acceptsResponse(id)){answer=d.text||answer;caption(answer)};break
+  if(turns.acceptsResponse(id)){answer=d.text||answer;if(!answerShown)caption(answer)};break
  case 'response.render.started':
-  if(turns.acceptsResponse(id)){stopIntro();gate(true);duck(true);status(raw?t('AI Joey · 随时可以打断','AI Joey · Interrupt anytime'):t('AI Joey · 麦克风已关闭','AI Joey · Mic off'));event('render')}
+  if(turns.acceptsResponse(id)){stopIntro();gate(true);duck(true);status('AI Joey');answerShown=true;speakCaption(answer);event('render')}
   break
  case 'response.done':
   if(d.response?.status==='cancelled')event('cancelled')
@@ -289,14 +399,14 @@ function message(e){
  }
 }
 async function post(path){
- const r=await fetch(api+path,{credentials:'omit',referrerPolicy:'no-referrer',method:'POST',headers:{'Content-Type':'application/json','X-Studio-Client':'studio-v2'},body:JSON.stringify({owner,consent:'2027-01-a'}),keepalive:path==='close',cache:'no-store'})
+ const r=await fetch(api+path,{credentials:'omit',referrerPolicy:'no-referrer',method:'POST',headers:{'Content-Type':'application/json','X-Studio-Client':'studio-v2'},body:JSON.stringify({owner,consent:'2027-01-a',night,game:selection,lang:language}),keepalive:path==='close',cache:'no-store'})
  const obj=await r.json()
  if(!r.ok)throw Error(obj.state||'error')
  return obj
 }
 function explore(title){
  $('deck').hidden=false;$('chat').hidden=true;$('recap').hidden=false;$('leave').hidden=$('seconds').hidden=true;$('skip').hidden=false
- el.dataset.step='done';$('result').textContent=title
+ el.dataset.step='done';$('ask').hidden=true;$('contact').hidden=true;$('result').textContent=title
  if(view==='joey'||view==='room')move('desk')
  for(const b of views)b.setAttribute('aria-pressed',String(b.dataset.to===(view==='desk'?'joey':view)))
 }
@@ -308,13 +418,13 @@ function disconnect(){
 function lastFrame(){
  clearInterval(clock);closingShot=false;cutRecord()
  $('seconds').hidden=true;$('leave').hidden=true;$('skip').hidden=false
- $('result').textContent=t('90 秒到了，下次见。','Time’s up. See you soon.');event('ended')
+ $('result').textContent=t('90 秒已到','Time’s up');event('ended')
 }
 async function finish(title,tail=false){
  if(ended||!started)return
  ended=true;closingShot=tail
  if(!tail)clearInterval(clock)
- clearTimeout(watchdog);clearTimeout(cutTimer);clearTimeout(pendingShot)
+ clearTimeout(watchdog);clearTimeout(cutTimer)
  stopIntro();delete el.dataset.live;gate(false);release();if(!tail)cutRecord();duck(false)
  try{ws?.close()}catch{}
  if(rtc){const client=rtc;rtc=null;client.exitRoom().catch(()=>{}).finally(()=>client.destroy())}
@@ -323,7 +433,7 @@ async function finish(title,tail=false){
  explore(title);$('receipt').textContent=t('正在确认关闭…','Closing…')
  if(tail){
    $('seconds').hidden=false;$('skip').hidden=true;$('leave').hidden=false
-   $('leave').textContent=t('结束 ×','End ×');$('leave').onclick=()=>{lastFrame();exit()}
+   $('leave').onclick=()=>{lastFrame();exit()}
  }else event('ended')
  let res=await post('close').catch(()=>({state:'unknown'}))
  for(let i=0;res.state==='closing'&&i<3;i++){
@@ -343,8 +453,8 @@ function reveal(){
  if(!video||!joined||ws?.readyState!==1||ended||ready)return
  ready=true;clearTimeout(watchdog);event('ready')
  if(intro.paused||intro.ended)stopIntro()
- if(queued)ask(queued)
- else if(!intro.paused)status(t('预录问候 · 已接通，随时插话','Recorded hello · Connected, speak anytime'))
+ if(queued)ask(queued,true)
+ else if(!intro.paused)status(t('预录开场 · 可随时插话','Recorded hello · Speak anytime'))
  else state()
 }
 function tick(){
@@ -356,7 +466,7 @@ function tick(){
 }
 function prepare(){
  sdk??=import('./trtc-5.22.1.js').catch(()=>null)
- if(!intro.hasAttribute('src')){intro.src='/explore/joey/welcome.mp4';intro.preload='auto';intro.load()}
+ if(!intro.hasAttribute('src')){intro.src='/explore/joey/hello-'+(zh?'':'en-')+(night?'night':'day')+'.mp4';intro.preload='auto';intro.load()}
 }
 async function connect(withMic){
  if(disposed||started||requesting||pending||!available||!$('agree').checked)return
@@ -370,21 +480,22 @@ async function connect(withMic){
    $('voice').disabled=!$('agree').checked;tell(t('未打开麦克风。可以只用文字，或允许后再试。','Microphone off. Use text or allow access and retry.'));return
   }
  }
- if(disposed||started||!modal.open||!$('agree').checked||document.hidden){if(!started)release();return}
+ if(disposed||started||review.open||!modal.open||!$('agree').checked||document.hidden){if(!started)release();return}
  pending=true;enabled()
  const [lib,styled]=await Promise.all([sdk,loadStyles()])
  pending=false
  if(disposed)return
  enabled()
  if(!lib||!styled||ctx.state==='closed'){release();tell(t('播放器加载失败，请刷新后重试。','Player unavailable. Reload to retry.'));return}
- if(disposed||started||!modal.open||document.hidden||!$('agree').checked){if(!started)release();return}
+ if(disposed||started||review.open||!modal.open||document.hidden||!$('agree').checked){if(!started)release();return}
  started=true;owner=crypto.randomUUID();enter()
  el.dataset.step='chat';$('skip').hidden=true;$('deck').hidden=$('leave').hidden=$('seconds').hidden=false
- status(t('预录问候 · 正在连接','Recorded hello · Connecting'));micUI()
+ keyboardMode(!withMic,false)
+ status(t('预录开场 · 连接中','Recorded hello · Connecting'));micUI()
  intro.onended=()=>{stopIntro();if(!ready)status(t('正在连接 · ','Connecting · ')+(raw&&hold?t('可以先说','You can speak now'):t('可以先输入问题','Type a question')));else state()}
- intro.onplaying=()=>event('intro')
+ intro.onplaying=()=>{event('intro');if(!ended&&!queued&&view==='joey')caption(greeting)}
  move('joey');event('begin')
- entryTimer=setTimeout(()=>{if(!ended&&!intro.paused&&view==='joey')el.dataset.intro=''},620)
+ entryTimer=setTimeout(()=>{if(!ended&&!intro.paused&&['joey','case'].includes(view))el.dataset.intro=''},620)
  intro.play().catch(()=>{if(!ended){stopIntro();if(!ready)status(t('正在连接，请稍候','Connecting…'));if(ctx?.state==='suspended')$('resume').hidden=false}})
  deadline=Date.now()+90000
  clock=setInterval(tick,160);watchdog=setTimeout(()=>{if(!ready)finish(t('连接超时，先看看作品。','Connection timed out. Explore the work below.'))},18500)
@@ -413,7 +524,7 @@ async function connect(withMic){
  }catch(e){finish(({busy:t('有人正在聊，先看看作品。','Someone is chatting. Explore the work below.'),full:t('本轮试玩已满。','Preview sessions are full.')})[e.message]||t('这次没有接通。','Couldn’t connect this time.'))}
 }
 function enabled(){
- const can=available&&document.body.dataset.sceneState==='ready'&&$('agree').checked
+ const can=available&&!review.open&&document.body.dataset.sceneState==='ready'&&$('agree').checked
  $('voice').disabled=!can||requesting||pending
  $('typing').disabled=!can||pending
 }
@@ -436,10 +547,10 @@ function checkSeats(){
  fetch(api+'seats',{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.json()).catch(()=>({state:'offline'})).then(a=>{
   if(disposed||started)return
   available=a.state==='ok'
-  $('choices').hidden=!available
+  $('voice').hidden=$('typing').hidden=$('choices').hidden=!available
   enabled()
   const loading=document.body.dataset.sceneState!=='ready'
-  tell(available?(loading?t('正在加载工作室…','Opening the studio…'):''):a.state==='busy'?t('有人正在聊，稍后再试。','Someone is chatting. Try again shortly.'):a.state==='full'?t('本轮试玩已满，仍可自由逛工作室。','This preview is full. You can still explore the studio.'):t('实时对话暂不可用。','Voice chat is temporarily unavailable.'))
+  tell(available?(loading?t('正在加载工作室…','Opening the studio…'):''):a.state==='busy'?t('有人正在聊，稍后再试。','Someone is chatting. Try again shortly.'):a.state==='full'?t('通话名额已满，欢迎直接联系。','Calls are full. You can still email Joey.'):t('实时对话暂不可用。','Voice chat is temporarily unavailable.'))
   if(!available&&a.state!=='full'){
    const retry=document.createElement('button')
    retry.textContent=t('重新查看','Check again');retry.type='button';retry.onclick=checkSeats;$('notice').append(' ',retry)

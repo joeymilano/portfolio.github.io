@@ -3,13 +3,15 @@ import {initLightMode} from './light-mode.mjs?v=20261230-silk1';
 import {initAmbient} from './ambient.mjs?v=20270101-voice1';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
-import {parseLocation,buildLocation,resolveLanguage,validId} from './state.mjs?v=20261212-computer1';
+import {parseLocation,buildLocation,resolveLanguage,validId} from './state.mjs?v=20270101-studio2';
 import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20270101-voice1';
 import {photography} from './photography.mjs?v=20260928-wall12';
 import {DISCOVERIES,readDiscoveries,saveDiscovery,localNote,saveLocalNote} from './discoveries.mjs?v=20260929-p2';
 const dialog=document.querySelector('#content-panel'),content=document.querySelector('#panel-content'),status=document.querySelector('#scene-status');
 let saved;try{saved=localStorage.getItem('lang')}catch{}
-let state=parseLocation(location.href),language=resolveLanguage(state.language,saved),selected=null,returnFocus=null,sceneState='loading',revealTimer=0,revealSerial=0,disposeGame=null,workTimer=0;
+let zone;try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone}catch{}
+const preferences=[...(navigator.languages||[]),navigator.language];
+let state=parseLocation(location.href),language=resolveLanguage(state.language,saved,preferences,zone),selected=null,returnFocus=null,sceneState='loading',revealTimer=0,revealSerial=0,disposeGame=null,workTimer=0;
 const t=key=>copy[language][key];
 const privateStorage={getItem:key=>{try{return localStorage.getItem(key)}catch{return null}},setItem:(key,value)=>{try{localStorage.setItem(key,value)}catch{throw Error('Storage unavailable')}}};
 const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
@@ -68,7 +70,7 @@ function appendPhotography(){
 function discoverySection(){const found=readDiscoveries(privateStorage),box=el('section',null,'studio-discovery');box.append(el('h2',t('discoveryTitle'),'editorial-label'),el('p',`${found.length} / ${DISCOVERIES.length} · ${t('discoveryHint')}`));const list=el('ol',null,'discovery-list');for(const id of DISCOVERIES)list.append(el('li',found.includes(id)?t(`discovery_${id}`):t('discoveryHidden'),found.includes(id)?'found':''));box.append(list);if(found.length===DISCOVERIES.length){const art=el('div',null,'studio-reward');art.innerHTML='<div class="reward-sun"></div><div class="reward-window"><i></i><i></i><i></i></div><div class="reward-desk"></div><strong>AFTER HOURS / 2026</strong>';box.append(el('p',t('rewardIntro')),art)}return box}function appendDiscovery(){content.append(discoverySection())}
 function discoveryButton(id,label,threshold=1){const button=el('button',id==='monitor'?(language==='zh'?'用用这台电脑':'Use the computer'):t(label),'detail-trigger'),status=el('span','','detail-response');let taps=0,done=false;button.type='button';status.setAttribute('role','status');button.addEventListener('click',()=>{if(id==='monitor'){select('computer',{trigger:button});return}if(done)return;if(++taps<threshold){status.textContent=t('detailAgain');return}done=true;button.setAttribute('aria-disabled','true');status.textContent=t(`discovery_${id}`);emit('studio:discover',{id})});const row=el('div',null,'detail-row');row.append(button,status);return row}
 function appendGuestbook(target){const box=el('section',null,'studio-guestbook');box.append(el('h2',t('guestbookTitle'),'editorial-label'),el('p',t('guestbookPrivate')));const note=el('textarea');note.maxLength=500;note.rows=4;note.value=localNote(privateStorage);note.setAttribute('aria-label',t('guestbookTitle'));note.placeholder=t('guestbookPlaceholder');const save=el('button',t('guestbookSave'),'small-button'),status=el('p','','guestbook-status');status.setAttribute('role','status');save.addEventListener('click',()=>{status.textContent=saveLocalNote(privateStorage,note.value)?t('guestbookSaved'):t('guestbookFailed')});box.append(note,save,status);target.append(box)}
-async function appendGame(){const host=el('div',null,'sword-host');content.querySelector('#panel-title').after(host);try{const {mountSword}=await import('./sword/game.mjs?v=20261230-print1');if(selected!=='games'||!host.isConnected)return;disposeGame=mountSword(host,language)}catch{host.replaceChildren(el('p',t('gameFailed')));const retry=el('button',t('gameRetry'),'small-button');retry.addEventListener('click',()=>{host.remove();appendGame()});host.append(retry)}}
+async function appendGame(){const host=el('div',null,'sword-host');host.addEventListener('click',()=>pickGame('sword'),true);content.querySelector('#panel-title').after(host);try{const {mountSword}=await import('./sword/game.mjs?v=20261230-print1');if(selected!=='games'||!host.isConnected)return;disposeGame=mountSword(host,language)}catch{host.replaceChildren(el('p',t('gameFailed')));const retry=el('button',t('gameRetry'),'small-button');retry.addEventListener('click',()=>{host.remove();appendGame()});host.append(retry)}}
 async function appendAquarium(){
  const host=el('section',null,'reef-host');
  host.setAttribute('aria-label',t('aquarium'));
@@ -110,13 +112,20 @@ function appendComputer(heading,startApp){
 // Mount only when the original About panel opens. The room and profile also work offline.
 let disposeCall=null;
 function unmountCall(){disposeCall?.();disposeCall=null}
+// Remember only a game selection in this tab, never a visitor's words.
+let lastGame='sword';
+try{lastGame=sessionStorage.getItem('joey-game')||lastGame}catch{}
+function pickGame(key){
+ lastGame=key;
+ try{sessionStorage.setItem('joey-game',key)}catch{}
+}
 function offerCall(heading){
  const slot=el('section',null,'joey-invite');
  heading.after(slot);
  const lang=language;
- import('./joey/call.mjs?v=20270101-voice1').then(({install})=>{
+ import('./joey/call.mjs?v=20270101-studio2').then(({install})=>{
   if(selected!=='about'||!slot.isConnected||lang!==language)return;
-  disposeCall=install(slot,lang,dialog,()=>select(null),emitFrame);
+  disposeCall=install(slot,lang,dialog,()=>select(null),emitFrame,lastGame);
  }).catch(()=>slot.remove());
 }
 function render(startApp){unmountCall();disposeGame?.();disposeGame=null;dialog.dataset.collection=['books','music'].includes(selected)?selected:'';dialog.dataset.panel=selected||'';disposeMedia();content.replaceChildren();const heading=el('h1',t(selected==='work'?'allwork':selected));heading.id='panel-title';heading.tabIndex=-1;content.append(heading);
@@ -145,6 +154,8 @@ function render(startApp){unmountCall();disposeGame?.();disposeGame=null;dialog.
    }
    body.append(title,el('p',game.description[language],'featured-summary'));
    card.append(visual,body);
+   const key=({'https://modulife.pages.dev/':'modu','/delivery-chaos':'cat','/pleasurecontract':'cards'})[game.path];
+   if(key)card.addEventListener('click',event=>{if(event.target.closest('a'))pickGame(key)},true);
    grid.append(card);
   }
   content.append(grid,link(language==='zh'?'武松打虎 · 进入游戏':'Wu Song · Play','https://shadow-lantern-theatre.pages.dev/','featured-title ext-link'));
@@ -162,7 +173,7 @@ function render(startApp){unmountCall();disposeGame?.();disposeGame=null;dialog.
  const details={work:['monitor','detailMonitor',1],finfold:['monitor','detailMonitor',1],music:['record','detailRecord',1],books:['books','detailBooks',1],about:['portrait','detailLamp',3],photography:['photography','detailPhoto',1]};if(details[selected]){const row=discoveryButton(...details[selected]);if(selected==='work')content.querySelector('#panel-title').after(row);else content.append(row)}
 
 }
-function syncLanguage(){try{localStorage.setItem('lang',language)}catch{}document.documentElement.lang=language;document.title=t('title');document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=t(n.dataset.copy));const mastheadResume=document.querySelector('#studio-navigation a[data-copy="resume"]');if(mastheadResume)mastheadResume.href=resumePath(language);document.querySelector('#language').textContent=language==='en'?'EN / 中文':'中文 / EN';document.querySelector('#language').setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换为英语');document.querySelector('#panel-close').setAttribute('aria-label',t('close'));document.querySelector('.studio-mode')?.setAttribute('aria-label',t('viewToggle'));document.querySelector('.loading-links')?.setAttribute('aria-label',t('loadingNav'));document.querySelector('.hotspots')?.setAttribute('aria-label',t('hotspotsLabel'));for(const b of document.querySelectorAll('[data-object]')){const key=b.dataset.object;const label=key==='finfold'?(language==='zh'?'用电脑':'Use computer'):t(key);const talk=key==='about'?(language==='zh'?'和 AI Joey 聊聊':'Talk to AI Joey'):null;b.setAttribute('aria-label',talk?label+' · '+talk:label);b.querySelector('span').textContent=talk||label}status.textContent=sceneState==='loading'?'':t(sceneState);document.querySelector('.scene-loader').setAttribute('aria-label',t('loading'));emit('studio:language',{language});}
+function syncLanguage(){if(new URLSearchParams(location.search).has('lang'))try{localStorage.setItem('lang',language)}catch{}document.documentElement.lang=language;document.title=t('title');document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=t(n.dataset.copy));const mastheadResume=document.querySelector('#studio-navigation a[data-copy="resume"]');if(mastheadResume)mastheadResume.href=resumePath(language);document.querySelector('#language').textContent=language==='en'?'EN / 中文':'中文 / EN';document.querySelector('#language').setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换为英语');document.querySelector('#panel-close').setAttribute('aria-label',t('close'));document.querySelector('.studio-mode')?.setAttribute('aria-label',t('viewToggle'));document.querySelector('.loading-links')?.setAttribute('aria-label',t('loadingNav'));document.querySelector('.hotspots')?.setAttribute('aria-label',t('hotspotsLabel'));for(const b of document.querySelectorAll('[data-object]')){const key=b.dataset.object;const label=key==='finfold'?(language==='zh'?'用电脑':'Use computer'):t(key);const talk=key==='about'?(language==='zh'?'和 AI Joey 聊聊':'Talk to AI Joey'):null;b.setAttribute('aria-label',talk?label+' · '+talk:label);b.querySelector('span').textContent=talk||label}status.textContent=sceneState==='loading'?'':t(sceneState);document.querySelector('.scene-loader').setAttribute('aria-label',t('loading'));emit('studio:language',{language});}
 function select(id,{historyMode='push',trigger=null,app}={}){
  id=validId(id);
  if(id===selected)return;

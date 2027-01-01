@@ -1,91 +1,163 @@
 body[data-joey=active] #studio>:not(#scene-root){visibility:hidden!important;pointer-events:none!important}
 #joey-cinema{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;background:transparent;box-shadow:none;border:0;border-radius:0;transform:none;transition:none;animation:none;backdrop-filter:none}
 #joey-cinema::backdrop{background:transparent;backdrop-filter:none}
-#dialogue{--gold:#ffda9f;--pad:clamp(22px,4.2vw,78px);--foot:max(4vh,env(safe-area-inset-bottom),20px);position:fixed;inset:0;z-index:80;isolation:isolate;color:#fffaf1;font:16px/1.5 "Helvetica Neue","PingFang SC",sans-serif;letter-spacing:0;background:none}
-#dialogue [hidden]{display:none!important}#dialogue *{box-sizing:border-box}
-#dialogue :is(button,a){font:inherit;cursor:pointer;text-decoration:none;border:0;border-radius:0;color:inherit;background:none;padding:0;transition:color .16s,opacity .16s,background .18s}
-#dialogue :is(button,a):focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+#dialogue{--gold:#ffda9f;--pad:clamp(20px,4vw,78px);--foot:max(4.8vh,env(safe-area-inset-bottom),20px);position:fixed;inset:0;isolation:isolate;color:#fffaf1;font:15px/1.5 "Helvetica Neue","PingFang SC",sans-serif;letter-spacing:0}
+#dialogue [hidden]{display:none!important}
+#dialogue *{box-sizing:border-box}
+#dialogue :is(button,a){font:inherit;cursor:pointer;text-decoration:none;border:0;border-radius:0;color:inherit;background:none;padding:0;min-width:0;min-height:0;text-transform:none;letter-spacing:0;transition:color .18s,opacity .18s,background .18s}
+#dialogue :is(button,a):focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #dialogue button:not(:disabled):hover,#dialogue a:hover{color:var(--gold)}
-#dialogue button:disabled{opacity:.55;cursor:default}
 #dialogue .veil,#liveview,#intro{position:absolute;inset:0;pointer-events:none}
-#dialogue .veil{background:linear-gradient(0deg,#0c0a08bd,transparent 74%),linear-gradient(90deg,#100e0caa,transparent 68%),linear-gradient(180deg,#15121155,transparent 24%);z-index:-1}
-#dialogue:not([data-step=home]) .veil{background:linear-gradient(0deg,#08080be0,transparent 42%,transparent 77%,#0b0c1077)}
-#dialogue:is([data-view=music],[data-view=games]) .veil{background:linear-gradient(0deg,#08080bec,transparent 42%,transparent 77%,#0b0c1066),linear-gradient(-90deg,#14110edd,transparent 52%)}
-#liveview,#intro{z-index:-2;opacity:0;background:#101116;width:100%;height:100%;transition:opacity .145s ease-out;object-fit:cover}
-#intro{z-index:-2}
+#dialogue .veil{background:linear-gradient(0deg,#090807c9,transparent 35%,transparent 78%,#0e0c0a77);z-index:-1}
+#dialogue:is([data-view=music],[data-view=games]) .veil{background:linear-gradient(0deg,#090807b5,transparent 44%,transparent 77%,#0e0c0a77),linear-gradient(-90deg,#100f0ef2,transparent 54%)}
+#liveview,#intro{z-index:-2;opacity:0;background:#101116;width:100%;height:100%;transition:opacity .18s ease-out;object-fit:cover}
 #liveview video{object-fit:cover!important;width:100%!important;height:100%!important}
-#dialogue[data-view=joey][data-live] #liveview,#dialogue[data-view=joey][data-intro] #intro{opacity:1}
-#dialogue .mast,#dialogue .bar{position:absolute;display:flex;align-items:center;gap:22px;top:max(4.5vh,env(safe-area-inset-top),18px);left:var(--pad);height:44px}
-#autograph svg{width:124px;height:40px;display:block;color:white}
+#dialogue:is([data-view=joey],[data-view=case])[data-live] #liveview,#dialogue:is([data-view=joey],[data-view=case])[data-intro] #intro{opacity:1}
+#dialogue .mast,#dialogue .bar{position:absolute;display:flex;align-items:center;gap:18px;top:max(4vh,env(safe-area-inset-top),14px);left:var(--pad);height:44px;z-index:2}
+#autograph svg{width:111px;height:38px;display:block;fill:currentColor;color:white}
 #dialogue .bar{left:auto;right:var(--pad);font-size:14px;font-weight:500}
-#seconds,#dialogue .mast span,#dialogue .eyeline{font:500 11px/1.5 "SF Mono",Menlo,monospace;letter-spacing:2px}
-#dialogue .eyeline{color:var(--gold);margin:0 0 16px}
-#seconds{color:var(--gold);font-size:16px;letter-spacing:1px}#seconds.urgent{color:#ffae84}
-#dialogue #leave{padding:9px 14px;background:#17141069;border:1px solid #fff5;border-radius:24px}
-#dialogue h1,#dialogue h2{font:500 clamp(46px,5.4vw,94px)/1.14 "Songti SC",STSong,serif;margin:0;letter-spacing:-2px;white-space:nowrap;color:inherit}
-#dialogue h2{font-size:clamp(32px,3.7vw,66px)}
-#dialogue .actions{display:flex;align-items:center;gap:26px;font-size:15px}
-#dialogue .gold,#dialogue #resume,#dialogue #spin{border-radius:100px;background:var(--gold);color:#241708;font-weight:600;padding:14px 25px}
-#dialogue .gold:not(:disabled):hover,#dialogue #resume:hover,#dialogue #spin:hover{background:#ffedce;color:#211506}
-#dialogue #project{position:absolute;right:var(--pad);top:42%;transform:translateY(-50%);width:min(28%,440px);text-shadow:0 2px 16px #130c06aa;animation:fade .5s ease-out}
-#dialogue #detail{font-size:15px;margin:13px 0 24px}
-#dialogue #project .actions{font-size:14px;gap:18px}
-#dialogue #project #visit{border-bottom:1px solid #ffda9f96;padding:4px 0}
-#dialogue #spin{padding:10px 17px}
-#track{max-width:295px;height:2px;background:#fff3;margin-top:22px}#track i{background:var(--gold);width:0;display:block;height:100%}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-#deck{position:absolute;bottom:var(--foot);width:min(590px, calc(100% - var(--pad) * 2));left:50%;transform:translateX(-50%);text-align:center}
-#dialogue #views{display:flex;justify-content:center;gap:28px;margin:0 0 14px;font-size:13px;background:none;color:#ffffffe0}
-#dialogue #views button{padding:6px 0;border-bottom:1px solid transparent;letter-spacing:.4px;text-shadow:0 1px 5px #000}
-#dialogue #views button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
-#dialogue #ask{display:flex;align-items:center;background:#151518ca;backdrop-filter:blur(20px);border:1px solid #fff4;border-radius:40px;padding:6px;gap:6px}
-#dialogue #ask:focus-within{border-color:#f8ce95}
-#dialogue #line{margin:0;outline:0;border:0;color:inherit;padding:0 10px;background:transparent;flex:1;min-width:0;width:0;font:inherit}
-#dialogue #line::placeholder{color:#eee9}
-#dialogue #submit,#dialogue #mic{background:var(--gold);color:#22190e;padding:0;width:42px;height:42px;font-size:23px;white-space:nowrap;border-radius:24px}
-#dialogue #mic{color:#fff;background:#fff2;font-size:14px;width:70px}
-#dialogue #mic[aria-pressed=true]{color:#211709;background:#ffda9f}
-#dialogue .state{display:flex;align-items:center;justify-content:center;gap:9px;margin:9px 0 13px;color:#ffe5bc;font-size:13px;letter-spacing:.5px}
-#dialogue .state b{width:6px;height:6px;border-radius:50%;background:currentColor}
-#dialogue #resume{padding:4px 9px}
-#caps{font-size:clamp(17px,1.55vw,25px);font-weight:520;line-height:1.44;text-shadow:0 2px 7px #000;max-height:2.88em;overflow:auto;overflow-wrap:anywhere}
-#recap{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:center;font-size:15px}#recap #receipt{font-size:13px;color:#fffc}#dialogue #recap button{color:var(--gold)}
-@media(max-width:760px),(max-aspect-ratio:1/1){
-#dialogue .mast span{display:none}#autograph svg{width:94px}
-#dialogue .bar{font-size:13px;gap:12px}
-#dialogue .actions{gap:18px;font-size:14px}#dialogue .gold{padding:13px 20px}
-#dialogue #project{width:calc(100% - 2 * var(--pad));top:auto;transform:none;bottom:calc(var(--foot) + 205px)}
-#dialogue:not([data-step=chat]) #project{bottom:calc(var(--foot) + 125px)}
-#dialogue #project h2{font-size:30px}#dialogue #detail{margin:5px 0 9px;font-size:13px}
-#dialogue #views{margin-bottom:8px;font-size:12px;gap:21px}
-#dialogue .state{margin:6px 0 9px;font-size:12px}
-#dialogue #mic{width:55px}#dialogue #line{padding:0 4px}
-#dialogue:is([data-view=music],[data-view=games]) .veil{background:linear-gradient(0deg,#08080bf0 8%,#08080baa 37%,transparent 63%,transparent 77%,#0b0c1077)}
-#track{margin-top:12px}
+#seconds,#dialogue .eyeline{font:400 12px/1.4 Menlo,monospace;letter-spacing:1.5px}
+#seconds{color:#fff6e5;border-left:1px solid #ffffff61;padding-left:16px;text-shadow:0 1px 5px #000}
+#seconds.urgent{color:#ffac81}
+#dialogue #contact,#dialogue #skip{padding:11px 0;text-shadow:0 1px 6px #221c10bb}
+#dialogue #leave,#dialogue #controls{border-radius:50px;background:#141410a3;box-shadow:inset 0 0 0 1px #ffffff26,0 4px 25px #100a070e;backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
+#dialogue #leave{display:grid;place-items:center;width:40px;height:40px;background:#221f1b5c}
+#dialogue #project{position:absolute;right:var(--pad);top:46%;transform:translateY(-50%);width:min(29%,416px);text-shadow:0 2px 16px #130c06aa;animation:joey-in .38s ease-out}
+#dialogue .eyeline{color:var(--gold);margin:0 0 14px;font-size:10px;letter-spacing:2px}
+#dialogue h2{font:500 clamp(30px,3.3vw,56px)/1.14 "Songti SC",Georgia,serif;margin:0;letter-spacing:-.04em;color:inherit}
+#dialogue #detail{font-size:15px;line-height:1.65;margin:12px 0 22px;color:#fff9}
+#dialogue #project #detail{color:#f5f1e9e6}
+#dialogue .actions{display:flex;align-items:center;gap:20px;font-size:14px}
+#dialogue #visit{color:#ffe2b4;padding:6px 0;border-bottom:1px solid #ffda9f80}
+#dialogue #spin,#dialogue #resume{padding:10px 17px;border-radius:50px;background:var(--gold);color:#22190c;font-weight:550}
+#dialogue #spin:hover,#dialogue #resume:hover{background:#fff0ce;color:#211506}
+#dialogue #resume{padding:5px 10px}
+#track{width:100%;height:2px;background:#fff3;margin-top:22px}
+#track i{background:var(--gold);width:0;display:block;height:100%}
+#dialogue[data-view=case] #project{width:clamp(218px,23vw,360px);right:3.5%;top:44%;background:#151411c9;border:1px solid #ffffff30;backdrop-filter:blur(25px);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0f0d0b28}
+#dialogue #caseImage{display:block;width:100%;aspect-ratio:1.95;object-fit:cover;object-position:center}
+#dialogue[data-view=case] .copy{padding:18px 20px}
+#dialogue[data-view=case] .eyeline{font-size:9px;margin-bottom:8px}
+#dialogue[data-view=case] h2{font-size:clamp(22px,2vw,35px)}
+#dialogue[data-view=case] #detail{font-size:13px;margin:7px 0 12px}
+#dialogue[data-view=case] .actions{font-size:13px;justify-content:space-between}
+#dialogue #nextCase{padding:7px 0;color:#eee9df}
+@keyframes joey-in{from{opacity:0;translate:12px 0}to{opacity:1;translate:0}}
+#dialogue #deck{position:absolute;bottom:var(--foot);left:50%;transform:translateX(-50%);width:min(700px,calc(100% - 28px));display:flex;align-items:center;flex-direction:column;text-align:center;gap:13px}
+#dialogue #chat{width:100%}
+#dialogue #caps{font-size:clamp(17px,1.48vw,24px);font-weight:480;line-height:1.48;text-shadow:0 1px 6px #000,0 1px 18px #130f0a;max-height:2.96em;overflow:auto;overflow-wrap:anywhere;text-wrap:pretty;scrollbar-width:thin}
+#dialogue #caps:not(:empty){margin:0 auto 12px;max-width:32em}
+#dialogue .state{display:flex;align-items:center;justify-content:center;gap:9px;color:#ffefd6;text-shadow:0 2px 7px #000;font-size:13px;letter-spacing:.04em}
+#dialogue .state b{display:flex;gap:2px;align-items:center;color:var(--gold);height:16px}
+#dialogue .state i{width:2px;height:5px;background:currentColor;border-radius:1px}
+#dialogue .state i:nth-child(2){height:11px;animation-delay:-.2s}
+#dialogue .state i:nth-child(3){height:16px;animation-delay:-.4s}
+#dialogue .state i:nth-child(4){height:8px;animation-delay:-.5s}
+#dialogue:has(#mic[aria-pressed=true]) .state i{animation-name:speaking;animation-iteration-count:infinite;animation-duration:.86s;animation-direction:alternate}
+@keyframes speaking{0%,100%{transform:scaleY(.6)}50%{transform:scaleY(1)}}
+#dialogue #controls,#dialogue #views,#dialogue #ask,#dialogue #composeLine{display:flex;align-items:center;justify-content:center}
+#dialogue #controls{padding:6px;max-width:100%;gap:8px}
+#dialogue #views{background:none;margin:0;gap:2px;font-size:14px;color:#fffcf1d1}
+#dialogue #views button{padding:0 clamp(10px,1.1vw,17px);height:42px;border-radius:26px;white-space:nowrap}
+#dialogue #views button[aria-pressed=true]{color:#ffe3b7;background:#fff1}
+#dialogue #ask{gap:4px}
+#dialogue #ask:before{content:"";height:17px;width:1px;background:#fff3;margin-right:7px}
+#dialogue :is(#mic,#keys,#submit){display:grid;place-items:center;width:42px;height:42px;border-radius:50%;flex:none}
+#dialogue #mic[aria-pressed=true],#dialogue #submit{background:var(--gold);color:#22190e}
+#dialogue #mic[aria-pressed=true] .off{display:none}
+#dialogue #keys[aria-expanded=true]{color:var(--gold)}
+#dialogue #composeLine{gap:4px;min-width:0}
+#dialogue #line{margin:0;box-shadow:none;outline:0;border:0;color:inherit;padding:0 8px;background:transparent;min-width:0;width:clamp(130px,15vw,235px);font:400 16px/1.4 "Helvetica Neue","PingFang SC",sans-serif}
+#dialogue #line::placeholder{color:#ede9e0a1}
+#dialogue #controls:focus-within{box-shadow:inset 0 0 0 1px #f7d6a280}
+#dialogue #recap{display:flex;gap:6px 14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px;text-shadow:0 1px 5px #000}
+#dialogue #recap button{color:var(--gold);padding:6px 2px}
+#dialogue #receipt{font-size:12px;color:#e7dfce}
+@media(max-width:780px),(max-aspect-ratio:1/1){
+ #dialogue{--foot:max(22px,env(safe-area-inset-bottom))}
+ #dialogue .bar,#dialogue .mast{gap:12px;font-size:13px;top:max(17px,env(safe-area-inset-top))}
+ #autograph svg{width:86px}#seconds{font-size:11px;padding-left:10px}
+ #dialogue .veil{background:linear-gradient(0deg,#090807ed,transparent 42%,transparent 84%,#0e0c0a77)}
+ #dialogue:is([data-view=music],[data-view=games]) .veil{background:linear-gradient(0deg,#08080bf2 8%,#08080baf 36%,transparent 62%,transparent 79%,#0b0c1077)}
+ #dialogue #views{font-size:13px}
+ #dialogue #views button{padding:0 clamp(6px,2.1vw,13px)}
+ #dialogue #deck{gap:9px;width:min(500px,calc(100% - 22px))}
+ #dialogue #controls{gap:3px;padding:5px}
+ #dialogue #ask{gap:2px}
+ #dialogue #ask:before{margin-right:3px}
+ #dialogue #mic,#dialogue #keys,#dialogue #submit{width:40px;height:40px}
+ #dialogue[data-typing][data-step=chat] #controls{flex-direction:column;gap:0;border-radius:26px}
+ #dialogue[data-typing][data-step=chat] #views button{height:34px;padding:0 14px}
+ #dialogue[data-typing] #ask{padding-top:3px}
+ #dialogue[data-typing] #ask:before{display:none}
+ #dialogue #line{width:min(216px,calc(100vw - 180px))}
+ #dialogue #caps{font-size:16px}
+ #dialogue .state{font-size:12px}
+ #dialogue #caps:not(:empty){margin-bottom:6px}
+ #dialogue #project,#dialogue[data-view=case] #project{width:calc(100% - var(--pad)*2);right:var(--pad);top:auto;bottom:calc(var(--foot) + 159px);transform:none}
+ #dialogue[data-typing][data-step=chat] #project{bottom:calc(var(--foot) + 195px)}
+ #dialogue #project h2{font-size:29px}#dialogue #detail{margin:4px 0 7px;font-size:13px}
+ #dialogue #track{margin-top:10px}
+ #dialogue .eyeline{margin-bottom:6px}
+ #dialogue[data-view=case] #project{display:flex;align-items:center;gap:14px;max-width:400px;left:50%;transform:translateX(-50%);right:auto;padding:9px 13px 9px 9px;border-radius:15px}
+ #dialogue[data-view=case] #caseImage{width:30%;height:78px;border-radius:9px}
+ #dialogue[data-view=case] .copy{flex:1;padding:0}
+ #dialogue[data-view=case] .eyeline{margin:0 0 3px;font-size:8px}
+ #dialogue[data-view=case] h2{font-size:21px}
+ #dialogue[data-view=case] #detail{display:none}
+ #dialogue[data-view=case] .actions{gap:6px;font-size:12px}
+}
+@media(max-width:370px){
+ #dialogue{--pad:14px}
+ #dialogue #views{font-size:12px}
+ #dialogue #views button{padding-inline:5px}#dialogue .bar,#dialogue .mast{gap:8px;font-size:12px}
+ #autograph svg{width:70px}
+ #dialogue #mic,#dialogue #keys,#dialogue #submit{width:37px;height:37px}
+ #dialogue #project .eyeline,#dialogue #project #detail{display:none}
+ #dialogue #project h2{font-size:22px;margin-bottom:5px}
+ #dialogue[data-view=case] #project h2{font-size:19px}
+}
+@media(max-height:610px) and (orientation:landscape){
+ #dialogue{--foot:10px}
+ #dialogue .mast,#dialogue .bar{top:6px}
+ #dialogue #project .eyeline,#dialogue #project #detail,#dialogue #track,#dialogue #project #caseImage{display:none}
+ #dialogue #project,#dialogue[data-view=case] #project,#dialogue[data-typing][data-step=chat] #project{top:60px;right:var(--pad);left:auto;width:auto;max-width:40%;transform:none;bottom:auto}
+ #dialogue #project h2{font-size:22px}
+ #dialogue #caps{max-height:1.48em}
+ #dialogue #controls{padding:3px;flex-direction:row!important}
+ #dialogue #views{font-size:12px}
+ #dialogue #views button,#dialogue[data-typing][data-step=chat] #views button{padding:0 7px;height:35px}
+ #dialogue #line{width:120px}
+ #dialogue #controls button:not([data-to]){width:36px;height:36px}
+ #dialogue #deck{gap:5px}
 }
 @media(prefers-reduced-motion:reduce){#dialogue *{transition:none!important;animation:none!important}}
-#dialogue #recap button{color:var(--gold);padding:8px 3px}
-#dialogue button{min-width:0;min-height:0;text-transform:none;letter-spacing:0}
-#dialogue #views button{line-height:1.45}
-#dialogue #line{box-shadow:none}
-#dialogue #project p{color:inherit}
-#dialogue .bar,#dialogue .mast{z-index:1}
-#dialogue #autograph svg{fill:currentColor}
-@media(max-height:510px) and (orientation:landscape){
- #dialogue .mast,#dialogue .bar{top:6px}
- #dialogue .eyeline,#dialogue #detail,#dialogue #track{display:none}
- #dialogue #project{top:56px;right:var(--pad);width:auto;text-align:right;transform:none;bottom:auto}
- #dialogue #project h2{font-size:23px}
- #dialogue #deck{bottom:8px;max-width:450px}
- #dialogue #views{margin-bottom:2px}
- #caps{max-height:1.44em}
+/* Let the landscape portrait breathe on phones. Controls sit below the picture. */
+@media(max-aspect-ratio: 4/5){
+ #dialogue{--shot-top:max(75px,11dvh,calc(56px + env(safe-area-inset-top)));--shot-height:min(111vw,55dvh)}
+ #dialogue #intro,#dialogue #liveview{inset:var(--shot-top) 0 auto;width:100%;height:var(--shot-height);object-position:53% 50%;mask-image:linear-gradient(180deg,transparent,#000 7%,#000 78%,transparent 100%);transition:opacity .22s,height .4s}
+ #dialogue #liveview video{object-position:53% 50%!important}
+ #dialogue:is([data-live],[data-intro]):is([data-view=joey],[data-view=case]){background:#11110f}
+ #dialogue:is([data-live],[data-intro]):is([data-view=joey],[data-view=case]) .veil{background:linear-gradient(0deg,#100f0e,transparent 30%)}
+ #dialogue[data-view=case]{--shot-height:min(100vw,48dvh)}
+ #dialogue #caps{font-size:17px;line-height:1.55;max-height:3.1em;padding-inline:5px}
+ #dialogue[data-view=joey] #caps{max-height:4.65em}
+ #dialogue #deck{bottom:max(4.6dvh,env(safe-area-inset-bottom),18px)}
+ #dialogue #project,#dialogue[data-view=case] #project{bottom:calc(max(4.6dvh,env(safe-area-inset-bottom),18px) + 162px)}
+ #dialogue[data-typing][data-step=chat] #project{bottom:calc(max(4.6dvh,env(safe-area-inset-bottom),18px) + 200px)}
+ #dialogue[data-step=chat][data-view=joey] .state{margin:0 auto 6px}
+ #dialogue[data-view=joey]:is([data-intro],[data-live]) #caps:not(:empty){margin-bottom:clamp(12px,3.3vh,30px)}
+ #dialogue #controls{background:#2d2b278c}
 }
-@media(max-width:360px),(max-height:665px){
- #dialogue #project .eyeline,#dialogue #detail{display:none}
- #dialogue #project h2{font-size:23px;margin-bottom:6px}
- #dialogue #project{bottom:calc(var(--foot) + 178px)}
- #dialogue #track{margin-top:6px}
- #dialogue #views{gap:14px}
- #dialogue .bar{gap:7px}#autograph svg{width:72px}#dialogue #leave{padding:6px 9px}
+@media(max-aspect-ratio:4/5){
+ #dialogue[data-view=joey]:is([data-intro],[data-live]) #caps{max-width:21em;text-wrap:balance;line-height:1.65;max-height:4.95em}
+ #dialogue[data-view=joey][data-intro] #caps{font:500 clamp(18px,5vw,24px)/1.55 "Songti SC",Georgia,serif;max-width:17em;margin-bottom:clamp(14px,5dvh,55px)}
 }
-@media(max-width:420px){#dialogue #views button{white-space:nowrap;font-size:11px}}
+@media(max-height:685px) and (max-aspect-ratio:4/5){
+ #dialogue[data-view=joey][data-intro] #caps{font-size:17px;margin-bottom:12px}
+ #dialogue[data-view=case]{--shot-height:min(91vw,44dvh)}
+}
+#dialogue[data-intro] #caps{white-space:pre-line;text-wrap:balance}
+@media(max-aspect-ratio:4/5){
+ #dialogue[data-view=joey][data-intro] #caps{max-width:19.5em;line-height:1.5;max-height:4.5em}
+}

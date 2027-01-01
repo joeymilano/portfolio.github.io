@@ -129,21 +129,7 @@ function applyQuality(){
  root.dataset.quality=String(quality.level);
 }
 const roomEye=mobile=>mobile?[.78,2,5.8]:[.44,1.78,4.48];
-// Keep the sword game artwork intact outside the guided close-up.
-let gameArt=null,card=null,loadingCard=false;
-function cabinet(){
- const screen=scene?.getObjectByName('arcade_game_screen');
- if(!screen)return;
- gameArt??=screen.material.map;
- screen.material.map=touring==='games'&&card?card:gameArt;
- if(touring!=='games'||loadingCard||card)return;
- loadingCard=true;
- new THREE.TextureLoader().load('/explore/assets/games/modu-life-v1.webp',texture=>{
-  loadingCard=false;
-  if(disposed){texture.dispose();return}
-  texture.colorSpace=THREE.SRGBColorSpace;card=texture;cabinet();markInput(true);
- },undefined,()=>{loadingCard=false});
-}
+// A tour changes only the camera. Keep the original game texture in every shot.
 let visiting=false,meetingDesk=false,touring=null,needleDown=false;
 window.addEventListener('studio:tour',({detail})=>{
  const target=detail?.id;
@@ -151,7 +137,6 @@ window.addEventListener('studio:tour',({detail})=>{
  touring=target==='games'||target==='music'?target:null;
  meetingDesk=target==='desk';
  visiting=meetingDesk||target==='joey';
- cabinet();
  needleDown=touring==='music'&&detail.playing===true;
  cameraPose();markInput(true);resume();
 });
