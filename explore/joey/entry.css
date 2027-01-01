@@ -13,7 +13,7 @@
 }
 .hotspots button[data-object=about][data-visible=false] span{pointer-events:none}
 #content-panel .joey-invite:empty{display:none}
-#content-panel .joey-invite{margin:0 0 23px;padding:16px 0 20px;border-block:1px solid #f0e4ce31;color:#f9f4e8;letter-spacing:0;font:14px/1.55 'Helvetica Neue','PingFang SC',Arial,sans-serif}
+#content-panel .joey-invite{margin:0 0 23px;padding:16px 0 20px;border-block:1px solid var(--line);color:#f9f4e8;letter-spacing:0;font:14px/1.55 'Helvetica Neue','PingFang SC',Arial,sans-serif}
 .joey-heading,.joey-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .joey-heading strong{font-weight:550;font-size:17px}
 .joey-heading small{margin-left:auto;color:#eac796;font:500 12px/1.5 Menlo,monospace}
