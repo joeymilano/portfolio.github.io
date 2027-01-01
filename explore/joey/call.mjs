@@ -1,6 +1,6 @@
 import {Turns,intent} from './tour.mjs?v=20270101-studio2'
 import {inquiry,gallery,gameChoice} from './business.mjs?v=20270101-studio2'
-import {gameProjects,resumePath} from '../content.mjs?v=20270101-polish1'
+import {gameProjects,resumePath} from '../content.mjs?v=20270101-arcade2'
 const api='https://joey-studio-90-7m4p.super666joey.workers.dev/api/'
 const stylesheet=new URL('./stage.css?v=20270101-polish1',import.meta.url).href
 let styles

@@ -4,7 +4,7 @@ import {initAmbient} from './ambient.mjs?v=20270101-voice1';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
 import {parseLocation,buildLocation,resolveLanguage,validId} from './state.mjs?v=20270101-studio2';
-import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20270101-polish1';
+import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20270101-arcade2';
 import {photography} from './photography.mjs?v=20260928-wall12';
 import {DISCOVERIES,readDiscoveries,saveDiscovery} from './discoveries.mjs?v=20270101-polish1';
 const dialog=document.querySelector('#content-panel'),content=document.querySelector('#panel-content'),status=document.querySelector('#scene-status');
@@ -137,7 +137,7 @@ function offerCall(heading){
  const slot=el('section',null,'joey-invite');
  heading.after(slot);
  const lang=language;
- import('./joey/call.mjs?v=20270101-polish1').then(({install})=>{
+ import('./joey/call.mjs?v=20270101-arcade2').then(({install})=>{
   if(selected!=='about'||!slot.isConnected||lang!==language)return;
   disposeCall=install(slot,lang,dialog,()=>select(null),emitFrame,lastGame);
  }).catch(()=>slot.remove());
