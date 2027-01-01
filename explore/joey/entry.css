@@ -53,4 +53,8 @@
 #joey-letter #compose{border-radius:32px;padding:12px 18px;background:#ffda9f;color:#251905;font-weight:550}
 #joey-letter .address{user-select:all;margin-bottom:0}
 @media(max-width:370px){#content-panel .joey-actions button{padding-inline:10px;font-size:12px}#joey-letter .letter-actions,#joey-letter .letter-type{gap:12px;font-size:13px}}
-#content-panel .joey-invite #callLang{color:#f4e7d0;border:none;border-left:1px solid #ffffff40;background:none;cursor:pointer;font-size:12px;padding:0 0 0 10px;line-height:1.4;min-height:0}
+/* The drawn marks sit on the label's optical middle and ease toward where they point. */
+.go{width:.64em;height:.64em;flex:none;margin-left:.36em;vertical-align:-.1em;transition:translate .22s ease-out}
+:is(#content-panel .joey-actions,#joey-letter,#dialogue) :is(button,a):not(:disabled):hover .go{translate:1px -1px}
+#dialogue #nextCase:hover .go{translate:1px 0}
+@media(prefers-reduced-motion:reduce){.go{transition:none}:is(#content-panel .joey-actions,#joey-letter,#dialogue) :is(button,a):hover .go{translate:none}}

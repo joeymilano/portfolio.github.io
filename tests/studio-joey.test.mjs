@@ -47,7 +47,14 @@ test('voice assets remain lazy and the original profile and game still ship',asy
  const [html,ui]=await Promise.all(['index.html','ui.mjs'].map(source));
  assert(!/welcome\.mp4|silk\.mp3|trtc-|api\.vivix\.ai|joey\/call\.mjs/.test(html));
  assert.match(ui,/import\('\.\/joey\/call\.mjs/);
- for(const token of ['appendGuestbook(content)','appendContacts()','appendGame()','appendAquarium()','resumePath(language)'])assert(ui.includes(token));
+ for(const token of ['appendContacts()','appendDiscovery()','appendGame()','appendAquarium()','resumePath(language)'])assert(ui.includes(token));
+ // The room no longer keeps a private note, and language follows the device or the masthead switch.
+ assert(!/guestbook|localNote/i.test(ui));
+ const call=await source('joey/call.mjs');
+ assert(!/callLang/.test(call));
+ assert(!/[↗→]/.test(call),'links use drawn icons instead of arrow glyphs');
+ const reef=await source('reef.mjs');
+ assert(!/reef-language|toggle-language/.test(reef+ui+call),'only the masthead switches language');
 });
 
 import {gameChoice,gallery,inquiry} from '../explore/joey/business.mjs';

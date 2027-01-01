@@ -1,8 +1,8 @@
 import {Turns,intent} from './tour.mjs?v=20270101-studio2'
 import {inquiry,gallery,gameChoice} from './business.mjs?v=20270101-studio2'
-import {gameProjects,resumePath} from '../content.mjs?v=20270101-voice1'
+import {gameProjects,resumePath} from '../content.mjs?v=20270101-polish1'
 const api='https://joey-studio-90-7m4p.super666joey.workers.dev/api/'
-const stylesheet=new URL('./stage.css?v=20270101-studio2',import.meta.url).href
+const stylesheet=new URL('./stage.css?v=20270101-polish1',import.meta.url).href
 let styles
 function loadStyles(){
  if(!styles)styles=new Promise(resolve=>{
@@ -25,6 +25,9 @@ export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
  const privacy='<a href="https://vivix.ai/privacy-policy" target="_blank" rel="noopener">'+t('隐私政策','privacy policy')+'</a>'
  const greeting=t('嗨，我是 AI Joey。\n聊个项目，还是聊聊工作机会？','Hi, I’m AI Joey.\nHave a project in mind, or a role to fill?')
  const contact=inquiry()
+ // Outbound (up and right) and forward marks share one thin, round-capped weight with the room's --icon-ne.
+ const mark=d=>'<svg class="go" viewBox="5 5 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="'+d+'"/></svg>'
+ const out=mark('M7 17 17 7M10.5 7H17v6.5'),next=mark('M6.5 12h11M12.5 6.5 18 12l-5.5 5.5')
  let selection=['modu','cat','cards'].includes(initialGame)?initialGame:'sword'
  const night=document.documentElement.dataset.lightMode==='night'
  const review=document.createElement('dialog')
@@ -33,18 +36,18 @@ export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
  review.innerHTML=`
  <div class="letterhead"><small>JOEY ZHAO　 /　 SHANGHAI</small><button type="button" id="closeLetter" aria-label="${t('关闭','Close')}">×</button></div>
  <h2 id="letter-title">${t('联系 Joey','Contact Joey')}</h2>
- <div class="letter-type"><button id="commission">${t('项目合作','Project')}</button><button id="role">${t('工作机会','Job opportunity')}</button><a id="cv" href="${resumePath(language)}" target="_blank" rel="noopener">${t('简历','Résumé')} ↗</a></div>
+ <div class="letter-type"><button id="commission">${t('项目合作','Project')}</button><button id="role">${t('工作机会','Job opportunity')}</button><a id="cv" href="${resumePath(language)}" target="_blank" rel="noopener">${t('简历','Résumé')}${out}</a></div>
  <textarea maxlength="620" rows="7" id="brief" autocomplete="off" aria-label="${t('可编辑的邮件草稿','Editable draft')}"></textarea>
  <p>${t('请核对需求，补充预算或时间。由你在邮箱里发送。','Check the details and add timing or budget. Send it from your email app.')}</p>
- <div class="letter-actions"><button id="compose">${t('在邮箱中打开','Open email app')} ↗</button><button id="copyLetter">${t('复制内容','Copy draft')}</button></div>
+ <div class="letter-actions"><button id="compose">${t('在邮箱中打开','Open email app')}${out}</button><button id="copyLetter">${t('复制内容','Copy draft')}</button></div>
  <span id="copyNotice" role="status"></span><div class="address">super666joey@gmail.com</div>`
  slot.innerHTML=`
- <div class="joey-heading"><i class="joey-bars" aria-hidden="true"></i><strong>${t('和 AI Joey 聊聊','Talk to AI Joey')}</strong><small>01:30</small><button type="button" id="callLang" aria-label="${t('Switch to English','切换到中文')}">${t('EN','中文')}</button></div>
+ <div class="joey-heading"><i class="joey-bars" aria-hidden="true"></i><strong>${t('和 AI Joey 聊聊','Talk to AI Joey')}</strong><small>01:30</small></div>
  <p>${t('有项目想做，或在找设计师？','Have a project in mind or a role to fill?')}</p>
  <div id="choices" hidden>
  <label><input type="checkbox" id="agree"><span>${t('我已满 18 岁，接受'+terms+'及'+privacy+'，同意处理语音或文字。','I’m 18+, accept the '+terms+' and '+privacy+' and consent to voice or text processing.')}</span></label>
  <details><summary>${t('语音与隐私说明','Voice and privacy details')}</summary><p>${t('预录开场后由 AI 实时回答。90 秒含连接和 4 秒收尾。不开摄像头。Vivix 和腾讯云 TRTC 处理文字或语音，可能包含声纹。本站不保存对话，Vivix 可能留存数据用于改进模型。合作草稿仅在本页整理。','Recorded greeting, then live AI replies. 90 seconds include setup and a 4-second outro. No camera. Vivix and Tencent TRTC process text or voice, possibly including voiceprints. This site does not save chats. Vivix may retain data for model improvement. Drafts stay on this page.')}</p></details></div>
- <div class="joey-actions"><button id="voice" type="button" disabled hidden>${t('开麦聊','Voice')}</button><button id="typing" type="button" disabled hidden>${t('打字聊','Text')}</button><button type="button" id="write">${t('直接联系','Contact')} ↗</button></div>
+ <div class="joey-actions"><button id="voice" type="button" disabled hidden>${t('开麦聊','Voice')}</button><button id="typing" type="button" disabled hidden>${t('打字聊','Text')}</button><button type="button" id="write">${t('直接联系','Contact')}${out}</button></div>
  <div role="status" id="notice"></div>`
  const svg=d=>'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">'+d+'</svg>'
  const mike=svg('<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5v3"/><path class="off" d="M3 3l18 18"/>')
@@ -55,13 +58,13 @@ export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
  <div id="liveview"></div><video playsinline preload="none" id="intro" disablepictureinpicture></video>
  <div class="veil"></div>
  <div class="mast"><div id="autograph"></div><span id="seconds">01:30</span></div>
- <div class="bar"><button id="contact" title="${t('结束对话，编辑合作邮件','End the call and edit an email')}">${t('联系 Joey','Contact Joey')} ↗</button><button id="skip" hidden>${t('返回','Back')}</button><button id="leave" aria-label="${t('结束对话','End call')}" title="${t('结束对话','End call')}">${x}</button></div>
+ <div class="bar"><button id="contact" title="${t('结束对话，编辑合作邮件','End the call and edit an email')}">${t('联系 Joey','Contact Joey')}${out}</button><button id="skip" hidden>${t('返回','Back')}</button><button id="leave" aria-label="${t('结束对话','End call')}" title="${t('结束对话','End call')}">${x}</button></div>
  <div id="project" hidden>
  <img id="caseImage" alt="" hidden>
  <div class="copy"><p class="eyeline" id="location"></p>
  <h2 id="artifact"></h2><p id="detail"></p>
  <div class="actions"><button id="spin" hidden>${t('播放试听','Play sample')}</button><a id="visit" rel="noopener" target="_blank"></a>
- <button id="nextCase" hidden>${t('下一个','Next')} →</button></div>
+ <button id="nextCase" hidden>${t('下一个','Next')}${next}</button></div>
  <div id="track" hidden><i></i></div></div></div>
  <div id="deck">
  <div id="chat">
@@ -72,7 +75,7 @@ export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
  <nav id="views" aria-label="${t('选择镜头','Select view')}"><button data-to="joey">Joey</button><button data-to="case">${t('案例','Work')}</button><button data-to="games">${t('街机','Arcade')}</button><button data-to="music">${t('唱片','Vinyl')}</button></nav>
  <div id="ask"><button id="mic" type="button" aria-pressed="false">${mike}</button><button id="keys" aria-label="${t('切换打字','Toggle keyboard')}" aria-expanded="false" aria-controls="composeLine">${keyboard}</button>
  <div id="composeLine" hidden><input id="line" autocomplete="off" aria-label="${t('问 AI Joey','Ask AI Joey')}" placeholder="${t('问问 Joey…','Ask Joey…')}" maxlength="160"><button id="submit" aria-label="${t('发送','Send')}" type="button">${svg('<path d="M12 19V5m-6 6 6-6 6 6"/>')}</button></div></div></div>
- <div id="recap" hidden><strong id="result"></strong><span id="receipt" role="status"></span><button id="draft">${t('写合作邮件','Draft an email')} ↗</button><button id="backToRoom">${t('继续逛','Explore')}</button></div>
+ <div id="recap" hidden><strong id="result"></strong><span id="receipt" role="status"></span><button id="draft">${t('写合作邮件','Draft an email')}${out}</button><button id="backToRoom">${t('继续逛','Explore')}</button></div>
  </div></section>`
  const elements=new Map([...shell.querySelectorAll('[id]'),...review.querySelectorAll('[id]'),...slot.querySelectorAll('[id]')].map(x=>[x.id,x]))
  const $=id=>elements.get(id)
@@ -96,7 +99,6 @@ export function install(slot,language,modal,exit,emitFrame,initialGame='sword'){
   changeRole(contact.lead.role)
   document.body.append(review);review.showModal()
  }
- $('callLang').onclick=()=>window.dispatchEvent(new Event('studio:toggle-language'))
  $('brief').oninput=()=>{$('brief').dataset.edited='yes'}
  $('commission').onclick=()=>changeRole(false)
  $('role').onclick=()=>changeRole(true)
@@ -240,7 +242,7 @@ function project(id){
  $('location').textContent=work?'SELECTED WORK　/　'+String(index+1).padStart(2,'0'):game?'ARCADE　 /　 PLAY':'VINYL　 /　 00:28'
  $('artifact').textContent=work?name:game?title:t('丝电回路','Silk Circuit')
  $('detail').textContent=work?t(cn,en):game?desc:'Silk Circuit　/　Joey Zhao'
- $('visit').textContent=(work?t('看详情','View work'):game?t('玩游戏','Play'):t('听完整版','Full track'))+' ↗'
+ $('visit').innerHTML=(work?t('看详情','View work'):game?t('玩游戏','Play'):t('听完整版','Full track'))+out
  $('visit').href=work?localized(path)+(key==='studio'?'?lang='+language:''):game?localized(href):'https://music.163.com/#/song?id=3428818648'
  $('visit').title=t('结束通话并打开','End call and open')
  $('caseImage').hidden=$('nextCase').hidden=!work

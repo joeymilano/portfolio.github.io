@@ -21,7 +21,7 @@ export function mountReef(host,language){
   const abort=new AbortController(),options={signal:abort.signal};
   host.innerHTML=`<div class="reef-water" tabindex="0" role="region" aria-label="${tr('Dive. Drag to orbit, scroll to swim closer.','海底漫游。拖动环视，滚动或双指缩放靠近。')}"><canvas aria-hidden="true"></canvas></div>
   <div class="reef-tools">${iconButton('reef-music','sound',tr('Music','音乐'))}${iconButton('reef-help-toggle','help',tr('Controls','操作说明'))}${iconButton('reef-feed','feed',tr('Feed fish','投喂'))}${iconButton('reef-guide-toggle','book',tr('Field guide','鱼类图鉴'))}</div>
-  <div class="reef-help" hidden><span></span><div>${iconButton('reef-near','near',tr('Zoom in','拉近'))}${iconButton('reef-far','far',tr('Zoom out','拉远'))}<button class="reef-language"></button><a target="_blank" rel="noopener" href="/explore/assets/reef/models/CREDITS.txt"></a></div></div>
+  <div class="reef-help" hidden><span></span><div>${iconButton('reef-near','near',tr('Zoom in','拉近'))}${iconButton('reef-far','far',tr('Zoom out','拉远'))}<a target="_blank" rel="noopener" href="/explore/assets/reef/models/CREDITS.txt"></a></div></div>
   <nav class="reef-route" aria-label="${tr('Dive sites','潜点')}">${iconButton('reef-prev','left',tr('Previous site','上一个潜点'))}<h2 aria-live="polite"><button class="reef-encounter" disabled aria-pressed="false"><span></span><svg aria-hidden="true" viewBox="0 0 24 24">${icons.observe}</svg></button></h2>${iconButton('reef-next','right',tr('Next site','下一个潜点'))}</nav>
   <section class="reef-guide" hidden></section><span class="reef-load" role="status">${tr('Diving…','下潜中…')}</span>`;
   const $=s=>host.querySelector(s);
@@ -147,7 +147,6 @@ export function mountReef(host,language){
     else dive?.magnify(['w','arrowup'].includes(key)?.88:1/.88);
   },options);
   const syncMusic=soundtrack(host,$('.reef-music'),abort.signal,playing=>playing?tr('Mute music','关闭音乐'):tr('Play music','播放音乐'));
-  $('.reef-language').onclick=()=>window.dispatchEvent(new Event('studio:toggle-language'));
   function syncHelp(){
     help.querySelector('span').textContent=failed?tr('Choose a site or open the field guide','切换潜点，或打开鱼类图鉴'):matchMedia('(pointer: coarse)').matches?
       tr('Drag to look · Pinch to zoom · Tap the site name to approach','拖动环视 · 双指缩放 · 点潜点名称靠近观察'):
@@ -156,7 +155,7 @@ export function mountReef(host,language){
   function setLanguage(next){
     language=next;zh=next==='zh';showSite(site);
     syncHelp();
-    help.querySelector('a').textContent=tr('Credits','素材署名');$('.reef-language').textContent=tr('中文','English');
+    help.querySelector('a').textContent=tr('Credits','素材署名');
     water.setAttribute('aria-label',tr('Dive. Drag to orbit, scroll to swim closer.','海底漫游。拖动环视，滚动或双指缩放靠近。'));
     $('.reef-route').setAttribute('aria-label',tr('Dive sites','潜点'));
     for(const [cls,label] of [['.reef-near',tr('Zoom in','拉近')],['.reef-far',tr('Zoom out','拉远')],['.reef-help-toggle',tr('Controls','操作说明')],['.reef-feed',tr('Feed fish','投喂')],['.reef-guide-toggle',tr('Field guide','鱼类图鉴')],['.reef-prev',tr('Previous site','上一个潜点')],['.reef-next',tr('Next site','下一个潜点')]]){
