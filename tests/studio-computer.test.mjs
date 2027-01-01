@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {parseLocation,buildLocation} from '../explore/state.mjs';
 import {validPrint,drawCells,colours,storePrint,readPrint} from '../explore/pixel-print.mjs';
 
@@ -7,6 +8,14 @@ test('the computer can open directly, close and preserve the language and other 
  const path=buildLocation('https://example.org/explore/?from=desk#studio','computer','zh');
  assert.deepEqual(parseLocation(path),{id:'computer',language:'zh',invalidItem:false});
  assert.equal(buildLocation(new URL(path,'https://example.org'),'','zh'),'/explore/?from=desk&lang=zh#studio');
+});
+
+test('the computer offers only Finfold and Pixel art, and the night-flight game no longer ships',async()=>{
+ const source=name=>readFile(new URL('../explore/'+name,import.meta.url),'utf8');
+ const computer=await source('computer.mjs');
+ assert.deepEqual([...computer.matchAll(/\['(agent|paint|flight)'/g)].map(m=>m[1]),['agent','paint']);
+ assert(!/desk-game|onPlay|flight/.test(computer));
+ await assert.rejects(source('desk-game.mjs'));
 });
 
 test('a shelf print only accepts one palette index per cell, with no user markup',()=>{

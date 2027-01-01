@@ -94,7 +94,7 @@ function appendComputer(heading,startApp){
  host.append(hint);content.append(host);
  let closed=false,unmount;
  disposeGame=()=>{closed=true;unmount?.();host.remove()};
- import('./computer.mjs?v=20261212-computer1').then(({mountComputer})=>{
+ import('./computer.mjs?v=20270101-polish3').then(({mountComputer})=>{
   if(closed)return;
   unmount=mountComputer(host,{
    lang:language,mode:document.documentElement.dataset.lightMode,startApp,

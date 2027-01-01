@@ -1,10 +1,9 @@
 // The desktop lives entirely inside the monitor. Its shadow tree keeps the
-// portfolio, Finfold and the game from competing for layout and key events.
+// portfolio, Finfold and Pixel art from competing for layout and key events.
 const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
 const icons={
  back:icon('<path d="M20 12H4m7-7-7 7 7 7"/>'),
  agent:icon('<path d="M2 14c3.3-6 5.9-5.5 10-1.5s7.9 3.8 9.1-.1c1.7-5.4-4.7-6.6-9.1.1C6.9 20 2 17.1 2 14Z"/>'),
- flight:icon('<path d="M2 11 22 3l-7 18-4-7-9-3Zm9 3L22 3"/>'),
  paint:icon('<path d="M3 16 16 3l5 5L8 21H3Zm10-10 5 5M4 16l4 4"/>')
 };
 
@@ -37,7 +36,7 @@ export function mountComputer(host,{lang,mode,close,openProduct,startApp}){
  viewport?.addEventListener('scroll',fitKeyboard);
  root.addEventListener('focusout',()=>queueMicrotask(fitKeyboard));
  const shell=document.createElement('div');
- const apps=[['agent','Finfold'],['flight',zh?'浦江夜航':'Paper Jet'],['paint',zh?'像素画板':'Pixel art']];
+ const apps=[['agent','Finfold'],['paint',zh?'像素画板':'Pixel art']];
  const home=zh?'回到房间':'Room';
  shell.className='desktop';
  shell.innerHTML=`<header>
@@ -65,10 +64,6 @@ export function mountComputer(host,{lang,mode,close,openProduct,startApp}){
  });
  async function open(id){
   if(current===id||disposed)return;
-  // A flight gets a clean restart when the visitor comes back. Keep their
-  // writing and drawing intact when moving between windows in this session.
-  const game=running.get('flight');
-  if(game){game.dispose?.();game.view.remove();running.delete('flight');}
   current=id;
   for(const b of tabs)b.setAttribute('aria-pressed',String(b.dataset.app===id));
   for(const [name,app] of running)app.view.hidden=name!==id;
@@ -78,14 +73,13 @@ export function mountComputer(host,{lang,mode,close,openProduct,startApp}){
   const loading=document.createElement('div');loading.className='wait';loading.setAttribute('role','status');
   loading.textContent=zh?'打开中…':'Opening…';view.append(loading);content.append(view);
   const app={view};running.set(id,app);
-  const options={lang,mode,onOpenProduct:openProduct,onPlay:()=>open('flight'),close};
+  const options={lang,mode,onOpenProduct:openProduct,close};
   try{
    let mount;
    if(id==='agent'){
     const [module]=await Promise.all([import('./finfold-demo.mjs?v=20261212-computer1'),stylesheet(root,'finfold-demo')]);
     mount=module.mountFinfold;
-   }else if(id==='flight')mount=(await import('./desk-game.mjs?v=20261212-computer1')).mountGame;
-   else mount=(await import('./pixel-desk.mjs?v=20261212-computer1')).mountPaint;
+   }else mount=(await import('./pixel-desk.mjs?v=20261212-computer1')).mountPaint;
    await ready;
    if(disposed||app!==running.get(id))return;
    loading.remove();
