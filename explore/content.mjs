@@ -16,7 +16,16 @@ const narrativeCardRoguelike={
   zh:'午夜过后，你在首尔欠了一笔来路不明的债。签契约能拿到最狠的牌，利息是每回合扣血。'
  }
 };
-export const gameProjects=[deliveryChaos,narrativeCardRoguelike];
+const moduLife={
+ title:{en:'Modu Life',zh:'魔都人生'},
+ path:'https://modulife.pages.dev/',
+ image:'/explore/assets/games/modu-life-v1.webp',
+ description:{
+  en:'Shanghai, 1992. You’re 18. Draw five cards, then live with your choices until you turn 60.',
+  zh:'1992 年，十八岁来上海。抽五张牌定出身，往后自己选'
+ }
+};
+export const gameProjects=[moduLife,deliveryChaos,narrativeCardRoguelike];
 export const projects=[['TESSERAX','/tesserax/'],['Elf Robot','/elf-echo/'],['Finfold','/finfold'],['Signals Notebook','/signals'],['CollovGPT','/collov'],['Ctrip Hotel','/ctrip'],['UnifyUX','/unifyux'],['ID.AURA','/vw-id-aura/'],['CALL ME YAO 妖','/yao'],['Bill Vampire','/billvampire'],['WeNeed','/weneed'],['Crypto Copilot','/cryptocopilot'],[narrativeCardRoguelike.title,narrativeCardRoguelike.path],[deliveryChaos.title,deliveryChaos.path],['MissionGet AI Glasses','/missionget-glasses']];
 export const tracks=[['3428817825','霓虹梦境 · Neon Dream','Original / 原创'],['3428818648','丝电回路 · Silk Circuit','Original / 原创'],['3413956825','招安不是上岸','2026'],['3413978040','사상 최고가의 여름','2026'],['1873346292','逍遥叹','Cover / 翻唱'],['1969608391','Right Here Waiting For You','Cover / 翻唱'],['2746338489',"Nothing’s Gonna Change My Love For You",'Cover / 翻唱']];
 export const copy={en:{work:'Work',resume:'Resume',contact:'Contact',role:'PRODUCT DESIGN / AI / PLAY',loading:'Opening the studio',failure:'The 3D studio could not load. Every project is still here.',ready:'',close:'Back to the room',overview:'That object is unavailable. Explore the room or browse the work.',finfold:'Finfold',music:'Music',books:'The bookshelf',about:'About',writing:'Notes',allwork:'Selected work',open:'Open case study',load:'Load player',external:'Open on NetEase',player:'Use the embedded controls to play. If the player is unavailable, open the track on NetEase.',stopped:'Player closed while you were away. Load it again to listen.',live:'Enter the live video',loadvideo:'Load the music video',booksbody:'A space for a real reading list. The books in this internal preview are neutral props; personal titles and notes are still to come.',aboutbody:'I’m Joey Zhao, a product designer working across enterprise software, AI products, and interactive experiences. Away from product work, I make music and visual experiments.',finfoldbody:'A growth digital employee for small teams: from a brief to research, creation, publishing, and review. Explore the product and design decisions in the full case study.',writingbody:'Notes on AI products, complex systems, and design judgment.',preview:'INTERNAL PREVIEW',video:'Use the video controls to start playback. If the embed is unavailable, open YouTube.',youtube:'Open on YouTube'},zh:{work:'作品',resume:'简历',contact:'联系',role:'产品设计 / AI / 交互创作',loading:'工作室加载中',failure:'三维工作室未能加载。你仍可浏览所有作品。',ready:'',close:'回到工作室',overview:'这个物件暂不可用。可以继续探索或浏览作品。',finfold:'Finfold',music:'音乐',books:'书架',about:'关于我',writing:'笔记',allwork:'精选作品',open:'查看完整案例',load:'加载播放器',external:'在网易云打开',player:'点嵌入播放器上的按钮开始播放。播放器如果用不了，可以去网易云打开这首歌。',stopped:'你离开页面的时候，播放器已经关掉了。重新加载就能接着听。',live:'进入现场影像',loadvideo:'加载音乐视频',booksbody:'这里留给真实的书单。预览版里的书只是占位道具，书名和我的读后感都还没放进来。',aboutbody:'我是赵越，常驻上海的产品设计师，做企业软件、AI 产品和交互体验。不工作的时候，我做音乐，也做视觉上的小实验。',finfoldbody:'给小团队用的增长数字员工。从一个目标出发，做完调研、创作、发布和复盘。产品怎么做、设计怎么定，完整案例里都有。',writingbody:'关于 AI 产品、复杂系统和设计判断的笔记。',preview:'内部预览',video:'点视频上的按钮开始播放。视频加载不出来，可以去 YouTube 看。',youtube:'在 YouTube 打开'}};

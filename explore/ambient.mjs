@@ -17,7 +17,7 @@ export function soundLevel({on,hidden,selected}){return on&&!hidden&&selected!==
 
 export function initAmbient(){
  const button=document.querySelector('#sound');if(!button)return;
- let on=false,selected=new URLSearchParams(location.search).get('item'),context=null,gain=null,loading=null;
+ let inCall=false,on=false,selected=new URLSearchParams(location.search).get('item'),context=null,gain=null,loading=null;
  try{on=resolveSound(localStorage.getItem('studio-sound'))}catch{}
  function label(){
   const zh=document.documentElement.lang==='zh',text=on?(zh?'关闭环境声':'Mute room sound'):(zh?'打开环境声':'Play room sound');
@@ -33,11 +33,11 @@ export function initAmbient(){
  }
  function apply(){
   if(!context)return;
-  const target=soundLevel({on,hidden:document.hidden,selected});
+  const target=inCall?0:soundLevel({on,hidden:document.hidden,selected});
   if(target>0&&context.state==='suspended')context.resume();
-  const now=context.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(gain.gain.value,now);gain.gain.linearRampToValueAtTime(target,now+fade);
+  const now=context.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(gain.gain.value,now);gain.gain.linearRampToValueAtTime(target,now+(inCall?.12:fade));
   // Release the audio thread once the fade-out has finished.
-  if(!target)setTimeout(()=>{if(!soundLevel({on,hidden:document.hidden,selected})&&context.state==='running')context.suspend()},fade*1000+100);
+  if(!target)setTimeout(()=>{if((inCall||!soundLevel({on,hidden:document.hidden,selected}))&&context.state==='running')context.suspend()},fade*1000+100);
  }
  button.addEventListener('click',()=>{
   on=!on;try{localStorage.setItem('studio-sound',on?'on':'off')}catch{}
@@ -45,6 +45,7 @@ export function initAmbient(){
  });
  // A returning visitor who left sound on hears it again from their first interaction.
  if(on)window.addEventListener('pointerdown',event=>{if(on&&!button.contains(event.target)){start();apply()}},{once:true});
+ window.addEventListener('joey:call',e=>{inCall=e.detail===true;apply()});
  window.addEventListener('studio:select',e=>{selected=e.detail?.id||null;apply()});
  document.addEventListener('visibilitychange',apply);
  window.addEventListener('studio:language',label);

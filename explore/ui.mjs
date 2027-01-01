@@ -1,10 +1,10 @@
 import {currentScreen} from './finfold-screen.mjs?v=20261212-optics1';
 import {initLightMode} from './light-mode.mjs?v=20261230-silk1';
-import {initAmbient} from './ambient.mjs?v=20261230-flow1';
+import {initAmbient} from './ambient.mjs?v=20270101-voice1';
 import {musicArtwork} from './music-artwork.mjs?v=20260927-music1';
 import {collectionShelf} from './collections.mjs?v=20260928-turntable1';
 import {parseLocation,buildLocation,resolveLanguage,validId} from './state.mjs?v=20261212-computer1';
-import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20261230-flow1';
+import {copy,projects,deliveryChaos,gameProjects,featuredWork,tracks,writing,writingPath,contactPath,resumePath} from './content.mjs?v=20270101-voice1';
 import {photography} from './photography.mjs?v=20260928-wall12';
 import {DISCOVERIES,readDiscoveries,saveDiscovery,localNote,saveLocalNote} from './discoveries.mjs?v=20260929-p2';
 const dialog=document.querySelector('#content-panel'),content=document.querySelector('#panel-content'),status=document.querySelector('#scene-status');
@@ -107,11 +107,23 @@ function appendComputer(heading,startApp){
   hint.replaceChildren(retry,leave);
  });
 }
-function render(startApp){disposeGame?.();disposeGame=null;dialog.dataset.collection=['books','music'].includes(selected)?selected:'';dialog.dataset.panel=selected||'';disposeMedia();content.replaceChildren();const heading=el('h1',t(selected==='work'?'allwork':selected));heading.id='panel-title';heading.tabIndex=-1;content.append(heading);
+// Mount only when the original About panel opens. The room and profile also work offline.
+let disposeCall=null;
+function unmountCall(){disposeCall?.();disposeCall=null}
+function offerCall(heading){
+ const slot=el('section',null,'joey-invite');
+ heading.after(slot);
+ const lang=language;
+ import('./joey/call.mjs?v=20270101-voice1').then(({install})=>{
+  if(selected!=='about'||!slot.isConnected||lang!==language)return;
+  disposeCall=install(slot,lang,dialog,()=>select(null),emitFrame);
+ }).catch(()=>slot.remove());
+}
+function render(startApp){unmountCall();disposeGame?.();disposeGame=null;dialog.dataset.collection=['books','music'].includes(selected)?selected:'';dialog.dataset.panel=selected||'';disposeMedia();content.replaceChildren();const heading=el('h1',t(selected==='work'?'allwork':selected));heading.id='panel-title';heading.tabIndex=-1;content.append(heading);
  if(selected==='computer'){appendComputer(heading,startApp);return;}
  if(selected==='aquarium'){appendAquarium();return;}
  if(selected==='finfold'){content.append(finfoldPreview());for(const [label,body] of [['problem','finfoldProblem'],['roleLabel','finfoldRole'],['decisions','finfoldDecisions']])content.append(el('h2',t(label),'eyebrow'),el('p',t(body)));content.append(link(t('open'),'/finfold'),link(t('product'),'https://www.finfold.app/dashboard'));appendContacts();}
- if(selected==='about'){content.append(image('/explore/assets/portrait.png','Joey Zhao','portrait'),el('p',t('aboutbody')),link(t('resume'),resumePath(language)),link(t('contact'),'mailto:super666joey@gmail.com'));appendContacts();appendDiscovery();appendGuestbook(content);}
+ if(selected==='about'){offerCall(heading);content.append(image('/explore/assets/portrait.png','Joey Zhao','portrait'),el('p',t('aboutbody')),link(t('resume'),resumePath(language)),link(t('contact'),'mailto:super666joey@gmail.com'));appendContacts();appendDiscovery();appendGuestbook(content);}
  if(selected==='work'){appendWork();}
  if(selected==='games'){
   appendGame();
@@ -150,14 +162,14 @@ function render(startApp){disposeGame?.();disposeGame=null;dialog.dataset.collec
  const details={work:['monitor','detailMonitor',1],finfold:['monitor','detailMonitor',1],music:['record','detailRecord',1],books:['books','detailBooks',1],about:['portrait','detailLamp',3],photography:['photography','detailPhoto',1]};if(details[selected]){const row=discoveryButton(...details[selected]);if(selected==='work')content.querySelector('#panel-title').after(row);else content.append(row)}
 
 }
-function syncLanguage(){try{localStorage.setItem('lang',language)}catch{}document.documentElement.lang=language;document.title=t('title');document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=t(n.dataset.copy));const mastheadResume=document.querySelector('#studio-navigation a[data-copy="resume"]');if(mastheadResume)mastheadResume.href=resumePath(language);document.querySelector('#language').textContent=language==='en'?'EN / 中文':'中文 / EN';document.querySelector('#language').setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换为英语');document.querySelector('#panel-close').setAttribute('aria-label',t('close'));document.querySelector('.studio-mode')?.setAttribute('aria-label',t('viewToggle'));document.querySelector('.loading-links')?.setAttribute('aria-label',t('loadingNav'));document.querySelector('.hotspots')?.setAttribute('aria-label',t('hotspotsLabel'));for(const b of document.querySelectorAll('[data-object]')){const key=b.dataset.object;const label=key==='finfold'?(language==='zh'?'用电脑':'Use computer'):t(key);b.setAttribute('aria-label',label);b.querySelector('span').textContent=label}status.textContent=sceneState==='loading'?'':t(sceneState);document.querySelector('.scene-loader').setAttribute('aria-label',t('loading'));emit('studio:language',{language});}
+function syncLanguage(){try{localStorage.setItem('lang',language)}catch{}document.documentElement.lang=language;document.title=t('title');document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=t(n.dataset.copy));const mastheadResume=document.querySelector('#studio-navigation a[data-copy="resume"]');if(mastheadResume)mastheadResume.href=resumePath(language);document.querySelector('#language').textContent=language==='en'?'EN / 中文':'中文 / EN';document.querySelector('#language').setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换为英语');document.querySelector('#panel-close').setAttribute('aria-label',t('close'));document.querySelector('.studio-mode')?.setAttribute('aria-label',t('viewToggle'));document.querySelector('.loading-links')?.setAttribute('aria-label',t('loadingNav'));document.querySelector('.hotspots')?.setAttribute('aria-label',t('hotspotsLabel'));for(const b of document.querySelectorAll('[data-object]')){const key=b.dataset.object;const label=key==='finfold'?(language==='zh'?'用电脑':'Use computer'):t(key);const talk=key==='about'?(language==='zh'?'和 AI Joey 聊聊':'Talk to AI Joey'):null;b.setAttribute('aria-label',talk?label+' · '+talk:label);b.querySelector('span').textContent=talk||label}status.textContent=sceneState==='loading'?'':t(sceneState);document.querySelector('.scene-loader').setAttribute('aria-label',t('loading'));emit('studio:language',{language});}
 function select(id,{historyMode='push',trigger=null,app}={}){
  id=validId(id);
  if(id===selected)return;
  clearTimeout(revealTimer);clearTimeout(workTimer);revealTimer=0;
  const previous=selected,serial=++revealSerial;
  if(!dialog.open&&!selected)returnFocus=trigger||document.activeElement;
- selected=id;disposeMedia();disposeGame?.();disposeGame=null;
+ unmountCall();selected=id;disposeMedia();disposeGame?.();disposeGame=null;
  const push=historyMode==='push';
  if(push)history.pushState({studio:true},'',buildLocation(location.href,id,language));
  const motion=push&&!matchMedia('(prefers-reduced-motion: reduce)').matches;

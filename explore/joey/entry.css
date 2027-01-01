@@ -1,0 +1,31 @@
+/* The existing About marker follows the character as visitors pan the room. */
+.hotspots button[data-object=about] span{
+ display:flex;align-items:center;gap:7px;pointer-events:auto;cursor:pointer;
+ font-weight:500;font-size:12px;line-height:1.4;letter-spacing:.015em;
+ top:50px;margin-left:var(--label-offset,0px);white-space:nowrap;border-radius:24px;
+}
+.hotspots button[data-object=about] span:before,.joey-bars{
+ content:"";display:inline-block;flex:none;width:17px;height:18px;vertical-align:middle;color:#ecc993;
+ background:linear-gradient(currentColor,currentColor) 0 50%/2px 6px no-repeat,
+ linear-gradient(currentColor,currentColor) 4px 50%/2px 14px no-repeat,
+ linear-gradient(currentColor,currentColor) 8px 50%/2px 18px no-repeat,
+ linear-gradient(currentColor,currentColor) 12px 50%/2px 9px no-repeat;
+}
+.hotspots button[data-object=about][data-visible=false] span{pointer-events:none}
+#content-panel .joey-invite:empty{display:none}
+#content-panel .joey-invite{margin:0 0 23px;padding:16px 0 20px;border-block:1px solid #f0e4ce31;color:#f9f4e8;letter-spacing:0;font:14px/1.55 'Helvetica Neue','PingFang SC',Arial,sans-serif}
+.joey-heading,.joey-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.joey-heading strong{font-weight:550;font-size:17px}
+.joey-heading small{margin-left:auto;color:#eac796;font:500 12px/1.5 Menlo,monospace}
+#content-panel .joey-invite p{font:inherit;font-size:13px;color:#e0dacf;line-height:1.6;letter-spacing:0;margin:9px 0}
+#content-panel .joey-invite a{display:inline;padding:0;margin:0;font:inherit;color:#f6d39e;text-decoration:underline;text-underline-offset:3px}
+#content-panel .joey-invite label{display:flex;align-items:flex-start;gap:8px;cursor:pointer;color:#e7e4dc;font-size:12px;line-height:1.6;margin:10px 0 14px}
+#content-panel .joey-invite input{appearance:auto;width:16px;height:16px;margin:2px 0;accent-color:#ffda9f;flex:none}
+#content-panel .joey-actions button{font:500 14px/1.4 'Helvetica Neue','PingFang SC',Arial,sans-serif;letter-spacing:0;border:1px solid #eeede941;border-radius:25px;min-height:43px;padding:10px 18px;background:#ffffff08;color:#f4f1eb;cursor:pointer}
+#content-panel .joey-actions button:first-of-type{background:#ffda9f;color:#291908;border-color:transparent;font-weight:600}
+#content-panel .joey-actions button:disabled{opacity:.63;cursor:default}
+#content-panel .joey-actions button:not(:disabled):hover{filter:brightness(1.12)}
+#content-panel .joey-invite [role=status]:not(:empty){font-size:13px;color:#ffda9f;margin-top:11px}
+#content-panel .joey-invite [hidden]{display:none!important}
+@media(max-width:500px){#content-panel .joey-invite{margin-bottom:18px;padding:12px 0 16px}#content-panel .joey-actions button{font-size:13px;padding:9px 14px}.hotspots button[data-object=about] span{font-size:11px}}
+#content-panel .joey-invite #notice button{font:inherit;color:#ffdda6;text-decoration:underline;text-underline-offset:3px}

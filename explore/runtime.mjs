@@ -1,3 +1,4 @@
+import {portraitShot,tourShot} from './joey/shots.mjs?v=20270101-voice1';
 import {lampBase,lampShade,baseRadius,shadeRadius} from './desk-layout.mjs?v=20261228-desk1';
 import {fitWorkbench} from './workbench.mjs?v=20261230-silk1';
 import {createLivePanel} from './live-panel.mjs?v=20261212-computer1';
@@ -128,7 +129,38 @@ function applyQuality(){
  root.dataset.quality=String(quality.level);
 }
 const roomEye=mobile=>mobile?[.78,2,5.8]:[.44,1.78,4.48];
+// Keep the sword game artwork intact outside the guided close-up.
+let gameArt=null,card=null,loadingCard=false;
+function cabinet(){
+ const screen=scene?.getObjectByName('arcade_game_screen');
+ if(!screen)return;
+ gameArt??=screen.material.map;
+ screen.material.map=touring==='games'&&card?card:gameArt;
+ if(touring!=='games'||loadingCard||card)return;
+ loadingCard=true;
+ new THREE.TextureLoader().load('/explore/assets/games/modu-life-v1.webp',texture=>{
+  loadingCard=false;
+  if(disposed){texture.dispose();return}
+  texture.colorSpace=THREE.SRGBColorSpace;card=texture;cabinet();markInput(true);
+ },undefined,()=>{loadingCard=false});
+}
+let visiting=false,meetingDesk=false,touring=null,needleDown=false;
+window.addEventListener('studio:tour',({detail})=>{
+ const target=detail?.id;
+ if(!camera||!['games','music','desk','joey','room'].includes(target))return;
+ touring=target==='games'||target==='music'?target:null;
+ meetingDesk=target==='desk';
+ visiting=meetingDesk||target==='joey';
+ cabinet();
+ needleDown=touring==='music'&&detail.playing===true;
+ cameraPose();markInput(true);resume();
+});
 function cameraPose(){
+ if(visiting||touring){
+  const shot=touring?tourShot(touring,camera.aspect):meetingDesk?focusShots.about:portraitShot(camera.aspect);
+  desired.set(...shot.eye);desiredLook.set(...shot.look);
+  return;
+ }
  const mobile=root.clientWidth<700;
  if(showPrint&&!selected&&!reduced.matches){
   desired.set(-1.493,1.33,mobile?-.75:-1.04);desiredLook.set(-1.586,1.199,-2.036);
@@ -168,7 +200,7 @@ function frame(ms=0){
  if(selected&&fullPanel.matches&&!firstRender&&['work','photography','writing'].includes(selected)&&document.querySelector('#content-panel[open]'))return;
  const propsMoving=!!(
   record&&Math.abs(record.position.y-(recordBaseY+(selected==='music'?.12:0)))>.002||
-  tonearm&&Math.abs(tonearm.rotation.y-(selected==='music'?.58:0))>.002||
+  tonearm&&Math.abs(tonearm.rotation.y-(needleDown?-.69:selected==='music'?.58:0))>.002||
   book&&Math.abs(book.position.z-(bookRest.z+(selected==='books'?.22:0)))>.002
  );
  const idle=isIdle({now:ms,lastInput,cameraDistance:camera.position.distanceTo(desired),lookDistance:look.distanceTo(desiredLook),transitioning:Math.abs(workMix-workGoal)>.005||propsMoving||lensMovement>.005,lightMix:lighting?.mix??1});
@@ -185,11 +217,11 @@ function frame(ms=0){
  if(Math.abs(workMix-workGoal)>.001){
   workMix=THREE.MathUtils.lerp(workMix,workGoal,1-Math.exp(-dt*(workGoal?7.4:4.6)));cameraPose();
  }
- const travel=workGoal&&!reduced.matches?1-Math.exp(-dt*8.3):damping;
+ const travel=touring&&!reduced.matches?1-Math.exp(-dt*4.7):visiting&&!reduced.matches?1-Math.exp(-dt*(meetingDesk?2.4:8)):workGoal&&!reduced.matches?1-Math.exp(-dt*8.3):damping;
  camera.position.lerp(desired,travel);look.lerp(desiredLook,travel);
  camera.lookAt(look);frameSelection(damping);
- if(tonearm){const armOpen=selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){
-  const shouldSpin=!reduced.matches&&!selected&&hovered==='music';
+ if(tonearm){const armOpen=needleDown||selected==='music'||(record&&record.position.y-recordBaseY>.006);tonearm.rotation.y=THREE.MathUtils.lerp(tonearm.rotation.y,needleDown?-.69:armOpen?.58:0,damping);tonearm.position.y=THREE.MathUtils.lerp(tonearm.position.y,armBaseY+(needleDown&&tonearm.rotation.y<-.61?0:armOpen||tonearm.rotation.y>.02?.02:0),damping);}if(record){
+  const shouldSpin=!reduced.matches&&(needleDown||(!touring&&!selected&&hovered==='music'));
   recordSpeed=THREE.MathUtils.lerp(recordSpeed,shouldSpin?Math.PI*10/9:0,damping);
   record.rotation.y-=recordSpeed*dt;
   const lift=selected==='music'&&(!tonearm||tonearm.rotation.y>.3)?.12:0;record.position.y=THREE.MathUtils.lerp(record.position.y,recordBaseY+lift,damping);}if(book){book.position.z=THREE.MathUtils.lerp(book.position.z,bookRest.z+(selected==='books'?.22:0),damping);book.rotation.y=THREE.MathUtils.lerp(book.rotation.y,bookRestRotation+(selected==='books'?-.14:0),damping);}deskObjects?.update(selected,hovered,damping,reduced.matches);
@@ -209,9 +241,9 @@ function frame(ms=0){
  if(avatar){
   const t=clock.getElapsedTime();
   avatar.scale.y=reduced.matches?1:1+Math.sin(t*1.4)*.001;
-  const working=selected!=='about';
+  const working=!visiting&&!touring&&selected!=='about';
   portraitUpdate?.(lighting.mix,working,damping,reduced.matches||selected?0:lidClosure(t));
-  const pose=avatarMotion.update(t,damping,reduced.matches||!!selected,working);
+  const pose=avatarMotion.update(t,damping,reduced.matches||!!selected||visiting,working);
   updateTyping?.(pose);
  }
  // Invalidate on the return sweep as well, including low-quality devices
@@ -255,7 +287,7 @@ function frame(ms=0){
   }
   sampleStart=ms;sampleFrames=0;
  }
- if(!selected||document.body.dataset.workTransition==='enter')projectMarkers();
+ if(!touring&&!visiting&&(!selected||document.body.dataset.workTransition==='enter'))projectMarkers();
  raf=requestAnimationFrame(frame);
 }
 // The screen plane and the rim on its back project to different places
@@ -263,11 +295,16 @@ function frame(ms=0){
 const rearHub=new THREE.Vector3(.3653,1.276,.8935);
 function projectMarkers(){
  const rear=workFacing&&target.copy(camera.position).sub(rearHub).dot(workFacing)<0;
- const w=root.clientWidth,h=root.clientHeight;for(const [id,p] of Object.entries(anchors)){const entry=hotspotCache.get(id);if(!entry)continue;const button=entry.button;if(id==='finfold'&&rear)target.copy(rearHub);else target.set(...p);target.project(camera);const visible=target.z<=1&&Math.abs(target.x)<=.96&&Math.abs(target.y)<=.86;if(button.hidden)button.hidden=false;if(button.dataset.visible!==String(visible)){button.dataset.visible=String(visible);button.tabIndex=visible?0:-1;button.setAttribute('aria-hidden',String(!visible));if(!visible&&document.activeElement===button)button.blur();}const position=`translate3d(${Math.round((target.x*.5+.5)*w*2)/2}px,${Math.round((-target.y*.5+.5)*h*2)/2}px,0) translate(-50%,-50%)`;if(entry.position!==position){button.style.transform=position;entry.position=position;}}
+ const w=root.clientWidth,h=root.clientHeight;for(const [id,p] of Object.entries(anchors)){const entry=hotspotCache.get(id);if(!entry)continue;const button=entry.button;if(id==='finfold'&&rear)target.copy(rearHub);else target.set(...p);target.project(camera);const visible=target.z<=1&&Math.abs(target.x)<=.96&&Math.abs(target.y)<=.86;if(button.hidden)button.hidden=false;if(button.dataset.visible!==String(visible)){button.dataset.visible=String(visible);button.tabIndex=visible?0:-1;button.setAttribute('aria-hidden',String(!visible));if(!visible&&document.activeElement===button)button.blur();}const position=`translate3d(${Math.round((target.x*.5+.5)*w*2)/2}px,${Math.round((-target.y*.5+.5)*h*2)/2}px,0) translate(-50%,-50%)`;if(entry.position!==position){button.style.transform=position;entry.position=position;
+   if(id==='about'){
+    const x=(target.x*.5+.5)*w;
+    button.style.setProperty('--label-offset',Math.round(Math.max(84-x,Math.min(0,w-84-x)))+'px');
+   }
+  }}
 }
 function frameSelection(damping){
  const w=root.clientWidth,h=root.clientHeight;let goal=0;
- if(panelLeft&&w>=700&&framedItems.has(selected)&&anchors[selected]){camera.updateMatrixWorld();target.set(...(focusShots[selected]?.look||anchors[selected])).project(camera);goal=Math.max(0,Math.min(w*.35,(target.x*.5+.5)*w+lensShift-panelLeft/2));}
+ if(!visiting&&!touring&&panelLeft&&w>=700&&framedItems.has(selected)&&anchors[selected]){camera.updateMatrixWorld();target.set(...(focusShots[selected]?.look||anchors[selected])).project(camera);goal=Math.max(0,Math.min(w*.35,(target.x*.5+.5)*w+lensShift-panelLeft/2));}
  const previous=lensShift;lensShift+=(goal-lensShift)*damping;if(!goal&&lensShift<.5)lensShift=0;lensMovement=Math.abs(lensShift-previous);
  if(lensShift)camera.setViewOffset(w,h,lensShift,0,w,h);else if(camera.view?.enabled)camera.clearViewOffset();
 }
