@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {parseLocation,buildLocation} from '../explore/state.mjs';
-import {writing,writingPath,featuredWork,tracks} from '../explore/content.mjs';
+import {writing,writingPath,featuredWork,tracks,gameProjects} from '../explore/content.mjs';
 import {photography} from '../explore/photography.mjs';
 
 const root=new URL('../',import.meta.url);
@@ -17,17 +17,37 @@ test('featured work points to published cases and available images',()=>{
  assert.deepEqual(featuredWork.map(item=>item.title),['TESSERAX','Elf Robot','Signals Notebook','Finfold','ID.AURA']);
  for(const item of featuredWork){assert.ok(existsSync(new URL(item.image.slice(1),root)),item.image);assert.ok(existsSync(new URL(item.path.slice(1)+(item.path.endsWith('/')?'index.html':'.html'),root)),item.path)}
 });
-test('notebook articles use their published dates and bilingual routes',()=>{
- assert.equal(writing.length,5);
- for(const article of writing){
-  for(const lang of ['en','zh']){
+test('the notebook fallback matches the latest five articles in both archives',()=>{
+ for(const lang of ['en','zh']){
+  const archive=readFileSync(new URL((lang==='zh'?'':'en/')+'writing/index.html',root),'utf8');
+  const slugs=Array.from(archive.matchAll(/<a class="story-row" href="([^"]+)"/g),m=>m[1]).slice(0,5);
+  assert.equal(slugs.length,5);
+  assert.deepEqual(writing.map(a=>a.slug),slugs);
+  for(const article of writing){
    const path=writingPath(article.slug,lang);
    const html=readFileSync(new URL(path.slice(1)+'.html',root),'utf8');
-   assert.ok(html.includes(`"datePublished":"${article.date}"`),path);
-   assert.ok(html.includes(`"headline":"${article[lang]}`),path);
+   const metadata=Array.from(html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),m=>JSON.parse(m[1]));
+   const post=metadata.find(item=>item['@type']==='BlogPosting');
+   assert.equal(post?.datePublished,article.date,path);
+   assert.equal(post?.headline,article[lang],path);
   }
  }
- assert.deepEqual(writing.map(article=>article.date),[...writing.map(article=>article.date)].sort().reverse());
+ const dates=writing.map(a=>a.date);
+ assert.deepEqual(dates,[...dates].sort().reverse());
+});
+test('the arcade links to the playable Modu Life and keeps the other game entries',()=>{
+ const [modu]=gameProjects;
+ assert.deepEqual(gameProjects.map(g=>g.path),['https://modulife.pages.dev/','/delivery-chaos','/pleasurecontract']);
+ assert.equal(modu.title.zh,'魔都人生');
+ for(const game of gameProjects){
+  assert.ok(game.title.en&&game.title.zh&&game.description.en&&game.description.zh);
+  assert.ok(existsSync(new URL(game.image.slice(1),root)));
+ }
+ for(const name of ['crossing','vertical','cabinet','title','jiangnan','jiangnan-tall','zhuhai','zhuhai-tall','xuefeng','xuefeng-tall']){
+  const plate=readFileSync(new URL('explore/sword/art/'+name+'.webp',root));
+  assert.equal(plate.toString('ascii',8,12),'WEBP');
+  assert.ok(plate.length<350000);
+ }
 });
 test('curated authorized photographs have separate local display and cover files',()=>{
  assert.deepEqual(photography.map(photo=>photo.id),['p05_img1','p11_img1','p07_img1','p12_img1','p13_img1','usa_ride2','p13_img2','p18_img1']);

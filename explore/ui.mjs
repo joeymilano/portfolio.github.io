@@ -51,7 +51,22 @@ function featuredTitle(item) {
  return anchor;
 }
 function appendWork(){const featured=el('div',null,'featured-work');for(const item of featuredWork){const card=el('article',null,'featured-card');const visual=link('',item.path,'featured-visual');visual.setAttribute('aria-label',`${t('open')}: ${item.title}`);visual.append(item.path==='/finfold'?finfoldPreview():image(item.image,item.title));const body=el('div',null,'featured-copy');body.append(el('p',item.role[language],'featured-role'),featuredTitle(item),el('p',item.summary[language],'featured-summary'));card.append(visual,body);featured.append(card)}content.append(featured,el('h2',t('otherWork'),'editorial-label'));const list=el('ul',null,'project-list');for(const [title,path] of projects.filter(([,path])=>!featuredWork.some(item=>item.path===path))){const li=el('li');li.append(link(typeof title==='string'?title:title[language],path,''));list.append(li)}content.append(list,el('h2',t('around'),'editorial-label'));const objects=el('nav',null,'object-navigation');objects.setAttribute('aria-label',t('around'));for(const id of ['photography','writing','music','games','aquarium','about','books']){const button=el('button',t(id==='books'?'booksPreview':id),'small-button');button.dataset.open=id;objects.append(button)}content.append(objects)}
-function appendWriting(){const list=el('ol',null,'notebook-list');for(const article of writing){const li=el('li');const a=link(article[language],writingPath(article.slug,language),'notebook-title');const date=el('time',article.date.replaceAll('-','.'),'notebook-date');date.dateTime=article.date;li.append(date,a);list.append(li)}content.append(list,link(t('writingFull'),language==='zh'?'/writing/':'/en/writing/','panel-link'))}
+function appendWriting(){
+ const list=el('ol',null,'notebook-list'),lang=language;
+ function show(articles){
+  list.replaceChildren(...articles.map(article=>{
+   const li=el('li'),a=link(article[lang],writingPath(article.slug,lang,articles),'notebook-title');
+   const date=el('time',article.date.replaceAll('-','.'),'notebook-date');date.dateTime=article.date;
+   li.append(date,a);return li;
+  }));
+ }
+ show(writing);
+ content.append(list,link(t('writingFull'),writingPath('',lang),'panel-link'));
+ // Only the notebook needs the feed. Leave the local list usable on a slow connection.
+ import('./notebook.mjs?v=20261212-notebook1').then(({latestWriting})=>latestWriting(lang,writing)).then(items=>{
+  if(list.isConnected&&items&&!list.contains(document.activeElement))show(items);
+ }).catch(()=>{});
+}
 function appendPhotography(){
  const wall=el('div',null,'photo-wall');
  for(const [index,photo] of photography.entries()){
@@ -135,29 +150,18 @@ function render(startApp){unmountCall();disposeGame?.();disposeGame=null;dialog.
  if(selected==='work'){appendWork();}
  if(selected==='games'){
   appendGame();
-  const grid=el('div',null,'featured-work');
+  const grid=el('div',null,'arcade-library');
   for(const game of gameProjects){
-   const name=game.title[language];
-   const card=el('article',null,'featured-card');
-   const visual=link('',game.path,'featured-visual');
-   visual.setAttribute('aria-label',name);
-   visual.append(image(game.image,name));
-   const body=el('div',null,'featured-copy');
-   const title=link(name,game.path,'featured-title');
-   if(game.mark){
-    card.classList.add('featured-card--delivery-chaos');
-    const mark=image(game.mark,'','delivery-chaos-mark');
-    mark.width=1120;
-    mark.height=851;
-    title.replaceChildren(mark,el('span',name,'delivery-chaos-name'));
-   }
-   body.append(title,el('p',game.description[language],'featured-summary'));
-   card.append(visual,body);
+   const name=game.title[language],card=link('',game.path,'arcade-title');
+   const cover=image(game.image,'','arcade-cover'),body=el('span',null,'arcade-description');
+   const arrow=el('span',null,'arcade-arrow '+(game.path.startsWith('https:')?'arcade-arrow--out':'arcade-arrow--next'));
+   arrow.setAttribute('aria-hidden','true');
+   body.append(el('strong',name),el('span',game.description[language]));
+   card.append(cover,body,arrow);grid.append(card);
    const key=({'https://modulife.pages.dev/':'modu','/delivery-chaos':'cat','/pleasurecontract':'cards'})[game.path];
    if(key)card.addEventListener('click',event=>{if(event.target.closest('a'))pickGame(key)},true);
-   grid.append(card);
   }
-  content.append(grid,link(language==='zh'?'武松打虎 · 进入游戏':'Wu Song · Play','https://shadow-lantern-theatre.pages.dev/','featured-title ext-link'));
+  content.append(grid,link(language==='zh'?'武松打虎 · 进入游戏':'Wu Song · Play','https://shadow-lantern-theatre.pages.dev/','panel-link arcade-wusong'));
  }
  if(selected==='books'){content.append(collectionShelf('books',language));}
  if(selected==='writing'){appendWriting();}
